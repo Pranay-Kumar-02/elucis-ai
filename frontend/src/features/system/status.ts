@@ -25,7 +25,25 @@ export function serviceSummary(
     return { label: "Database not connected", tone: "destructive" };
   if (health.checks["model_runtime"]?.status !== "ok")
     return { label: "AI features paused", tone: "warning" };
+  if (health.checks["worker"]?.status === "unavailable")
+    return { label: "Background processing stopped", tone: "warning" };
   return { label: "All systems operational", tone: "success" };
+}
+
+/** What the background worker is doing, from its heartbeat check, in user terms. */
+export function workerMessage(check: CheckOut | undefined): string {
+  if (!check) return "Checking background processing.";
+  if (check.status === "ok")
+    return check.detail === "processing jobs"
+      ? "Processing jobs now."
+      : "Ready. Imports and analysis runs start as soon as you submit them.";
+  if (check.status === "not_configured")
+    return "Starts working once the database is connected and its tables are created.";
+  if (check.detail?.startsWith("a running job"))
+    return "A running job stopped responding. Restart the worker; it picks the job up again from its last checkpoint.";
+  if (check.detail?.startsWith("jobs are waiting"))
+    return "Imports or analysis runs are waiting, but no worker is picking them up. Start the worker to continue.";
+  return "Background processing can't be checked because the database isn't reachable.";
 }
 
 /** Why AI features are paused, in user terms, or null when they are available. */

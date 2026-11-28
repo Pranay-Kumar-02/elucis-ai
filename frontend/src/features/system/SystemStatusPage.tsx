@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsTabs } from "@/features/workspaces/SettingsTabs";
 import { useDatabaseHealth, useHealth, useModelRuntimeHealth } from "@/features/system/queries";
-import { aiPausedReason, checkLabel } from "@/features/system/status";
+import { aiPausedReason, checkLabel, workerMessage } from "@/features/system/status";
 import type { CheckStatus } from "@/lib/api/types";
 
 function ServiceRow({
@@ -151,11 +151,7 @@ export function SystemStatusPage() {
           status={worker?.status}
           loading={overall.isPending}
         >
-          <p className="text-[13px]">
-            {worker?.status === "ok"
-              ? "Processing jobs normally."
-              : "Starts working once the database is connected and its tables are created."}
-          </p>
+          <p className="text-[13px]">{workerMessage(worker)}</p>
         </ServiceRow>
       </ul>
     </>
