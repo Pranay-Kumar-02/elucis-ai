@@ -6,7 +6,7 @@ This guide is for the team laptops (Windows 11, NVIDIA GPU). Every step is scrip
 
 | Need | Why | Check |
 |---|---|---|
-| Project folder **outside OneDrive**, ideally without spaces (for example `C:\dev\AI-Product-Manager-Copilot`) | OneDrive syncs and locks `.venv` and `node_modules` (tens of thousands of files) during installs | `scripts\windows\10-check-prerequisites.ps1` warns |
+| Project folder **outside OneDrive**, without spaces: clone to `C:\dev\elucis-ai` (section 7) | OneDrive syncs and locks `.venv` and `node_modules` (tens of thousands of files) during installs, and can disturb `.git` | `scripts\windows\10-check-prerequisites.ps1` warns |
 | uv | Python 3.12 and locked backend dependencies | `uv --version` |
 | Node.js **22.22.0 or newer** (latest Node.js 22 LTS: `winget install --id OpenJS.NodeJS.22 --exact`) | Vite 8 and React Router 8 | `node --version` |
 | pnpm 12 | Locked frontend dependencies (the project pins 12.16.1) | `pnpm --version` |
@@ -86,4 +86,18 @@ To rotate database passwords: edit the three URLs in `.env`, then run `30-setup-
 | `pnpm install` fails with an engines error | Node.js is older than 22.22.0: run step 1 again and accept the upgrade |
 | Model test is slow or runs on the CPU | Close other GPU or RAM-heavy apps. `.setup-reports\ollama-check.json` → `gpu_offload` shows how much of each model is in VRAM |
 | Models are extremely slow (1–2 tokens/s) although they are "100% GPU" | Windows power mode is limiting the GPU: `nvidia-smi -q -d PERFORMANCE` shows "SW Power Cap: Active" and the clock stays near 210 MHz. Set Settings › System › Power & battery › Power mode to **Best performance** (or `powercfg /overlaysetactive ded574b5-45a0-4f42-8737-46345c09c238`), on the laptop's own power adapter (F-11) |
-| `uv sync` or `pnpm install` stalls or reports locked files | The project is inside OneDrive: move it out (section 1) |
+| `uv sync` or `pnpm install` stalls or reports locked files | The project is inside OneDrive: move it out (section 7) |
+| `uv sync` fails: "The cloud operation cannot be performed on a file with incompatible hardlinks" (os error 396) | uv's cache hardlinks clash with cloud-file handling. The scripts set `UV_LINK_MODE=copy`; when running `uv` by hand, set `$env:UV_LINK_MODE = "copy"` first |
+| uv warns "`VIRTUAL_ENV=… does not match the project environment`" | The terminal auto-activated a venv from another folder (for example the old OneDrive copy). Harmless; open a new terminal in the current folder, or `Remove-Item Env:VIRTUAL_ENV` |
+
+## 7. Moving the project out of OneDrive
+
+Done on the team laptop on 28 Nov 2026 (IMP-39): the project now lives in `C:\dev\elucis-ai`. The same steps work for any copy:
+
+1. Stop the API, worker and web app running from the old folder.
+2. `git clone https://github.com/Pranay-Kumar-02/elucis-ai.git C:\dev\elucis-ai`.
+3. Copy the git-ignored local files from the old folder: `.env`, `data\` (uploads and evaluation data) and `.setup-reports\`. Compare checksums; never open or print `.env`.
+4. `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\20-setup-project.ps1` in the new folder: it recreates `backend\.venv` and `frontend\node_modules` from the lockfiles and adds any new `.env` keys.
+5. `.\scripts\windows\90-verify.ps1`. PostgreSQL (WSL) and Ollama need no change: they are not inside the project folder.
+6. In VS Code: *File › Open Folder* `C:\dev\elucis-ai`. Delete the old folder only after everything works from the new one.
+

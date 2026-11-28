@@ -25,8 +25,13 @@ function Initialize-Session {
         Remove-Item Env:PYTHONPATH
         Write-Info 'PYTHONPATH cleared for this session only (it would leak into the project venv).'
     }
+    # A terminal that auto-activated another project's venv would only produce uv warnings.
+    if (Test-Path Env:VIRTUAL_ENV) { Remove-Item Env:VIRTUAL_ENV }
     $env:PYTHONUTF8 = '1'
     $env:UV_NO_PROGRESS = '1'
+    # Copy instead of hardlinking from uv's cache: on this laptop a hardlink failed with
+    # "The cloud operation cannot be performed on a file with incompatible hardlinks" (os 396).
+    if (-not (Test-Path Env:UV_LINK_MODE)) { $env:UV_LINK_MODE = 'copy' }
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 }
 
