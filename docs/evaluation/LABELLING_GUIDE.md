@@ -37,6 +37,17 @@ uv run python scripts/evaluate.py --workspace "Evaluation" --labels ..\data\eval
 
 The script writes `docs/evaluation/ACCURACY_REPORT.md`. It never fills in a number for which there are no labels.
 
+## Team sheets for EXP-06
+
+`scripts/make_labelling_sheets.py` samples 300 analysed records for themes and 200 of the model's feature-request records for request groups (448 records in all, because some are in both samples). It splits them into five batches (A to E) and makes one sheet per person: person 1 gets A + B, person 2 gets B + C, and so on, ending with E + A. That way every record is labelled by exactly two people, and each person gets about 180 records. The sheets are in `data/evaluation/labelling/` and contain no model output.
+
+Each sheet has two extra columns. `batch` says which batch a row belongs to. `task` says what to fill in: `theme` means `theme_group`, `request` means `request_group`, and `theme + request` means both. Fill in only those columns, plus `labeller` and `notes`. Keep the file as CSV: in Excel use *Save As › CSV UTF-8*, or in Google Sheets use *Download › CSV*.
+
+```powershell
+cd backend
+uv run python scripts/make_labelling_sheets.py --workspace "Evaluation" --source ..\data\evaluation\zenodo-15852840\test-import.csv --people "Name 1,Name 2,Name 3,Name 4,Name 5"
+```
+
 ## Tuning with the labels (EXP-06)
 
 `scripts/tune_clustering.py` splits the labelled records into a **tuning** part (60%) and a **held-out** part (40%) by a fixed hash, so the same labels always give the same split. It chooses settings on the tuning part only and looks at the held-out part once:
