@@ -92,7 +92,12 @@ def test_policies_compare_workspace_with_the_transaction_setting(
         by_table.setdefault(table, set()).add(policy)
     tenant = set(TABLES) - models.UNSCOPED_TABLES - {"audit_logs"}
     assert all("tenant_isolation" in by_table.get(t, set()) for t in tenant)
-    assert by_table["jobs"] == {"tenant_isolation", "worker_queue_read", "worker_queue_update"}
+    assert by_table["jobs"] == {
+        "tenant_isolation",
+        "worker_queue_read",
+        "worker_queue_update",
+        "owner_health_read",
+    }
     assert by_table["audit_logs"] == {"audit_read", "audit_insert", "audit_global_read"}
     for table, policy, cmd, roles, qual, with_check in rows:
         if policy == "tenant_isolation":

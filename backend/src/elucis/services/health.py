@@ -3,6 +3,11 @@
 Overall status follows AIR-22 / NFR-11: the database is required (``unavailable`` -> HTTP 503);
 a missing model runtime only degrades the product, because non-AI features keep working.
 Version details are returned only when diagnostics are enabled (never by default in production).
+
+The worker check reads job heartbeats through ``worker_health()`` (migration 0005, IMP-41):
+counts and ages only, never job rows. A stopped worker is reported when runnable jobs wait or
+a running job's heartbeat goes stale with no live worker beside it; it only degrades the
+product, because reading and browsing keep working.
 """
 
 from __future__ import annotations
@@ -10,6 +15,9 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass
+
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from elucis import __version__
 from elucis.ai.ollama import OllamaClient
@@ -19,14 +27,21 @@ from elucis.db.engine import get_engine
 from elucis.repositories.system import DatabaseInfo, SystemRepository, pgvector_ok
 from elucis.schemas.health import (
     CheckOut,
+    CheckStatus,
     DatabaseHealthOut,
     HealthOut,
     ModelRuntimeHealthOut,
     OverallStatus,
 )
+from elucis.workers.queue import STALE_AFTER_S
 
 logger = logging.getLogger(__name__)
 MODEL_PROBE_TIMEOUT_S = 2.0
+# An idle worker claims a runnable job within one poll (2 s); a minute of waiting means none is.
+WORKER_WAIT_AFTER_S = 60.0
+WORKER_HEALTH_SQL = text(
+    "SELECT running_fresh, running_stale, waiting_overdue FROM worker_health(:stale, :wait)"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,17 +114,54 @@ def model_runtime_health(settings: Settings) -> ModelRuntimeHealthOut:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class WorkerActivity:
+    running_fresh: int
+    running_stale: int
+    waiting_overdue: int
+
+
+def classify_worker(activity: WorkerActivity, latency_ms: float | None = None) -> CheckOut:
+    """A live heartbeat wins; otherwise overdue jobs or a stale heartbeat mean no worker runs."""
+    status: CheckStatus
+    if activity.running_fresh:
+        status, detail = "ok", "processing jobs"
+    elif activity.waiting_overdue:
+        status, detail = "unavailable", "jobs are waiting and no worker has picked them up"
+    elif activity.running_stale:
+        status, detail = "unavailable", "a running job stopped sending heartbeats"
+    else:
+        status, detail = "ok", "idle, no jobs waiting"
+    return CheckOut(status=status, latency_ms=latency_ms, detail=detail)
+
+
+def worker_health(settings: Settings) -> CheckOut:
+    started = time.perf_counter()
+    try:
+        with get_engine("api", settings).connect() as conn:
+            row = conn.execute(
+                WORKER_HEALTH_SQL, {"stale": STALE_AFTER_S, "wait": WORKER_WAIT_AFTER_S}
+            ).one()
+    except AppError:  # database not configured
+        return CheckOut(status="not_configured", detail="needs the database")
+    except Exception as exc:
+        orig = exc.orig if isinstance(exc, DBAPIError) else None
+        if getattr(orig, "sqlstate", None) == "42883":  # undefined_function: before 0005
+            return CheckOut(status="not_configured", detail="database migrations not applied")
+        logger.warning("worker probe failed", extra={"error": type(exc).__name__})
+        return CheckOut(status="unavailable", detail="database not reachable")
+    activity = WorkerActivity(row.running_fresh, row.running_stale, row.waiting_overdue)
+    return classify_worker(activity, _elapsed(started))
+
+
 def overall_health(settings: Settings) -> HealthOut:
     db = database_health(settings)
     model = model_runtime_health(settings)
-    worker = CheckOut(
-        status="not_configured",
-        detail="worker heartbeat is read from the jobs table, created in the schema task",
-    )
+    worker = worker_health(settings)
     status: OverallStatus = "ok"
     if db.status != "ok":
         status = "unavailable"
-    elif model.status != "ok":
+    elif model.status != "ok" or worker.status != "ok":
         status = "degraded"
     return HealthOut(
         status=status,

@@ -21,6 +21,9 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+# A running job whose heartbeat is older than this is reclaimed (IMP-13, D03: 2 minutes).
+STALE_AFTER_S = 120.0
+
 # One statement: pick the best runnable job, lock it, mark it running. Jobs whose worker
 # stopped heart-beating for `stale_after` seconds are runnable again (crash recovery).
 CLAIM_SQL = text(
@@ -88,7 +91,9 @@ class Job:
 
 
 class JobQueue:
-    def __init__(self, conn: Connection, worker_id: str, *, stale_after_s: float = 120.0) -> None:
+    def __init__(
+        self, conn: Connection, worker_id: str, *, stale_after_s: float = STALE_AFTER_S
+    ) -> None:
         self.conn = conn
         self.worker_id = worker_id
         self.stale_after_s = stale_after_s
