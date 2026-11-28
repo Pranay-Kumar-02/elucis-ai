@@ -67,7 +67,7 @@ Implemented and verified (438 backend tests with 0 skipped, 56 frontend tests, b
 
 Not built yet: CP-01 and CP-05 to CP-10 (spam check, prioritisation, PRDs, summaries, assistant), the other production screens. Deferred for milestone 2: spam, sarcasm, language detection, metric imports.
 
-This laptop: PostgreSQL 18.7 + pgvector 0.8.7 running in WSL Ubuntu 24.04 (`dev-db.ps1 start`), databases `elucis_dev` and `elucis_test`, `.env` created; Ollama 0.40.4 with `qwen3:4b` and `qwen3-embedding:0.6b` (measured dimension 1024, F-02 closed; `qwen3:4b` leaks reasoning into free-text replies, F-01 open); Node 22.23.5 (IMP-05 closed).
+This laptop: project at `C:\dev\elucis-ai` (moved out of OneDrive on 28 Nov 2026, IMP-39; the old OneDrive copy is kept until the owner confirms); Windows power mode must be Best performance for model work (F-11); PostgreSQL 18.7 + pgvector 0.8.7 running in WSL Ubuntu 24.04 (`dev-db.ps1 start`), databases `elucis_dev` and `elucis_test`, `.env` created; Ollama 0.40.4 with `qwen3:4b` and `qwen3-embedding:0.6b` (measured dimension 1024, F-02 closed; `qwen3:4b` leaks reasoning into free-text replies, F-01 open); Node 22.23.5 (IMP-05 closed).
 
 ## Next tasks, in order
 
