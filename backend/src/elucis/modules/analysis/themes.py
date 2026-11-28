@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -57,16 +58,98 @@ def min_cluster_size(n: int) -> int:
     return max(5, n // 200)
 
 
-def cluster_vectors(vectors: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Labels (-1 = noise) and membership strengths for L2-normalised vectors."""
+@dataclass(frozen=True, slots=True)
+class ThemeParams:
+    """Clustering settings (D03 SVC-11, ADR-09). The defaults are the production settings;
+    the EXP-06 sweep (``modules/evaluation/sweep.py``) varies them on labelled data.
+
+    * ``pca_components``: PCA before HDBSCAN (None = no reduction);
+    * ``min_cluster_size``: None = ``max(5, n / 200)``;
+    * ``selection``: HDBSCAN ``eom`` or ``leaf``; ``min_samples``: None = HDBSCAN's default;
+    * ``second_pass``: D03's second HDBSCAN pass on the leftovers with ``min_cluster_size=3``
+      (results are "small" themes);
+    * ``assign_threshold``: **proposed, not in D03** (IMP-40): a leftover joins the nearest
+      theme when its cosine similarity to that theme's centroid is at least this value.
+    """
+
+    pca_components: int | None = PCA_COMPONENTS
+    min_cluster_size: int | None = None
+    selection: str = "eom"
+    min_samples: int | None = None
+    second_pass: bool = False
+    assign_threshold: float | None = None
+
+    def label(self) -> str:
+        return (
+            f"pca={self.pca_components or 'none'} mcs={self.min_cluster_size or 'n/200'} "
+            f"{self.selection} ms={self.min_samples or 'default'} "
+            f"pass2={'on' if self.second_pass else 'off'} assign={self.assign_threshold or 'off'}"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Clusters:
+    labels: np.ndarray  # -1 = unassigned
+    strengths: np.ndarray  # HDBSCAN membership strength, or the cosine for assigned records
+    small: frozenset[int]  # labels found by the second pass
+
+
+def _hdbscan(points: np.ndarray, size: int, params: ThemeParams) -> tuple[np.ndarray, np.ndarray]:
+    model = HDBSCAN(
+        min_cluster_size=size,
+        min_samples=params.min_samples,
+        cluster_selection_method=params.selection,
+        copy=True,
+    )
+    labels = model.fit_predict(points)
+    return labels, model.probabilities_
+
+
+def cluster_with(vectors: np.ndarray, params: ThemeParams) -> Clusters:
+    """Labels for L2-normalised vectors under ``params`` (deterministic for the same input)."""
     n = len(vectors)
     if n < MIN_RECORDS:
-        return np.full(n, -1), np.zeros(n)
-    components = min(PCA_COMPONENTS, n - 1, vectors.shape[1])
-    reduced = PCA(n_components=components, random_state=42).fit_transform(vectors)
-    model = HDBSCAN(min_cluster_size=min_cluster_size(n), cluster_selection_method="eom", copy=True)
-    labels = model.fit_predict(reduced)
-    return labels, model.probabilities_
+        return Clusters(np.full(n, -1), np.zeros(n), frozenset())
+    points = vectors
+    if params.pca_components:
+        components = min(params.pca_components, n - 1, vectors.shape[1])
+        points = PCA(n_components=components, random_state=42).fit_transform(vectors)
+    labels, strengths = _hdbscan(points, params.min_cluster_size or min_cluster_size(n), params)
+    labels, strengths = labels.copy(), strengths.copy()
+    small: set[int] = set()
+    if params.second_pass:
+        rest = np.flatnonzero(labels == -1)
+        if len(rest) >= 2 * 3:
+            sub_labels, sub_strengths = _hdbscan(points[rest], 3, params)
+            offset = int(labels.max()) + 1
+            for i, label, strength in zip(rest, sub_labels, sub_strengths, strict=True):
+                if label >= 0:
+                    labels[i] = offset + int(label)
+                    strengths[i] = strength
+                    small.add(offset + int(label))
+    if params.assign_threshold is not None and (labels >= 0).any():
+        found = sorted({int(x) for x in labels if x >= 0})
+        centroids = np.array([_unit_array(vectors[labels == c].mean(axis=0)) for c in found])
+        rest = np.flatnonzero(labels == -1)
+        if len(rest):
+            similarity = vectors[rest] @ centroids.T  # cosine: everything is L2-normalised
+            best = similarity.argmax(axis=1)
+            for i, b, sim in zip(rest, best, similarity[np.arange(len(rest)), best], strict=True):
+                if sim >= params.assign_threshold:
+                    labels[i] = found[int(b)]
+                    strengths[i] = float(sim)
+    return Clusters(labels, strengths, frozenset(small))
+
+
+def cluster_vectors(vectors: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Production clustering: labels (-1 = noise) and membership strengths."""
+    result = cluster_with(vectors, ThemeParams())
+    return result.labels, result.strengths
+
+
+def _unit_array(v: np.ndarray) -> np.ndarray:
+    norm = float(np.linalg.norm(v))
+    return v / norm if norm else v
 
 
 def _unit(v: np.ndarray) -> list[float]:

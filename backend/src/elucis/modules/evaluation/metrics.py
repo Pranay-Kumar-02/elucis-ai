@@ -16,6 +16,7 @@ from collections import Counter
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,9 +55,7 @@ def binary_scores(pairs: Sequence[tuple[bool, bool]]) -> Scores:
     return Scores(tp, fp, fn, tn)
 
 
-def pairwise_scores(
-    truth: Mapping[Hashable, Hashable], predicted: Mapping[Hashable, Hashable]
-) -> Scores:
+def pairwise_scores(truth: Mapping[Any, Any], predicted: Mapping[Any, Any]) -> Scores:
     """Over records present in both mappings: a pair is positive when both records share a
     group. TP = same truth and same prediction; FP = same prediction only; FN = same truth
     only; TN = different in both."""
@@ -67,9 +66,7 @@ def pairwise_scores(
     return binary_scores(pairs)
 
 
-def purity(
-    truth: Mapping[Hashable, Hashable], predicted: Mapping[Hashable, Hashable]
-) -> float | None:
+def purity(truth: Mapping[Any, Any], predicted: Mapping[Any, Any]) -> float | None:
     items = [k for k in truth if k in predicted]
     if not items:
         return None
@@ -87,3 +84,16 @@ def cohen_kappa(a: Sequence[Hashable], b: Sequence[Hashable]) -> float | None:
     ca, cb = Counter(a), Counter(b)
     expected = sum(ca[k] * cb[k] for k in set(ca) | set(cb)) / (n * n)
     return 1.0 if expected == 1 else (observed - expected) / (1 - expected)
+
+
+def adjusted_rand(truth: Mapping[Any, Any], predicted: Mapping[Any, Any]) -> float | None:
+    """Adjusted Rand index over records present in both mappings (EXP-06). Unassigned
+    records are passed in as their own predicted label; 1.0 = identical grouping."""
+    from sklearn.metrics import adjusted_rand_score  # noqa: PLC0415 - only the sweep needs it
+
+    items = sorted((k for k in truth if k in predicted), key=str)
+    if len(items) < 2:
+        return None
+    return float(
+        adjusted_rand_score([str(truth[k]) for k in items], [str(predicted[k]) for k in items])
+    )

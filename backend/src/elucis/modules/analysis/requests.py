@@ -86,12 +86,15 @@ def canonical_asks(tc: TaskContext, texts: list[str]) -> list[str | None]:
     return [canonical_asks(tc, [t])[0] for t in texts]
 
 
-def group_asks(vectors: np.ndarray) -> np.ndarray:
-    """Cluster labels for L2-normalised ask vectors (every ask gets a group)."""
+def group_asks(
+    vectors: np.ndarray, threshold: float = DISTANCE_THRESHOLD, linkage: str = "average"
+) -> np.ndarray:
+    """Cluster labels for L2-normalised ask vectors (every ask gets a group). The defaults
+    are the production settings; the EXP-06 sweep varies them on labelled pairs."""
     if len(vectors) == 1:
         return np.zeros(1, dtype=int)
     model = AgglomerativeClustering(
-        n_clusters=None, metric="cosine", linkage="average", distance_threshold=DISTANCE_THRESHOLD
+        n_clusters=None, metric="cosine", linkage=linkage, distance_threshold=threshold
     )
     return np.asarray(model.fit_predict(vectors))
 

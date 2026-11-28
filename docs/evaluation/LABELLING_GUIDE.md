@@ -12,6 +12,7 @@ The sheet `labelling_sheet.csv` holds the human labels that `backend/scripts/eva
 | `category` | The one category that fits best | `bug_report`, `feature_request`, `usability_issue`, `performance_issue`, `praise`, `question`, `other`, or empty |
 | `is_feature_request` | Does the customer ask for something new or changed? | `yes`, `no`, or empty |
 | `request_group` | Only for feature requests: a short name for *what* is asked. Two records asking for the same thing get exactly the same name | Free text, e.g. `dark-mode`, `export-excel` |
+| `theme_group` | For the theme sample: a short name for the topic the record is about, the same name for the same topic (bugs, requests and praise alike). Leave empty if the record has no clear topic | Free text, e.g. `checkout-payment`, `login`, `export-speed` |
 | `labeller` | Your initials | |
 | `notes` | Anything unusual: sarcasm, two topics in one record, unsure | |
 
@@ -24,7 +25,7 @@ The sheet `labelling_sheet.csv` holds the human labels that `backend/scripts/eva
 
 ## Process
 
-1. Pick the records: for issue detection, the published test split of the approved dataset (see `DATASET_PROPOSAL.md`); for grouping, 150 to 300 records the model or the dataset marks as feature requests.
+1. Pick the records: for issue detection, the published test split of the approved dataset (see `DATASET_PROPOSAL.md`); for request grouping, 150 to 300 records the model or the dataset marks as feature requests; for themes, about 300 records drawn at random from the analysed records (not only the ones already in a theme), with `theme_group` filled in.
 2. Two people label the same records independently, each in their own copy of the sheet.
 3. Compare the two copies. Agreement is reported (Cohen's kappa) together with the accuracy figures. Disagreements are settled by discussion; the settled label goes into the final sheet and the reason into `notes`.
 4. Save the final sheet as `data/evaluation/labels.csv` (git-ignored, like all data files), import the same records into an "Evaluation" workspace, run an analysis, then run the script:
@@ -35,3 +36,15 @@ uv run python scripts/evaluate.py --workspace "Evaluation" --labels ..\data\eval
 ```
 
 The script writes `docs/evaluation/ACCURACY_REPORT.md`. It never fills in a number for which there are no labels.
+
+## Tuning with the labels (EXP-06)
+
+`scripts/tune_clustering.py` splits the labelled records into a **tuning** part (60%) and a **held-out** part (40%) by a fixed hash, so the same labels always give the same split. It chooses settings on the tuning part only and looks at the held-out part once:
+
+```powershell
+cd backend
+uv run python scripts/tune_clustering.py --workspace "Evaluation" --labels ..\data\evaluation\labels.csv
+```
+
+The report is `docs/evaluation/TUNING_REPORT.md`. It proposes settings; nothing changes in the product until the owner approves. Don't relabel records after seeing the report. That would tune the labels to the model.
+
