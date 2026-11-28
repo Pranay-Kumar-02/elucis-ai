@@ -39,7 +39,7 @@ export const mainNav: NavItem[] = [
 
 export const footerNav: NavItem[] = [
   { label: "Workspaces", icon: Building2, to: "/workspaces" },
-  { label: "Settings", icon: Settings, to: "/settings/general" },
+  { label: "Settings", icon: Settings, to: "/settings" },
 ];
 
 export const UNAVAILABLE_HINT = "Available once feedback analysis is set up";

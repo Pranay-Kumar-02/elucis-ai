@@ -11,7 +11,7 @@ export function WorkspaceSwitcher() {
 
   if (!active) {
     return (
-      <Link to="/workspaces" className="text-sm font-medium text-primary hover:underline">
+      <Link to="/workspaces" className="text-small font-medium text-primary hover:underline">
         Create a workspace
       </Link>
     );
@@ -23,7 +23,7 @@ export function WorkspaceSwitcher() {
       </label>
       <NativeSelect
         id={id}
-        className="h-8 max-w-[14rem] text-[13px]"
+        className="h-8 max-w-[14rem] text-small"
         value={active.workspace_id}
         onChange={(e) => {
           select(e.target.value);

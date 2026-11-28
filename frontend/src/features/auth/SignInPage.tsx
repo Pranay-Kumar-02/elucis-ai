@@ -69,7 +69,7 @@ export function SignInPage() {
         <Button type="submit" className="w-full" disabled={signIn.isPending || !email || !password}>
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-small text-muted-foreground">
           New here?{" "}
           <Link
             to={`/register${next === "/" ? "" : `?next=${encodeURIComponent(next)}`}`}

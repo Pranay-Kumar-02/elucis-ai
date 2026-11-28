@@ -5,7 +5,6 @@ import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { product } from "@/config/product";
 import { AuthLayout } from "@/features/auth/AuthLayout";
 import { useMe, useRegister } from "@/features/auth/queries";
 import { ApiError } from "@/lib/api/client";
@@ -42,7 +41,10 @@ export function RegisterPage() {
   };
 
   return (
-    <AuthLayout title="Create your account" description={`Start using ${product.name}.`}>
+    <AuthLayout
+      title="Create your account"
+      description="Then create a workspace for your product and import its feedback."
+    >
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         {register.isError && !passwordIssue && (
           <ErrorAlert
@@ -97,7 +99,7 @@ export function RegisterPage() {
           <p
             id={`${id}-password-hint`}
             className={
-              passwordIssue ? "text-[13px] text-destructive" : "text-[13px] text-muted-foreground"
+              passwordIssue ? "text-small text-destructive" : "text-small text-muted-foreground"
             }
           >
             {passwordIssue
@@ -112,7 +114,7 @@ export function RegisterPage() {
         >
           {register.isPending ? "Creating account…" : "Create account"}
         </Button>
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-small text-muted-foreground">
           Already have an account?{" "}
           <Link to="/sign-in" className="font-medium text-primary hover:underline">
             Sign in

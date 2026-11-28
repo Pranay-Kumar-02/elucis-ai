@@ -91,6 +91,14 @@ describe("application shell", () => {
     }
   });
 
+  it("marks Settings as the current section on every settings tab", async () => {
+    mockFetch({ "/api/v1/health": () => json(healthyResponse) });
+    await renderSignedIn("/settings/system");
+    const settings = screen.getByRole("link", { name: "Settings" });
+    expect(settings).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
+  });
+
   it("summarises service health and explains why AI is paused", async () => {
     mockFetch({ "/api/v1/health": () => json(noDatabase, 503) });
     await renderSignedIn("/");

@@ -20,7 +20,7 @@ export function StatusIndicator({ className }: { className?: string }) {
       to="/settings/system"
       aria-live="polite"
       className={cn(
-        "inline-flex items-center gap-2 rounded-md px-2 py-1 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+        "inline-flex items-center gap-2 rounded-md px-2 py-1 text-small text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
         className,
       )}
     >
