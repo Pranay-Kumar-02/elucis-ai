@@ -22,7 +22,8 @@ Follow the SRS and design. Do not silently change a design decision or the stack
 ## Safety rules
 
 - Never print, commit or expose secrets, `.env`, credentials, `.setup-reports/`, `data/` or database files. Never hardcode credentials.
-- The repository is published at `origin` (GitHub, branch `main`). Commit and push only when the owner asks. Never force-push, rewrite or delete existing commits, or run destructive resets; on a remote conflict or security issue, stop and report.
+- The repository is published at `origin` (GitHub, branch `main`). Never force-push, rewrite or delete existing commits, or run destructive resets; on a remote conflict or security issue, stop and report.
+- **Git rule (standing, owner's instruction):** small, focused commits, one logical working change each, with a clear message. After each finished change, run the relevant checks; if all pass, commit and push to `origin/main` straight away, and never leave verified work unpushed. Never commit broken code, failing tests, secrets or `.env`. Many commits a day is normal, but no empty, trivial or artificially split commits.
 - Do not delete the owner's files. Do not run destructive database commands.
 - Ask before installing system-level software. Do not assume Docker exists.
 - Keep approved package versions. Dependency cooldown: releases at least 14 days old (`exclude-newer` in uv, `minimumReleaseAge` in pnpm).
