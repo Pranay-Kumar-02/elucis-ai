@@ -27,9 +27,12 @@
   --accent: #e8f1f2;
   --accent-foreground: #0b4f58;
   --destructive: #c2413a;
-  --success: #1f8a5b;
-  --warning: #b7791f;
+  --success: #18794e;
+  --warning: #9a6514;
   --evidence: #c98a04;
+  --evidence-soft: #fdf4e1;
+  --evidence-foreground: #7a5200;
+  --surface: #fafbfc;
   --border: #e2e5ea;
   --input: #d7dbe2;
   --ring: #0e6f7c;
@@ -57,12 +60,37 @@
   --success: #45c08a;
   --warning: #e0a94a;
   --evidence: #f0b429;
+  --evidence-soft: #2a2416;
+  --evidence-foreground: #f3c25a;
+  --surface: #121821;
   --border: #242d3a;
   --input: #2d3747;
   --ring: #3fb4c1;
   --sidebar: #121821;
   --sidebar-foreground: #c3cad5;
   --sidebar-border: #202834;
+}
+
+/*
+ * Type scale: seven steps, used by name (text-caption ... text-display) instead of raw
+ * pixel sizes, so every page shares one rhythm. Body copy is 14 px.
+ */
+@theme {
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.25rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.375rem;
+  --text-heading: 1rem;
+  --text-heading--line-height: 1.5rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-page: 1.5rem;
+  --text-page--line-height: 2rem;
+  --text-display: 1.875rem;
+  --text-display--line-height: 2.25rem;
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 @theme inline {
@@ -91,6 +119,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-evidence: var(--evidence);
+  --color-evidence-soft: var(--evidence-soft);
+  --color-evidence-foreground: var(--evidence-foreground);
+  --color-surface: var(--surface);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -110,6 +141,19 @@
     @apply bg-background text-foreground antialiased;
     font-size: 14px;
     line-height: 1.5;
+  }
+  /* One visible focus style for every interactive element reached by keyboard. */
+  :where(
+    a,
+    button,
+    [role="button"],
+    [role="radio"],
+    [role="tab"],
+    summary,
+    input[type="checkbox"]
+  ):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   /* Figures in tables and stats line up. */
   table,
