@@ -1,0 +1,44 @@
+"""API-27 response (D09 §4 RecordDetailOut). Masked text by default; the original text only
+for Owners (A-22). ``theme_name``, ``request_title``, ``source_record_id`` and
+``source_filename`` are additions for the evidence drawer (IMP-43, proposed for D09)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class RecordDetailOut(BaseModel):
+    id: uuid.UUID
+    source_type: str
+    processed_text: str | None = Field(description="Masked text; null when masking failed")
+    occurred_at: datetime | None
+    rating: int | None
+    product_version: str | None
+    customer_ref: str | None = Field(description="Short pseudonymous reference, never the ID")
+    identity_known: bool
+    # Labels and grouping in the analysis run (the current one unless run_id is given).
+    run_status: str | None
+    category: str | None
+    sentiment: str | None
+    sarcasm: bool | None
+    confidence: float | None
+    theme_id: uuid.UUID | None
+    theme_name: str | None
+    request_id: uuid.UUID | None
+    request_title: str | None
+    # Flags and provenance.
+    analysable: bool
+    exclusion_reason: str | None
+    spam_status: str
+    spam_score: float | None
+    duplicate_of: uuid.UUID | None
+    near_duplicate_of: uuid.UUID | None
+    pii_counts: dict[str, int]
+    import_job_id: uuid.UUID
+    row_number: int
+    source_record_id: str | None
+    source_filename: str | None
+    raw_text: str | None = Field(default=None, description="Original text; Owners only (A-22)")
