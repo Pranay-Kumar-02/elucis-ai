@@ -9,6 +9,7 @@ import { ImportHistory } from "@/features/imports/ImportHistory";
 import { useCheckFile, useStartImport, useUploadFile } from "@/features/imports/queries";
 import { MappingForm } from "@/features/sources/MappingForm";
 import { PreviewCard } from "@/features/sources/PreviewCard";
+import { ImportSteps } from "@/features/sources/ImportSteps";
 import { SourceInputPanel } from "@/features/sources/SourceInputPanel";
 import { SourceList } from "@/features/sources/SourceList";
 import { ValidationReport } from "@/features/sources/ValidationReport";
@@ -37,7 +38,9 @@ function ErrorAlert({ error, local }: { error: unknown; local: string | null }) 
             ))}
           </ul>
         )}
-        {apiError?.requestId && <p className="text-[12px]">Reference: {apiError.requestId}</p>}
+        {apiError?.requestId && (
+          <p className="text-caption text-muted-foreground">Reference: {apiError.requestId}</p>
+        )}
       </AlertDescription>
     </Alert>
   );
@@ -63,10 +66,10 @@ export function ImportsPage() {
     <>
       <PageHeader
         title="Imports"
-        description="Bring in customer feedback from files or pasted text. Check the data first: we read every row with your column matches and show what will be imported."
+        description="Bring in customer feedback from a file or pasted text. Every row is checked before anything is stored."
       />
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 space-y-6">
+      <div className="max-w-5xl space-y-10">
+        <div className="space-y-6">
           {canImport ? (
             <ImportFlow key={active.workspace_id} workspaceId={active.workspace_id} />
           ) : (
@@ -78,8 +81,8 @@ export function ImportsPage() {
               </AlertDescription>
             </Alert>
           )}
-          <ImportHistory workspaceId={active.workspace_id} />
         </div>
+        <ImportHistory workspaceId={active.workspace_id} />
         <SourceList />
       </div>
     </>
@@ -146,10 +149,13 @@ function ImportFlow({ workspaceId }: { workspaceId: string }) {
       ? result.duplicate_of_file
       : null;
   const isMetrics = sourceType === "metrics";
-  const ready = validation.data && validation.data.summary.valid > 0;
+  const valid = validation.data?.summary.valid ?? 0;
+  const ready = valid > 0;
+  const step = !result || localError ? 0 : validation.data ? 2 : 1;
 
   return (
     <>
+      <ImportSteps current={step} />
       <SourceInputPanel
         sourceType={sourceType}
         onSourceTypeChange={changeType}
@@ -186,19 +192,21 @@ function ImportFlow({ workspaceId }: { workspaceId: string }) {
               report={validation.data}
               action={
                 <>
-                  <Button onClick={begin} disabled={!ready || isMetrics || start.isPending}>
-                    {start.isPending ? "Starting…" : "Start import"}
-                  </Button>
                   {isMetrics && (
-                    <span className="text-[12px] text-muted-foreground">
-                      Importing metrics isn't available yet
+                    <span className="text-small text-muted-foreground">
+                      Importing metrics isn't available yet.
                     </span>
                   )}
                   {!isMetrics && !ready && (
-                    <span className="text-[12px] text-muted-foreground">
-                      No valid records to import
+                    <span className="text-small text-muted-foreground">
+                      No valid records to import. Fix the file or the column matches.
                     </span>
                   )}
+                  <Button onClick={begin} disabled={!ready || isMetrics || start.isPending}>
+                    {start.isPending
+                      ? "Starting…"
+                      : `Import ${valid.toLocaleString()} record${valid === 1 ? "" : "s"}`}
+                  </Button>
                 </>
               }
             />

@@ -306,7 +306,7 @@ describe("imports page", () => {
 
     // The file is stored: starting the import sends its ID, the mapping and a key, then
     // opens the import's report page.
-    await userEvent.click(screen.getByRole("button", { name: "Start import" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Import \d+ records?$/ }));
     expect(await screen.findByText("Waiting for the worker to start…")).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(
       ([u, init]) => requestPath(u) === IMPORTS && init?.method === "POST",

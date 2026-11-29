@@ -1,6 +1,7 @@
 import { FileUp } from "lucide-react";
 import { useId, useState, type DragEvent } from "react";
 
+import { Panel, PanelHeader } from "@/components/layout/Panel";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,59 +63,61 @@ export function SourceInputPanel({
   };
 
   return (
-    <section aria-labelledby="source-heading" className="rounded-xl border bg-card">
-      <div className="flex flex-wrap items-end gap-4 border-b px-6 py-4">
-        <h2 id="source-heading" className="mr-auto text-[15px] font-semibold">
-          Feedback source
-        </h2>
-        <div className="w-full sm:w-64">
-          <label htmlFor={typeId} className="mb-1 block text-[13px] text-muted-foreground">
-            Type of feedback
-          </label>
-          <NativeSelect
-            id={typeId}
-            value={sourceType}
-            disabled={busy}
-            onChange={(e) => {
-              onSourceTypeChange(e.target.value as SourceType);
-            }}
-          >
-            {sourceTypes.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </NativeSelect>
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            {sourceTypes.find((t) => t.value === sourceType)?.hint}
-          </p>
-        </div>
-      </div>
-      <div className="space-y-4 px-6 py-5">
-        <div
-          role="radiogroup"
-          aria-label="How to add feedback"
-          className="inline-flex rounded-lg bg-muted p-1"
-        >
-          {(["file", "text"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={mode === value}
-              onClick={() => {
-                setMode(value);
+    <Panel aria-labelledby="source-heading">
+      <PanelHeader
+        id="source-heading"
+        title="Choose feedback"
+        description="Pick the kind of feedback, then upload a file or paste text."
+      />
+      <div className="space-y-5 px-6 py-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="w-full sm:w-72">
+            <label htmlFor={typeId} className="mb-1.5 block text-small font-medium">
+              Type of feedback
+            </label>
+            <NativeSelect
+              id={typeId}
+              value={sourceType}
+              disabled={busy}
+              onChange={(e) => {
+                onSourceTypeChange(e.target.value as SourceType);
               }}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors",
-                mode === value
-                  ? "bg-card shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
             >
-              {value === "file" ? "Upload a file" : "Paste text"}
-            </button>
-          ))}
+              {sourceTypes.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </NativeSelect>
+            <p className="mt-1 text-caption text-muted-foreground">
+              {sourceTypes.find((t) => t.value === sourceType)?.hint}
+            </p>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label="How to add feedback"
+            className="mb-5 inline-flex rounded-lg bg-muted p-1"
+          >
+            {(["file", "text"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={mode === value}
+                onClick={() => {
+                  setMode(value);
+                }}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-small font-medium transition-colors duration-150",
+                  mode === value
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {value === "file" ? "Upload a file" : "Paste text"}
+              </button>
+            ))}
+          </div>
         </div>
 
         {mode === "file" ? (
@@ -130,18 +133,20 @@ export function SourceInputPanel({
               }}
               onDrop={onDrop}
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-10 text-center transition-colors",
-                dragging ? "border-primary bg-accent" : "hover:border-primary/60",
+                "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-input bg-surface px-6 py-10 text-center transition-colors duration-150 has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-offset-2 has-[+input:focus-visible]:outline-ring",
+                dragging
+                  ? "border-primary bg-accent"
+                  : "hover:border-primary/60 hover:bg-accent/40",
                 busy && "pointer-events-none opacity-70",
               )}
             >
               <span className="flex size-11 items-center justify-center rounded-full bg-accent text-accent-foreground">
                 <FileUp className="size-5" aria-hidden />
               </span>
-              <span className="text-[15px] font-medium">
+              <span className="text-heading font-medium">
                 {busy ? "Reading…" : "Drop a file here or choose one"}
               </span>
-              <span className="text-[13px] text-muted-foreground">
+              <span className="text-small text-muted-foreground">
                 CSV with a header row, a JSON array of records, or a text transcript. Up to 20 MB.
               </span>
               <span className="sr-only">Choose a file</span>
@@ -176,7 +181,7 @@ export function SourceInputPanel({
               disabled={busy}
             />
             <div className="flex items-center justify-between gap-3">
-              <span className="tabular text-[12px] text-muted-foreground">
+              <span className="tabular text-caption text-muted-foreground">
                 {text.length.toLocaleString()} / {MAX_PASTED_CHARS.toLocaleString()} characters
               </span>
               <Button
@@ -193,6 +198,6 @@ export function SourceInputPanel({
           </div>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

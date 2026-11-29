@@ -1,5 +1,8 @@
+import { Inbox } from "lucide-react";
 import { Link } from "react-router";
 
+import { EmptyState } from "@/components/layout/EmptyState";
+import { Panel, PanelHeader } from "@/components/layout/Panel";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,13 +24,9 @@ const typeLabel = (value: string) => sourceTypes.find((t) => t.value === value)?
 export function ImportHistory({ workspaceId }: { workspaceId: string }) {
   const imports = useImports(workspaceId);
   return (
-    <section aria-labelledby="history-heading" className="rounded-xl border bg-card">
-      <div className="border-b px-6 py-4">
-        <h2 id="history-heading" className="text-[15px] font-semibold">
-          Import history
-        </h2>
-      </div>
-      <div className="px-6 py-4">
+    <Panel aria-labelledby="history-heading">
+      <PanelHeader id="history-heading" title="Import history" />
+      <div className="px-6 py-3">
         {imports.isPending && (
           <div className="space-y-2" aria-label="Loading imports">
             <Skeleton className="h-8 w-full" />
@@ -36,7 +35,12 @@ export function ImportHistory({ workspaceId }: { workspaceId: string }) {
         )}
         {imports.isError && <ErrorAlert error={imports.error} title="Imports could not load" />}
         {imports.isSuccess && imports.data.items.length === 0 && (
-          <p className="py-4 text-sm text-muted-foreground">No imports yet</p>
+          <EmptyState
+            compact
+            icon={Inbox}
+            title="No imports yet"
+            description="Imports you start appear here with their report."
+          />
         )}
         {imports.isSuccess && imports.data.items.length > 0 && (
           <Table>
@@ -61,7 +65,7 @@ export function ImportHistory({ workspaceId }: { workspaceId: string }) {
                       {item.original_filename ?? "Import"}
                     </Link>
                   </TableCell>
-                  <TableCell>{typeLabel(item.source_type)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{typeLabel(item.source_type)}</TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[item.status]}>{statusLabels[item.status]}</Badge>
                   </TableCell>
@@ -71,7 +75,7 @@ export function ImportHistory({ workspaceId }: { workspaceId: string }) {
                   <TableCell className="tabular text-right">
                     {item.report ? item.report.rejected.toLocaleString() : "–"}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
                     {formatWhen(item.created_at)}
                   </TableCell>
                 </TableRow>
@@ -80,6 +84,6 @@ export function ImportHistory({ workspaceId }: { workspaceId: string }) {
           </Table>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

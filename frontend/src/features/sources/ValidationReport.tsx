@@ -1,6 +1,8 @@
 import { CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Panel, PanelHeader } from "@/components/layout/Panel";
+import { Stat, StatRow } from "@/components/layout/Stat";
 import {
   Table,
   TableBody,
@@ -19,8 +21,8 @@ function Breakdown({ title, counts }: { title: string; counts: Record<string, nu
   if (entries.length === 0) return null;
   return (
     <div>
-      <h3 className="mb-2 text-[13px] font-medium">{title}</h3>
-      <ul className="space-y-1 text-[13px]">
+      <h3 className="mb-2 text-small font-medium">{title}</h3>
+      <ul className="space-y-1 text-small">
         {entries.map(([code, count]) => (
           <li key={code} className="flex justify-between gap-4">
             <span>{issueLabels[code] ?? code}</span>
@@ -45,43 +47,27 @@ export function ValidationReport({
   const isMetrics = report.source_type === "metrics";
   const unit = isMetrics ? "rows" : report.file.detected_format === "txt" ? "segments" : "records";
   return (
-    <section aria-labelledby="validation-heading" className="rounded-xl border bg-card">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b px-6 py-4">
-        <div className="min-w-0 flex-1 basis-72">
-          <h2 id="validation-heading" className="text-[15px] font-semibold">
-            Records checked
-          </h2>
-          <p className="text-[13px] text-muted-foreground">
-            Every {unit.slice(0, -1)} was read with your column matches and checked against the
-            import rules.
-          </p>
-        </div>
-        {action && <div className="flex flex-col items-end gap-1">{action}</div>}
-      </div>
+    <Panel aria-labelledby="validation-heading">
+      <PanelHeader
+        id="validation-heading"
+        title="Records checked"
+        description={`Every ${unit.slice(0, -1)} was read with your column matches and checked against the import rules. Nothing is stored yet.`}
+      />
 
       <div className="space-y-6 px-6 py-5">
-        <dl className="flex flex-wrap gap-x-10 gap-y-3">
-          <div>
-            <dt className="text-[12px] text-muted-foreground">Received</dt>
-            <dd className="tabular text-[22px] font-semibold">
-              {summary.received.toLocaleString()}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[12px] text-muted-foreground">Ready to import</dt>
-            <dd className="tabular text-[22px] font-semibold text-success">
-              {summary.valid.toLocaleString()}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[12px] text-muted-foreground">Rejected</dt>
-            <dd
-              className={`tabular text-[22px] font-semibold ${summary.rejected > 0 ? "text-destructive" : ""}`}
-            >
-              {summary.rejected.toLocaleString()}
-            </dd>
-          </div>
-        </dl>
+        <StatRow>
+          <Stat label="Received" value={summary.received.toLocaleString()} />
+          <Stat
+            label="Ready to import"
+            value={summary.valid.toLocaleString()}
+            tone={summary.valid > 0 ? "success" : "default"}
+          />
+          <Stat
+            label="Rejected"
+            value={summary.rejected.toLocaleString()}
+            tone={summary.rejected > 0 ? "destructive" : "default"}
+          />
+        </StatRow>
 
         {Object.keys(summary.rejected_by_code).length > 0 ||
         Object.keys(summary.flags_by_code).length > 0 ? (
@@ -90,7 +76,7 @@ export function ValidationReport({
             <Breakdown title="Kept, with a note" counts={summary.flags_by_code} />
           </div>
         ) : (
-          <p className="flex items-center gap-2 text-[13px]">
+          <p className="flex items-center gap-2 text-small">
             <CheckCircle2 className="size-4 text-success" aria-hidden />
             No problems found.
           </p>
@@ -100,7 +86,7 @@ export function ValidationReport({
 
         {report.errors.length > 0 && (
           <div>
-            <h3 className="mb-2 text-[13px] font-medium">
+            <h3 className="mb-2 text-small font-medium">
               Rejected rows{report.errors_truncated ? ` (first ${report.errors.length})` : ""}
             </h3>
             <div className="max-h-64 overflow-auto rounded-lg border">
@@ -132,10 +118,10 @@ export function ValidationReport({
 
         {!isMetrics && report.sample_records.length > 0 && (
           <div>
-            <h3 className="mb-2 text-[13px] font-medium">How the first records will be stored</h3>
-            <div className="overflow-auto rounded-lg border">
+            <h3 className="mb-2 text-small font-medium">How the first records will be stored</h3>
+            <div className="max-h-80 overflow-auto rounded-lg border">
               <Table>
-                <TableHeader>
+                <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-16">Row</TableHead>
                     <TableHead>Feedback</TableHead>
@@ -186,7 +172,7 @@ export function ValidationReport({
 
         {isMetrics && report.sample_metrics.length > 0 && (
           <div>
-            <h3 className="mb-2 text-[13px] font-medium">How the first rows will be stored</h3>
+            <h3 className="mb-2 text-small font-medium">How the first rows will be stored</h3>
             <div className="overflow-auto rounded-lg border">
               <Table>
                 <TableHeader>
@@ -220,6 +206,11 @@ export function ValidationReport({
           </div>
         )}
       </div>
-    </section>
+      {action && (
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t bg-surface px-6 py-3">
+          {action}
+        </div>
+      )}
+    </Panel>
   );
 }

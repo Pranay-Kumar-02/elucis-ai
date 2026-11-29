@@ -1,5 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 
+import { Panel, PanelHeader } from "@/components/layout/Panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Table,
@@ -24,7 +25,7 @@ export function WarningList({ warnings, title }: { warnings: string[]; title?: s
   if (warnings.length === 0) return null;
   return (
     <Alert>
-      <AlertTriangle className="text-warning" aria-hidden />
+      <AlertTriangle className="text-evidence-foreground" aria-hidden />
       <AlertTitle>
         {title ??
           (warnings.length === 1 ? "1 thing to check" : `${warnings.length} things to check`)}
@@ -59,31 +60,28 @@ export function PreviewCard({ result }: { result: FilePreviewOut }) {
     ["Size", formatBytes(result.size_bytes)],
   ];
   const title = result.input === "pasted_text" ? "Pasted text" : result.original_filename;
+  const shown = facts.filter((f): f is [string, string] => f[1] !== null);
   return (
-    <section aria-labelledby="preview-heading" className="rounded-xl border bg-card">
-      <div className="border-b px-6 py-4">
-        <h2 id="preview-heading" className="truncate text-[15px] font-semibold">
-          {title}
-        </h2>
-        <p className="text-[13px] text-muted-foreground">
-          Showing {result.preview_rows.length} of {result.total_rows.toLocaleString()}{" "}
-          {result.detected_format === "txt" ? "segments" : "rows"}
-        </p>
-      </div>
-      <div className="space-y-5 px-6 py-5">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 lg:grid-cols-7">
-          {facts
-            .filter((f): f is [string, string] => f[1] !== null)
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-[12px] text-muted-foreground">{label}</dt>
-                <dd className="font-medium">{value}</dd>
-              </div>
-            ))}
-        </dl>
-        <WarningList warnings={result.warnings} />
-      </div>
-      <div className="max-h-[24rem] overflow-auto border-t">
+    <Panel aria-labelledby="preview-heading">
+      <PanelHeader
+        id="preview-heading"
+        title={<span className="block truncate">{title}</span>}
+        description={`Showing the first ${String(result.preview_rows.length)} of ${result.total_rows.toLocaleString()} ${result.detected_format === "txt" ? "segments" : "rows"}`}
+      />
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 px-6 py-4">
+        {shown.map(([label, value]) => (
+          <div key={label} className="flex items-baseline gap-2">
+            <dt className="text-caption text-muted-foreground">{label}</dt>
+            <dd className="text-small font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {result.warnings.length > 0 && (
+        <div className="px-6 pb-4">
+          <WarningList warnings={result.warnings} />
+        </div>
+      )}
+      <div className="max-h-[20rem] overflow-auto border-t">
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow className="hover:bg-transparent">
@@ -96,7 +94,7 @@ export function PreviewCard({ result }: { result: FilePreviewOut }) {
           <TableBody>
             {result.preview_rows.map((row, i) => (
               <TableRow key={i}>
-                <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
+                <TableCell className="tabular text-right text-muted-foreground">{i + 1}</TableCell>
                 {row.map((cell, j) => (
                   <TableCell key={j} className="max-w-80 break-words whitespace-pre-wrap">
                     {cell === "" ? <span className="text-muted-foreground/60">empty</span> : cell}
@@ -107,6 +105,6 @@ export function PreviewCard({ result }: { result: FilePreviewOut }) {
           </TableBody>
         </Table>
       </div>
-    </section>
+    </Panel>
   );
 }
