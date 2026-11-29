@@ -136,7 +136,8 @@ describe("insights dashboard (UI-11, UI-06)", () => {
     expect(await screen.findByText("Checkout freezes during payment")).toBeInTheDocument();
     expect(screen.getByText("Feedback analysed")).toBeInTheDocument();
     expect(screen.getByText("Pain point")).toBeInTheDocument();
-    expect(screen.getAllByText(/1 unknown identity \(88% identified\)/).length).toBeGreaterThan(0);
+    // Reach is known customers, with identity coverage beside it (CR-18).
+    expect(screen.getAllByText("88% identified").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Rising").length).toBeGreaterThan(0);
     expect(screen.getByText("Steady")).toBeInTheDocument();
     expect(screen.getByText(/Checkout spins forever after I tap Pay/)).toBeInTheDocument();
@@ -147,6 +148,48 @@ describe("insights dashboard (UI-11, UI-06)", () => {
     expect(
       screen.getByRole("img", { name: /Weekly records for Checkout freezes during payment/ }),
     ).toBeInTheDocument();
+  });
+
+  it("ranks by known customers and keeps long request lists to the top ten", async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      ...request,
+      id: `req-${String(i)}`,
+      title: `Request ${String(i)}`,
+      known_customers: i,
+      asks: [{ ask: `Request ${String(i)}`, n: 1 }],
+    }));
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () =>
+        json({
+          ...insights,
+          themes: [praise, { ...checkout, known_customers: 2 }],
+          requests: many,
+        }),
+    });
+    await renderSignedIn("/");
+    const themeList = await screen.findByRole("region", { name: "Pain points and themes" });
+    const themes = within(themeList).getAllByRole("heading", { level: 3 });
+    // Fast sync (7 customers) outranks Checkout (2), whatever order the API used.
+    expect(themes.map((h) => h.textContent)).toEqual([
+      "Fast sync praised",
+      "Checkout freezes during payment",
+    ]);
+    const requestList = screen.getByRole("region", { name: "Feature requests" });
+    expect(within(requestList).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent(
+      "Request 11",
+    );
+    expect(screen.queryByText("Request 1", { selector: "h3" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 12 groups" }));
+    expect(screen.getByText("Request 1", { selector: "h3" })).toBeInTheDocument();
+  });
+
+  it("never shows a small share as 0%", async () => {
+    const { percent } = await import("@/features/insights/format");
+    expect(percent(0.004)).toBe("0.4%");
+    expect(percent(0.13)).toBe("13%");
+    expect(percent(0)).toBe("0%");
   });
 
   it("sends the filters to the API and says when nothing matches", async () => {

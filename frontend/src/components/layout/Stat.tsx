@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Key figures as one row with dividers, not a grid of identical cards. Values use tabular
- * numbers so they line up and do not shift while they update.
+ * Key figures as one row with dividers, not a grid of identical cards. Standalone values
+ * keep proportional figures (tabular figures look loose at this size).
  */
 export function StatRow({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -35,7 +35,7 @@ export function Stat({
       <dt className="text-small text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          "tabular text-page font-semibold tracking-[-0.01em]",
+          "text-page font-semibold tracking-[-0.01em] proportional-nums",
           tone === "success" && "text-success",
           tone === "attention" && "text-evidence-foreground",
           tone === "destructive" && "text-destructive",

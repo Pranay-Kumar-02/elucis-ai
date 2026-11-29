@@ -1,82 +1,126 @@
+import { formatDay } from "@/features/imports/labels";
 import type { WeekOut } from "@/lib/api/types";
 
+/** A column with a 4 px rounded data end and a square foot on the baseline. */
+function columnPath(x: number, y: number, w: number, h: number): string {
+  const r = Math.min(4, w / 2, h);
+  return `M${String(x)},${String(y + h)}V${String(y + r)}Q${String(x)},${String(y)} ${String(x + r)},${String(y)}H${String(x + w - r)}Q${String(x + w)},${String(y)} ${String(x + w)},${String(y + r)}V${String(y + h)}Z`;
+}
+
+/** A clean axis maximum: 1, 2, 5 or 10 times a power of ten, at or above the data. */
+function niceMax(n: number): number {
+  if (n <= 5) return Math.max(1, n);
+  const power = 10 ** Math.floor(Math.log10(n));
+  return [1, 2, 5, 10].map((m) => m * power).find((v) => v >= n) ?? 10 * power;
+}
+
+const shortDay = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
 /**
- * Weekly volume as columns: one series, one hue (the action colour), recessive baseline,
- * hover tooltip per column through SVG <title>, and a text summary for screen readers.
- * Counts come straight from the API (SQL); nothing is estimated here.
+ * Weekly volume as columns: one series in the action colour, so no legend; recessive hairline
+ * axis; a tooltip per column on a hit target taller than the mark; a text summary for screen
+ * readers. Counts come straight from the API (SQL); nothing is estimated here.
  */
 export function WeeklyChart({
   weeks,
   label,
-  height = 36,
   compact = false,
 }: {
   weeks: WeekOut[];
   label: string;
-  height?: number;
   compact?: boolean;
 }) {
   if (weeks.length === 0) {
-    return <span className="text-[12px] text-muted-foreground">No dated feedback</span>;
+    return <span className="text-caption text-muted-foreground">No dated feedback</span>;
   }
-  const shown = compact ? weeks.slice(-12) : weeks;
-  const max = Math.max(...shown.map((w) => w.n), 1);
-  const bar = compact ? 6 : 14;
-  const gap = 2; // surface gap between columns
-  const width = shown.length * (bar + gap);
-  const summary = `${label}: ${shown.map((w) => `${w.week} ${String(w.n)}`).join(", ")}`;
+  const summary = `${label}: ${weeks.map((w) => `week of ${w.start} ${String(w.n)}`).join(", ")}`;
+
+  if (compact) {
+    const shown = weeks.slice(-12);
+    const max = Math.max(...shown.map((w) => w.n), 1);
+    const bar = 5;
+    const gap = 2;
+    const height = 24;
+    const width = shown.length * (bar + gap) - gap;
+    return (
+      <svg role="img" aria-label={summary} width={width} height={height} className="text-primary">
+        {shown.map((w, i) => {
+          const h = w.n === 0 ? 0 : Math.max(2, (w.n / max) * height);
+          return (
+            <g key={w.week}>
+              <title>{`Week of ${formatDay(w.start)}: ${String(w.n)}`}</title>
+              <rect x={i * (bar + gap)} y={0} width={bar} height={height} fill="transparent" />
+              {h > 0 && (
+                <path
+                  d={columnPath(i * (bar + gap), height - h, bar, h)}
+                  fill="currentColor"
+                  opacity={i === shown.length - 1 ? 1 : 0.55}
+                />
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+
+  const top = niceMax(Math.max(...weeks.map((w) => w.n)));
+  const plotH = 120;
+  const axisW = 32;
+  const slot = Math.min(32, Math.max(10, Math.floor(560 / weeks.length)));
+  const bar = Math.min(24, slot - 2);
+  const width = axisW + weeks.length * slot;
+  const height = plotH + 22;
+  const ticks = [0, top / 2, top].filter((t) => Number.isInteger(t));
+  const labelEvery = Math.ceil(weeks.length / 6);
   return (
-    <svg
-      role="img"
-      aria-label={summary}
-      width={width}
-      height={height + (compact ? 0 : 14)}
-      className="overflow-visible text-primary"
-    >
-      {shown.map((w, i) => {
-        const h = w.n === 0 ? 0 : Math.max(2, (w.n / max) * height);
-        const x = i * (bar + gap);
-        return (
-          <g key={w.week}>
-            <title>{`Week of ${w.start}: ${String(w.n)} record${w.n === 1 ? "" : "s"}`}</title>
-            {/* Invisible hit target taller than the mark, so short columns are easy to hover. */}
-            <rect x={x} y={0} width={bar} height={height} fill="transparent" />
-            <rect
-              x={x}
-              y={height - h}
-              width={bar}
-              height={h}
-              rx={Math.min(2, bar / 2)}
-              fill="currentColor"
-            />
-          </g>
-        );
-      })}
-      <line
-        x1={0}
-        x2={width - gap}
-        y1={height + 0.5}
-        y2={height + 0.5}
-        className="stroke-border"
-        strokeWidth={1}
-      />
-      {!compact && (
-        <>
-          <text x={0} y={height + 12} className="fill-muted-foreground text-[10px]">
-            {shown[0]?.week}
-          </text>
-          {shown.length > 1 && (
-            <text
-              x={width - gap}
-              y={height + 12}
-              textAnchor="end"
-              className="fill-muted-foreground text-[10px]"
-            >
-              {shown.at(-1)?.week}
-            </text>
-          )}
-        </>
-      )}
-    </svg>
+    <div className="overflow-x-auto">
+      <svg role="img" aria-label={summary} width={width} height={height} className="text-primary">
+        {ticks.map((t) => {
+          const y = plotH - (t / top) * plotH + 0.5;
+          return (
+            <g key={t}>
+              <line x1={axisW} x2={width} y1={y} y2={y} className="stroke-border" strokeWidth={1} />
+              <text
+                x={axisW - 6}
+                y={y + 3}
+                textAnchor="end"
+                className="tabular fill-muted-foreground text-[10px]"
+              >
+                {t.toLocaleString()}
+              </text>
+            </g>
+          );
+        })}
+        {weeks.map((w, i) => {
+          const x = axisW + i * slot + (slot - bar) / 2;
+          const h = w.n === 0 ? 0 : Math.max(2, (w.n / top) * plotH);
+          return (
+            <g key={w.week} className="group">
+              <title>{`Week of ${formatDay(w.start)}: ${String(w.n)} record${w.n === 1 ? "" : "s"}`}</title>
+              <rect x={axisW + i * slot} y={0} width={slot} height={plotH} fill="transparent" />
+              {h > 0 && (
+                <path
+                  d={columnPath(x, plotH - h, bar, h)}
+                  fill="currentColor"
+                  className="opacity-80 transition-opacity duration-100 group-hover:opacity-100"
+                />
+              )}
+              {i % labelEvery === 0 && (
+                <text
+                  x={x + bar / 2}
+                  y={plotH + 16}
+                  textAnchor="middle"
+                  className="fill-muted-foreground text-[10px]"
+                >
+                  {shortDay(w.start)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
   );
 }
