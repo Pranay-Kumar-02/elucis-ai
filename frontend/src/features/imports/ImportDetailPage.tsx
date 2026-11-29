@@ -1,9 +1,12 @@
-import { CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useParams } from "react-router";
 
+import { EmptyState } from "@/components/layout/EmptyState";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { Panel, PanelHeader } from "@/components/layout/Panel";
+import { Stat, StatRow } from "@/components/layout/Stat";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,8 +40,8 @@ function Progress({ item }: { item: ImportOut }) {
   const done = item.progress?.processed ?? 0;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
   return (
-    <section aria-label="Progress" className="rounded-xl border bg-card px-6 py-5">
-      <p className="text-sm font-medium">
+    <section aria-label="Progress" className="rounded-xl border bg-card px-6 py-5 shadow-xs">
+      <p className="text-body font-medium">
         {item.status === "queued"
           ? "Waiting for the worker to start…"
           : "Reading and storing rows…"}
@@ -50,21 +53,15 @@ function Progress({ item }: { item: ImportOut }) {
         aria-valuenow={percent}
         className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
       >
-        <div className="h-full bg-primary transition-all" style={{ width: `${percent}%` }} />
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-500"
+          style={{ width: `${String(percent)}%` }}
+        />
       </div>
-      <p className="tabular mt-2 text-[13px] text-muted-foreground">
+      <p className="tabular mt-2 text-small text-muted-foreground">
         {total > 0 ? `${done.toLocaleString()} of ${total.toLocaleString()} rows` : "Starting"}
       </p>
     </section>
-  );
-}
-
-function Figure({ label, value }: { label: string; value: number }) {
-  return (
-    <div>
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="tabular text-[22px] font-semibold">{value.toLocaleString()}</dd>
-    </div>
   );
 }
 
@@ -73,92 +70,106 @@ function Reconciliation({ report }: { report: ImportReport }) {
   const filtered = Object.entries(report.filtered).filter(([, n]) => n > 0);
   const filteredTotal = Object.values(report.filtered).reduce((a, b) => a + b, 0);
   const pii = Object.entries(report.pii_masked).filter(([, n]) => n > 0);
+  const dated = Boolean(report.date_range.from ?? report.date_range.to);
   return (
-    <section aria-labelledby="report-heading" className="rounded-xl border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-4">
-        <h2 id="report-heading" className="text-[15px] font-semibold">
-          Import report
-        </h2>
-        {report.reconciled ? (
-          <span className="flex items-center gap-1.5 text-[13px] text-success">
-            <CheckCircle2 className="size-4" aria-hidden /> Every row is accounted for
-          </span>
-        ) : (
-          <span className="flex items-center gap-1.5 text-[13px] text-destructive">
-            <XCircle className="size-4" aria-hidden /> Counts do not add up
-          </span>
-        )}
-      </div>
+    <Panel aria-labelledby="report-heading">
+      <PanelHeader
+        id="report-heading"
+        title="Import report"
+        actions={
+          report.reconciled ? (
+            <span className="flex items-center gap-1.5 text-small font-medium text-success">
+              <CheckCircle2 className="size-4" aria-hidden /> Every row is accounted for
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-small font-medium text-destructive">
+              <XCircle className="size-4" aria-hidden /> Counts do not add up
+            </span>
+          )
+        }
+      />
       <div className="space-y-6 px-6 py-5">
-        <dl className="flex flex-wrap gap-x-10 gap-y-3">
-          <Figure label="Received" value={report.received} />
-          <Figure label="Imported" value={report.imported} />
-          <Figure label="Rejected" value={report.rejected} />
-          <Figure label="Duplicates" value={report.duplicates} />
-          <Figure label="Filtered" value={filteredTotal} />
-          <Figure label="Failed" value={report.failed} />
-        </dl>
-        <p className="tabular text-[13px] text-muted-foreground">
-          {report.received.toLocaleString()} received = {report.imported.toLocaleString()} imported
-          + {report.rejected.toLocaleString()} rejected + {report.duplicates.toLocaleString()}{" "}
-          duplicates + {filteredTotal.toLocaleString()} filtered + {report.failed.toLocaleString()}{" "}
-          failed
-        </p>
-        <div className="grid gap-6 sm:grid-cols-2">
-          <div>
-            <h3 className="text-[13px] font-semibold">Filtered out</h3>
-            {filtered.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">Nothing was filtered out.</p>
-            ) : (
-              <ul className="mt-1 space-y-0.5 text-[13px]">
-                {filtered.map(([reason, n]) => (
-                  <li key={reason}>
-                    {filteredLabels[reason] ?? reason}: {n.toLocaleString()}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div>
-            <h3 className="text-[13px] font-semibold">Personal data masked</h3>
-            {pii.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">No personal data was found.</p>
-            ) : (
-              <ul className="mt-1 space-y-0.5 text-[13px]">
-                {pii.map(([type, n]) => (
-                  <li key={type}>
-                    {piiLabels[type] ?? type}: {n.toLocaleString()}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+        <div className="space-y-2">
+          <StatRow>
+            <Stat label="Received" value={report.received.toLocaleString()} />
+            <Stat
+              label="Imported"
+              value={report.imported.toLocaleString()}
+              tone={report.imported > 0 ? "success" : "default"}
+            />
+            <Stat
+              label="Rejected"
+              value={report.rejected.toLocaleString()}
+              tone={report.rejected > 0 ? "destructive" : "default"}
+            />
+            <Stat label="Duplicates" value={report.duplicates.toLocaleString()} />
+            <Stat label="Filtered" value={filteredTotal.toLocaleString()} />
+            <Stat
+              label="Failed"
+              value={report.failed.toLocaleString()}
+              tone={report.failed > 0 ? "destructive" : "default"}
+            />
+          </StatRow>
+          <p className="tabular text-small text-muted-foreground">
+            {report.received.toLocaleString()} received = {report.imported.toLocaleString()}{" "}
+            imported + {report.rejected.toLocaleString()} rejected +{" "}
+            {report.duplicates.toLocaleString()} duplicates + {filteredTotal.toLocaleString()}{" "}
+            filtered + {report.failed.toLocaleString()} failed
+          </p>
         </div>
-        {(report.date_range.from ?? report.date_range.to) && (
-          <p className="text-[13px] text-muted-foreground">
-            Feedback dated {report.date_range.from ? formatDay(report.date_range.from) : "?"} to{" "}
-            {report.date_range.to ? formatDay(report.date_range.to) : "?"}
-          </p>
-        )}
-        {Object.keys(report.flags).length > 0 && (
-          <div>
-            <h3 className="text-[13px] font-semibold">Kept with a note</h3>
-            <ul className="mt-1 space-y-0.5 text-[13px]">
-              {Object.entries(report.flags).map(([code, n]) => (
-                <li key={code}>
-                  {issueLabels[code] ?? code}: {n.toLocaleString()}
-                </li>
-              ))}
-            </ul>
+        <div className="grid gap-6 sm:grid-cols-3">
+          <FactList
+            title="Filtered out"
+            empty="Nothing was filtered out."
+            items={filtered.map(
+              ([reason, n]) => `${filteredLabels[reason] ?? reason}: ${n.toLocaleString()}`,
+            )}
+          />
+          <FactList
+            title="Personal data masked"
+            empty="No personal data was found."
+            items={pii.map(([type, n]) => `${piiLabels[type] ?? type}: ${n.toLocaleString()}`)}
+          />
+          <FactList
+            title="Kept with a note"
+            empty="No notes."
+            items={Object.entries(report.flags).map(
+              ([code, n]) => `${issueLabels[code] ?? code}: ${n.toLocaleString()}`,
+            )}
+          />
+        </div>
+        {(dated || report.not_checked.length > 0) && (
+          <div className="space-y-1 border-t pt-4 text-small text-muted-foreground">
+            {dated && (
+              <p>
+                Feedback dated {report.date_range.from ? formatDay(report.date_range.from) : "?"} to{" "}
+                {report.date_range.to ? formatDay(report.date_range.to) : "?"}
+              </p>
+            )}
+            {report.not_checked.length > 0 && (
+              <p>Not checked in this version: {report.not_checked.join(" and ")}.</p>
+            )}
           </div>
-        )}
-        {report.not_checked.length > 0 && (
-          <p className="text-[12px] text-muted-foreground">
-            Not checked in this version: {report.not_checked.join(" and ")}.
-          </p>
         )}
       </div>
-    </section>
+    </Panel>
+  );
+}
+
+function FactList({ title, empty, items }: { title: string; empty: string; items: string[] }) {
+  return (
+    <div>
+      <h3 className="text-caption font-medium text-muted-foreground">{title}</h3>
+      {items.length === 0 ? (
+        <p className="mt-1 text-small text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="mt-1 space-y-0.5 text-small">
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -169,18 +180,19 @@ function RowErrors({ ws, id }: { ws: string; id: string }) {
   const kindId = useId();
   const stageId = useId();
   return (
-    <section aria-labelledby="errors-heading" className="rounded-xl border bg-card">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b px-6 py-4">
-        <h2 id="errors-heading" className="text-[15px] font-semibold">
+    <Panel aria-labelledby="errors-heading">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b px-6 py-3">
+        <h2 id="errors-heading" className="text-heading font-semibold">
           Rejected and failed rows
         </h2>
-        <div className="flex gap-3">
-          <div className="space-y-1">
-            <label htmlFor={kindId} className="text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap gap-3">
+          <div className="flex items-center gap-2">
+            <label htmlFor={kindId} className="text-small text-muted-foreground">
               Kind
             </label>
             <NativeSelect
               id={kindId}
+              className="h-8 w-32"
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value);
@@ -191,12 +203,13 @@ function RowErrors({ ws, id }: { ws: string; id: string }) {
               <option value="failed">Failed</option>
             </NativeSelect>
           </div>
-          <div className="space-y-1">
-            <label htmlFor={stageId} className="text-[12px] text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <label htmlFor={stageId} className="text-small text-muted-foreground">
               Stage
             </label>
             <NativeSelect
               id={stageId}
+              className="h-8 w-48"
               value={stage}
               onChange={(e) => {
                 setStage(e.target.value);
@@ -212,11 +225,18 @@ function RowErrors({ ws, id }: { ws: string; id: string }) {
           </div>
         </div>
       </div>
-      <div className="px-6 py-4">
-        {errors.isPending && <Skeleton className="h-8 w-full" />}
+      <div className="px-6 py-3">
+        {errors.isPending && <Skeleton className="my-2 h-8 w-full" />}
         {errors.isError && <ErrorAlert error={errors.error} title="Rows could not load" />}
         {errors.isSuccess && errors.data.items.length === 0 && (
-          <p className="py-2 text-sm text-muted-foreground">No rejected or failed rows</p>
+          <EmptyState
+            compact
+            icon={CheckCircle2}
+            title="No rejected or failed rows"
+            description={
+              kind || stage ? "Nothing matches these filters." : "Every row made it through."
+            }
+          />
         )}
         {errors.isSuccess && errors.data.items.length > 0 && (
           <Table>
@@ -241,10 +261,10 @@ function RowErrors({ ws, id }: { ws: string; id: string }) {
           </Table>
         )}
         {errors.isSuccess && errors.data.next_cursor && (
-          <p className="pt-3 text-[12px] text-muted-foreground">Showing the first 200 rows.</p>
+          <p className="pt-3 text-caption text-muted-foreground">Showing the first 200 rows.</p>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -258,7 +278,10 @@ export function ImportDetailPage() {
   if (!active) return <NoWorkspace />;
   const back = (
     <Button variant="outline" asChild>
-      <Link to="/imports">Back to imports</Link>
+      <Link to="/imports">
+        <ArrowLeft aria-hidden />
+        Back to imports
+      </Link>
     </Button>
   );
 
@@ -279,17 +302,32 @@ export function ImportDetailPage() {
     );
   }
   const data = item.data;
+  const done = data.status === "completed" || data.status === "completed_with_errors";
   return (
     <>
       <PageHeader
         title={data.original_filename ?? "Import"}
-        description={`Started ${formatWhen(data.created_at)}`}
-        actions={back}
+        meta={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Badge variant={statusVariant[data.status]}>{statusLabels[data.status]}</Badge>
+            <span>Started {formatWhen(data.created_at)}</span>
+          </span>
+        }
+        actions={
+          <>
+            {back}
+            {done && (
+              <Button asChild>
+                <Link to="/">
+                  Analyse on the dashboard
+                  <ArrowRight aria-hidden />
+                </Link>
+              </Button>
+            )}
+          </>
+        }
       />
       <div className="space-y-6">
-        <div className="flex items-center gap-2">
-          <Badge variant={statusVariant[data.status]}>{statusLabels[data.status]}</Badge>
-        </div>
         {!isFinal(data.status) && <Progress item={data} />}
         {data.status === "failed" && (
           <Alert variant="destructive">
