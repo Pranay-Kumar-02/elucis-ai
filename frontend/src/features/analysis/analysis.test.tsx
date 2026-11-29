@@ -56,9 +56,12 @@ describe("analysis panel (UI-05)", () => {
         }),
     });
     await renderSignedIn("/");
-    expect(
-      await screen.findByText("No analysable records; import data first."),
-    ).toBeInTheDocument();
+    // Importing is the next step; the analysis step waits and offers no run button.
+    expect(await screen.findByRole("link", { name: "Import feedback" })).toHaveAttribute(
+      "href",
+      "/imports",
+    );
+    expect(screen.getByLabelText("Next step")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run analysis" })).toBeNull();
   });
 

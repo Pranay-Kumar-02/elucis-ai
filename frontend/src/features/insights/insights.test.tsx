@@ -245,9 +245,7 @@ describe("insights dashboard (UI-11, UI-06)", () => {
         }),
     });
     await renderSignedIn("/");
-    expect(
-      await screen.findByText("No analysable records; import data first."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Get started")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Welcome to/ })).toBeInTheDocument();
     expect(screen.queryByText("Feedback analysed")).toBeNull();
   });

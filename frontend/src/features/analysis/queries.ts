@@ -28,6 +28,9 @@ export function useStartAnalysis(ws: string) {
   });
 }
 
+/** The orchestrator's fixed step order (backend `STEPS`, IMP-32). */
+export const stepOrder = ["embed", "classify", "cluster", "stats", "name", "requests"] as const;
+
 /** Plain names for the analysis steps (D06 §1), shown while a run is in progress. */
 export const stepLabels: Record<string, string> = {
   embed: "Reading the meaning of each record",

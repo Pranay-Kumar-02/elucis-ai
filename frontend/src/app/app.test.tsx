@@ -111,8 +111,11 @@ describe("application shell", () => {
         selector: "span",
       }),
     ).toBeInTheDocument();
-    // Signed in with a workspace: only that step is done.
-    expect(screen.getByText("1 of 4 complete")).toBeInTheDocument();
+    // Signed in with a workspace: only that step is done, and the outage is one alert.
+    expect(screen.getByText("1 of 3 complete")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Feedback can't be imported until an administrator connects PostgreSQL/),
+    ).toBeInTheDocument();
   });
 
   it("says when the server cannot be reached", async () => {
