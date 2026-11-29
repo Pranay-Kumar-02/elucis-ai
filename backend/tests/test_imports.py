@@ -20,7 +20,7 @@ from elucis.modules.imports.pipeline import IngestState, run_ingest
 from elucis.workers.queue import Job
 from elucis.workers.runtime import JobContext, Worker
 from tests.conftest import ApiClient
-from tests.schema_seed import bind
+from tests.schema_seed import bind, release_queued
 
 pytestmark = pytest.mark.db
 
@@ -75,6 +75,7 @@ def _run_worker(worker_engine: Engine, settings: Settings, worker_id: str = "w-i
     worker = Worker(
         worker_engine, {"ingest": partial(run_ingest, settings=settings)}, worker_id=worker_id
     )
+    release_queued(worker_engine)
     while worker.run_once():
         pass
 

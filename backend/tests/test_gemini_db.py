@@ -25,7 +25,7 @@ from elucis.modules.imports.pipeline import run_ingest
 from elucis.workers.runtime import Worker
 from tests.conftest import ApiClient
 from tests.fakes import FakeGateway
-from tests.schema_seed import bind
+from tests.schema_seed import bind, release_queued
 
 pytestmark = pytest.mark.db
 Browser = Callable[[], ApiClient]
@@ -158,9 +158,11 @@ def test_a_run_uses_the_backup_only_when_the_local_model_fails_and_sends_masked_
         },
         worker_id="w-gemini",
     )
+    release_queued(worker_engine)
     while worker.run_once():
         pass
     run_id = owner.call("POST", f"/workspaces/{ws}/analysis-runs", json={}).json()["resource_id"]
+    release_queued(worker_engine)
     while worker.run_once():
         pass
 

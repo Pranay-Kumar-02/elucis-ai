@@ -13,8 +13,25 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 import pytest
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import DBAPIError
+
+
+def release_queued(worker_engine: Engine) -> None:
+    """Make every queued job due an hour ago before a test drives the worker.
+
+    A job's ``run_after`` defaults to the database's ``now()`` at insert, and the WSL clock is
+    stepped back and forth to stay in sync (F-07). A backward step between the API's insert
+    and the worker's claim made a just-queued job look scheduled for the future, so the worker
+    found nothing to do. ``retry_wait`` jobs keep their backoff, so retry tests still mean it.
+    """
+    with worker_engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE jobs SET run_after = now() - interval '1 hour'"
+                " WHERE status = 'queued' AND run_after > now() - interval '1 hour'"
+            )
+        )
 
 
 def bind(conn: Connection, workspace_id: uuid.UUID | None) -> None:

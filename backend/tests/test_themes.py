@@ -29,7 +29,7 @@ from elucis.modules.insights.stats import trend_direction, weekly_series
 from elucis.workers.runtime import Worker
 from tests.conftest import ApiClient
 from tests.fakes import FakeGateway, fake_vector
-from tests.schema_seed import bind
+from tests.schema_seed import bind, release_queued
 
 Browser = Callable[[], ApiClient]
 
@@ -154,6 +154,7 @@ def _work(engine: Engine, settings: Settings, gateway: FakeGateway) -> None:
         },
         worker_id="w-themes",
     )
+    release_queued(engine)
     while worker.run_once():
         pass
 

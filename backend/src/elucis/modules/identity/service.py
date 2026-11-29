@@ -146,7 +146,7 @@ def login(
     valid = (
         user is not None and user.is_active and verify_password(user.password_hash, data.password)
     )
-    repo.insert_login_attempt(db, email_lower=email_lower, ip=ip, succeeded=valid)
+    repo.insert_login_attempt(db, email_lower=email_lower, ip=ip, succeeded=valid, attempted_at=now)
     if not valid or user is None:
         record(
             db,

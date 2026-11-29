@@ -23,7 +23,7 @@ from elucis.modules.imports.pipeline import run_ingest
 from elucis.workers.runtime import Worker
 from tests.conftest import ApiClient
 from tests.fakes import FakeGateway, fake_vector
-from tests.schema_seed import bind
+from tests.schema_seed import bind, release_queued
 
 pytestmark = pytest.mark.db
 
@@ -77,6 +77,7 @@ def _work(engine: Engine, settings: Settings, gateway: FakeGateway, wid: str = "
         },
         worker_id=wid,
     )
+    release_queued(engine)
     while worker.run_once():
         pass
 

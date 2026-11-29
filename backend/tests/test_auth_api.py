@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from argon2 import PasswordHasher
 from sqlalchemy import Engine, text
 
 from elucis.main import create_app
+from elucis.modules.identity import repository as identity_repo
 from tests.conftest import ApiClient, make_settings
 
 pytestmark = pytest.mark.db
@@ -173,20 +175,26 @@ def test_unknown_email_and_wrong_password_look_the_same(browser: Browser) -> Non
     assert wrong.json()["error"]["code"] == "invalid_credentials"
 
 
-def test_five_failures_block_the_account_for_fifteen_minutes(browser: Browser) -> None:
+def test_five_failures_block_the_account_for_fifteen_minutes(
+    browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
     owner, attacker = browser(), browser()
     email = owner.sign_up()
+    # A controlled database clock: five failures at T, the next try at T + 60 s.
+    start: datetime = datetime.now(UTC)
+    clock = {"now": start}
+    monkeypatch.setattr(identity_repo, "database_now", lambda _db: clock["now"])
     for _ in range(5):
         attacker.call("POST", "/auth/login", json={"email": email, "password": "guess guess 1"})
+    clock["now"] = start + timedelta(seconds=60)
     blocked = attacker.call(
         "POST", "/auth/login", json={"email": email, "password": "correct horse battery"}
     )
     assert blocked.status_code == 429
     error = blocked.json()["error"]
     assert error["code"] == "too_many_attempts"
-    retry = int(error["details"][0]["issue"])
-    assert 1 <= retry <= 900
-    assert blocked.headers["Retry-After"] == str(retry)
+    assert error["details"][0]["issue"] == "840"  # 15 minutes after the oldest failure
+    assert blocked.headers["Retry-After"] == "840"
 
 
 def test_one_address_is_limited_across_accounts(browser: Browser) -> None:

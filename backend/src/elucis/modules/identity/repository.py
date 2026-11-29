@@ -123,8 +123,16 @@ def failures_since(
     return FailureWindow(int(count), oldest)
 
 
-def insert_login_attempt(db: Session, *, email_lower: str, ip: str | None, succeeded: bool) -> None:
-    db.execute(insert(LoginAttempt).values(email_lower=email_lower, ip=ip, succeeded=succeeded))
+def insert_login_attempt(
+    db: Session, *, email_lower: str, ip: str | None, succeeded: bool, attempted_at: datetime
+) -> None:
+    """``attempted_at`` is the request's one database-clock reading, the same one its throttle
+    window was computed from, so a clock step mid-request cannot shift the window (F-07)."""
+    db.execute(
+        insert(LoginAttempt).values(
+            email_lower=email_lower, ip=ip, succeeded=succeeded, attempted_at=attempted_at
+        )
+    )
 
 
 # ---------------------------------------------------------------- workspaces and memberships
