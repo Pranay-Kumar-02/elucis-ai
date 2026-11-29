@@ -11,7 +11,7 @@ need a new check.
 What it does, in two streamed passes (the 0.5 GB file is never stored):
 
 1. counts reviews per product (``parent_asin``) and month;
-2. picks the product and ``--months`` consecutive months whose reviews are spread most
+2. picks the product (or takes ``--asin``) and ``--months`` consecutive months whose reviews are spread most
    evenly (the most reviews when each month counts up to ``--size / --months``), so the demo
    reads like one product's feedback over time;
 3. reads the file again and takes up to that many reviews per month for the product (a
@@ -107,6 +107,7 @@ def main() -> int:
     parser.add_argument("--months", type=int, default=6)
     parser.add_argument("--size", type=int, default=2500)
     parser.add_argument("--out", type=Path, default=OUT_DIR)
+    parser.add_argument("--asin", help="use this product (parent_asin) instead of choosing one")
     args = parser.parse_args()
     per_month = args.size // args.months
 
@@ -117,8 +118,9 @@ def main() -> int:
         total += 1
         review = json.loads(raw)
         ts = review.get("timestamp") or review.get("sort_timestamp")
-        if ts and text_of(review):
-            counts[review.get("parent_asin") or review.get("asin")][month(int(ts))] += 1
+        product = review.get("parent_asin") or review.get("asin")
+        if ts and text_of(review) and (args.asin is None or product == args.asin):
+            counts[product][month(int(ts))] += 1
         if total % 1_000_000 == 0:
             print(f"pass 1: read {total:,} reviews")
     asin, months, expected = best_window(counts, args.months, per_month)
