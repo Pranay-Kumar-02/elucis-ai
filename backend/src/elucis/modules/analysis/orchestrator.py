@@ -99,6 +99,7 @@ def run_analysis(
             product,
             fallback=fallback,
             fallback_model=settings.gemini_model if fallback else None,
+            segment_themes=_segmented(ctx, run_id),
         )
         names = [name for name, _ in STEPS]
         resume_at = (
@@ -141,6 +142,17 @@ def _workspace_profile(ctx: JobContext) -> tuple[str, bool]:
         f"Users: {ws.target_users}" if ws.target_users else None,
     ]
     return " - ".join(p for p in parts if p), bool(ws.gemini_fallback)
+
+
+def _segmented(ctx: JobContext, run_id: uuid.UUID) -> bool:
+    """Whether this run clusters within CP-02 segments (IMP-44), from its config snapshot."""
+    with ctx.step() as (db, _queue):
+        config = db.execute(
+            select(AnalysisRun.config).where(
+                AnalysisRun.workspace_id == ctx.job.workspace_id, AnalysisRun.id == run_id
+            )
+        ).scalar_one_or_none()
+    return bool((config or {}).get("theme_segmentation", False))
 
 
 def _begin(ctx: JobContext, run_id: uuid.UUID) -> bool:

@@ -17,3 +17,4 @@ class RunContext:
     product: str  # product name, description and users, or "" when not filled in
     fallback: ChatGateway | None = None  # optional backup for chat calls (IMP-38)
     fallback_model: str | None = None
+    segment_themes: bool = False  # IMP-44 (proposed), from the run's config snapshot

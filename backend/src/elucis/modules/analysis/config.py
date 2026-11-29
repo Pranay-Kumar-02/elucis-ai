@@ -19,6 +19,8 @@ def run_config(settings: Settings, *, backup: bool = False) -> dict[str, Any]:
         "embedding_dimension": EMBEDDING_DIMENSION,
         "embed_batch_size": EMBED_BATCH_SIZE,
         "chat_model": settings.ollama_chat_model,
+        # IMP-44 (proposed): cluster within CP-02 segments and name themes by their majority.
+        "theme_segmentation": settings.theme_segmentation,
         # Optional backup for chat calls (IMP-38), as it was when the run started.
         "fallback": f"gemini:{settings.gemini_model}"
         if backup and settings.gemini_configured

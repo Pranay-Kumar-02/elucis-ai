@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     ollama_num_ctx: int = Field(default=4096, ge=512)
     embedding_dimension: int = Field(default=1024, ge=1)  # D07 assumption, measured by EXP-04
 
+    # ---- theme segmentation and majority-true naming (IMP-44, proposed; off by default) ----
+    theme_segmentation: bool = False
+
     # ---- optional cloud backup for chat calls (IMP-38); off unless a workspace enables it ----
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"

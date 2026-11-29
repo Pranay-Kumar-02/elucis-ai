@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,7 +27,7 @@ from sklearn.cluster import HDBSCAN
 from sklearn.decomposition import PCA
 from sqlalchemy import and_, delete, select, update
 
-from elucis.ai.prompts import CP03, Cp03Out, render_records
+from elucis.ai.prompts import CP03, ISSUE_CATEGORIES, Cp03Out, render_records
 from elucis.db.models import (
     FeedbackRecord,
     RecordClassification,
@@ -52,6 +53,76 @@ MIN_RECORDS = 10  # below this, clustering is not meaningful: everything stays u
 CENTRAL, BOUNDARY = 5, 3
 UNNAMED = "Unnamed theme"
 _DIGIT = re.compile(r"\d")
+_WORDS = re.compile(r"[a-z']+")
+
+# ---------------------------------------------------------------- segments (IMP-44 proposed)
+# Words that make a name read as a problem, or as praise (matched on word starts).
+CONCERN_CUES = (
+    "problem", "issue", "bug", "crash", "fail", "error", "broke", "slow", "freez", "expensive",
+    "cost", "price", "pricey", "hard", "difficult", "confus", "frustrat", "annoy", "poor", "bad",
+    "cannot", "can't", "unable", "lack", "missing", "too", "complain", "glitch", "lag", "stuck",
+    "worse", "worst", "terrible", "hate", "disappoint", "scam", "waste",
+)  # fmt: skip
+PRAISE_CUES = (
+    "love", "great", "fun", "enjoy", "easy", "praise", "excellent", "amazing", "awesome", "best",
+    "addict", "relax", "favo", "helpful", "nice", "good", "fast", "quick", "smooth", "happy",
+    "recommend",
+)  # fmt: skip
+MAJORITY = 0.5
+
+
+def segment_of(category: str | None, sentiment: str | None) -> str | None:
+    """CP-02 segment for theme clustering: ``concern`` (an issue or negative), ``positive``
+    (praise or positive), ``other``; ``None`` for feature requests (request grouping)."""
+    if category == "feature_request":
+        return None
+    if category in ISSUE_CATEGORIES or sentiment == "negative":
+        return "concern"
+    if category == "praise" or sentiment == "positive":
+        return "positive"
+    return "other"
+
+
+def _has_cue(text: str, cues: tuple[str, ...]) -> bool:
+    return any(word.startswith(cue) for word in _WORDS.findall(text.casefold()) for cue in cues)
+
+
+def majority_rule(categories: dict[str, int], sentiment: dict[str, int]) -> Any:
+    """A CP-03 check: a theme whose records are mostly praise may not be named as a problem,
+    and one that is mostly problems may not be named as praise. Mixed themes are free."""
+    n = max(sum(categories.values()), sum(sentiment.values()), 1)
+    concern = max(
+        sum(v for k, v in categories.items() if k in ISSUE_CATEGORIES),
+        sentiment.get("negative", 0),
+    )
+    positive = max(categories.get("praise", 0), sentiment.get("positive", 0))
+    mostly_positive = positive / n >= MAJORITY and concern / n < MAJORITY
+    mostly_concern = concern / n >= MAJORITY and positive / n < MAJORITY
+
+    def check(out: Cp03Out) -> None:
+        if mostly_positive and _has_cue(out.name, CONCERN_CUES):
+            raise OutputRuleError(
+                f"most records in this theme are positive ({positive} of {n}); the name must"
+                " say what customers like, not a problem"
+            )
+        if mostly_concern and _has_cue(out.name, PRAISE_CUES):
+            raise OutputRuleError(
+                f"most records in this theme report problems ({concern} of {n}); the name must"
+                " say what goes wrong, not praise it"
+            )
+
+    return check
+
+
+def _mix_line(categories: dict[str, int], sentiment: dict[str, int]) -> str:
+    def fmt(counts: dict[str, int]) -> str:
+        ranked = sorted(counts.items(), key=lambda kv: -kv[1])
+        return ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in ranked)
+
+    return (
+        f"Theme statistics ({sum(categories.values())} records). Types: {fmt(categories)}."
+        f" Sentiment: {fmt(sentiment)}. Name what most of these records say."
+    )
 
 
 def min_cluster_size(n: int) -> int:
@@ -78,6 +149,7 @@ class ThemeParams:
     min_samples: int | None = None
     second_pass: bool = False
     assign_threshold: float | None = None
+    allow_single_cluster: bool = False  # IMP-44: a CP-02 segment may be one topic
 
     def label(self) -> str:
         return (
@@ -99,6 +171,7 @@ def _hdbscan(points: np.ndarray, size: int, params: ThemeParams) -> tuple[np.nda
         min_cluster_size=size,
         min_samples=params.min_samples,
         cluster_selection_method=params.selection,
+        allow_single_cluster=params.allow_single_cluster,
         copy=True,
     )
     labels = model.fit_predict(points)
@@ -176,7 +249,7 @@ def cluster_step(ctx: JobContext, run: RunContext) -> None:
         )
         db.execute(delete(Theme).where(Theme.workspace_id == ws, Theme.first_run_id == run_id))
         rows = db.execute(
-            select(rc.record_id, emb.embedding)
+            select(rc.record_id, emb.embedding, rc.category, rc.sentiment)
             .join(
                 emb,
                 and_(
@@ -191,7 +264,10 @@ def cluster_step(ctx: JobContext, run: RunContext) -> None:
         if rows:
             ids = [r.record_id for r in rows]
             vectors = np.array([np.asarray(r.embedding, dtype=float) for r in rows])
-            labels, strengths = cluster_vectors(vectors)
+            if run.segment_themes:
+                labels, strengths = _cluster_by_segment(vectors, rows)
+            else:
+                labels, strengths = cluster_vectors(vectors)
             # Theme numbers follow cluster size, largest first.
             order = sorted(
                 {int(x) for x in labels if x >= 0}, key=lambda c: (-int((labels == c).sum()), c)
@@ -222,6 +298,28 @@ def cluster_step(ctx: JobContext, run: RunContext) -> None:
                     for i in members
                 )
         queue.checkpoint(ctx.job, {"step": "cluster"}, {"step": "cluster", "records": len(rows)})
+
+
+def _cluster_by_segment(vectors: np.ndarray, rows: Sequence[Any]) -> tuple[np.ndarray, np.ndarray]:
+    """Cluster each CP-02 segment on its own (IMP-44); requests stay unassigned (-1)."""
+    labels = np.full(len(rows), -1)
+    strengths = np.zeros(len(rows))
+    offset = 0
+    for segment in ("concern", "positive", "other"):
+        idx = np.array(
+            [i for i, r in enumerate(rows) if segment_of(r.category, r.sentiment) == segment],
+            dtype=int,
+        )
+        if len(idx) == 0:
+            continue
+        found_in = cluster_with(vectors[idx], ThemeParams(allow_single_cluster=True))
+        sub_labels, sub_strengths = found_in.labels, found_in.strengths
+        found = sub_labels >= 0
+        labels[idx[found]] = sub_labels[found] + offset
+        strengths[idx] = sub_strengths
+        if found.any():
+            offset = int(labels.max()) + 1
+    return labels, strengths
 
 
 # ---------------------------------------------------------------- name (CP-03)
@@ -265,6 +363,41 @@ def naming_rules(keys: list[str]) -> Any:
     return check
 
 
+def _both(first: Any, second: Any) -> Any:
+    def check(out: Cp03Out) -> None:
+        first(out)
+        second(out)
+
+    return check
+
+
+def _label_mix(
+    db: Any, ws: uuid.UUID, run_id: uuid.UUID, theme_id: uuid.UUID
+) -> tuple[dict[str, int], dict[str, int]]:
+    """The theme's CP-02 category and sentiment counts in this run."""
+    rc, tm = RecordClassification, ThemeMembership
+    rows = db.execute(
+        select(rc.category, rc.sentiment)
+        .join(
+            tm,
+            and_(
+                tm.workspace_id == rc.workspace_id,
+                tm.record_id == rc.record_id,
+                tm.analysis_run_id == rc.analysis_run_id,
+            ),
+        )
+        .where(rc.workspace_id == ws, rc.analysis_run_id == run_id, tm.theme_id == theme_id)
+    ).all()
+    categories: dict[str, int] = {}
+    sentiment: dict[str, int] = {}
+    for r in rows:
+        if r.category:
+            categories[r.category] = categories.get(r.category, 0) + 1
+        if r.sentiment:
+            sentiment[r.sentiment] = sentiment.get(r.sentiment, 0) + 1
+    return categories, sentiment
+
+
 def name_step(ctx: JobContext, run: RunContext) -> None:
     """Per theme: read its evidence (short transaction) -> CP-03 (no transaction open) ->
     write the name, the citations and the call records together."""
@@ -287,6 +420,9 @@ def name_step(ctx: JobContext, run: RunContext) -> None:
                 return
             theme_id = theme.id
             evidence = evidence_for(db, ws, run_id, theme)
+            categories, sentiment = (
+                _label_mix(db, ws, run_id, theme_id) if run.segment_themes else ({}, {})
+            )
             taken = list(
                 db.execute(
                     select(Theme.name).where(
@@ -300,6 +436,8 @@ def name_step(ctx: JobContext, run: RunContext) -> None:
         lines = [f"Product: {run.product}"] if run.product else []
         if taken:
             lines.append(f"Names already used for other themes (do not repeat): {', '.join(taken)}")
+        if run.segment_themes:
+            lines.append(_mix_line(categories, sentiment))
         lines += [
             "Records:",
             render_records(list(zip(keys, [t for _, t in evidence], strict=True))),
@@ -314,7 +452,10 @@ def name_step(ctx: JobContext, run: RunContext) -> None:
             fallback=run.fallback,
             fallback_model=run.fallback_model,
         )
-        out = run_task(tc, CP03, content, Cp03Out, naming_rules(keys)) if evidence else None
+        rules = naming_rules(keys)
+        if run.segment_themes:
+            rules = _both(rules, majority_rule(categories, sentiment))
+        out = run_task(tc, CP03, content, Cp03Out, rules) if evidence else None
         cited: list[uuid.UUID] = []
         if out is not None:
             by_key = dict(zip(keys, [rid for rid, _ in evidence], strict=True))
