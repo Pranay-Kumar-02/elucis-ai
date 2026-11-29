@@ -366,3 +366,36 @@ export interface InsightsOut {
   source_types: string[];
   date_range: { from: string | null; to: string | null };
 }
+
+// ---- feedback records (API-27, IMP-43)
+export interface RecordDetailOut {
+  id: string;
+  source_type: string;
+  processed_text: string | null;
+  occurred_at: string | null;
+  rating: number | null;
+  product_version: string | null;
+  customer_ref: string | null;
+  identity_known: boolean;
+  run_status: string | null;
+  category: string | null;
+  sentiment: string | null;
+  sarcasm: boolean | null;
+  confidence: number | null;
+  theme_id: string | null;
+  theme_name: string | null;
+  request_id: string | null;
+  request_title: string | null;
+  analysable: boolean;
+  exclusion_reason: string | null;
+  spam_status: string;
+  spam_score: number | null;
+  duplicate_of: string | null;
+  near_duplicate_of: string | null;
+  pii_counts: Record<string, number>;
+  import_job_id: string;
+  row_number: number;
+  source_record_id: string | null;
+  source_filename: string | null;
+  raw_text: string | null;
+}

@@ -9,6 +9,7 @@ export const insightsKeys = {
     ["insights", ws, "theme", id, filters] as const,
   request: (ws: string, id: string, filters: InsightsFilters) =>
     ["insights", ws, "request", id, filters] as const,
+  record: (ws: string, id: string) => ["insights", ws, "record", id] as const,
 };
 
 /** Dashboard data; the previous result stays on screen while a new filter loads. */
@@ -34,5 +35,14 @@ export function useRequestDetail(ws: string, id: string, filters: InsightsFilter
     queryKey: insightsKeys.request(ws, id, filters),
     queryFn: ({ signal }) => api.requestDetail(ws, id, filters, signal),
     enabled: open,
+  });
+}
+
+/** One feedback record for the evidence drawer (API-27). */
+export function useRecordDetail(ws: string, id: string | null) {
+  return useQuery({
+    queryKey: insightsKeys.record(ws, id ?? "none"),
+    queryFn: ({ signal }) => api.recordDetail(ws, id ?? "", signal),
+    enabled: Boolean(id),
   });
 }

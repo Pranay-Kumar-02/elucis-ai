@@ -141,7 +141,8 @@ describe("insights dashboard (UI-11, UI-06)", () => {
     expect(screen.getAllByText("Rising").length).toBeGreaterThan(0);
     expect(screen.getByText("Steady")).toBeInTheDocument();
     expect(screen.getByText(/Checkout spins forever after I tap Pay/)).toBeInTheDocument();
-    expect(screen.getByText(/E-7f3c00 .* cited in the theme name/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open record E-7f3c00" })).toBeInTheDocument();
+    expect(screen.getByText(/Customer reviews .* cited in the theme name/)).toBeInTheDocument();
     expect(screen.getByText("Unassigned: 6 records fit no theme")).toBeInTheDocument();
     expect(screen.getByText("Add dark mode")).toBeInTheDocument();
     expect(screen.getByText(/Also asked as: “Add night mode” \(3\)/)).toBeInTheDocument();
@@ -183,6 +184,63 @@ describe("insights dashboard (UI-11, UI-06)", () => {
     expect(screen.queryByText("Request 1", { selector: "h3" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Show all 12 groups" }));
     expect(screen.getByText("Request 1", { selector: "h3" })).toBeInTheDocument();
+  });
+
+  it("opens the record behind a quote in the evidence drawer (API-27)", async () => {
+    const recordId = "7f3c0000-0000-4000-8000-000000000000";
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/feedback/${recordId}`]: () =>
+        json({
+          id: recordId,
+          source_type: "review",
+          processed_text: "Checkout spins forever after I tap Pay. Email me at [EMAIL]",
+          occurred_at: "2026-10-02T00:00:00Z",
+          rating: 1,
+          product_version: "4.2",
+          customer_ref: "C-1a2b3c4d",
+          identity_known: true,
+          run_status: "classified",
+          category: "bug_report",
+          sentiment: "negative",
+          sarcasm: false,
+          confidence: 0.91,
+          theme_id: "theme-1",
+          theme_name: "Checkout freezes during payment",
+          request_id: null,
+          request_title: null,
+          analysable: true,
+          exclusion_reason: null,
+          spam_status: "not_checked",
+          spam_score: null,
+          duplicate_of: null,
+          near_duplicate_of: null,
+          pii_counts: { EMAIL: 1 },
+          import_job_id: "import-1",
+          row_number: 42,
+          source_record_id: "rev-0042",
+          source_filename: "reviews.csv",
+          raw_text: "Checkout spins forever after I tap Pay. Email me at jo@example.com",
+        }),
+    });
+    await renderSignedIn("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Open record E-7f3c00" }));
+    const drawer = await screen.findByRole("dialog", { name: "Feedback record" });
+    expect(await within(drawer).findByText("reviews.csv")).toBeInTheDocument();
+    expect(within(drawer).getByText("42")).toBeInTheDocument();
+    expect(within(drawer).getByText("Bug reports")).toBeInTheDocument();
+    expect(within(drawer).getByText("91%")).toBeInTheDocument();
+    expect(within(drawer).getByText("Email addresses: 1")).toBeInTheDocument();
+    expect(within(drawer).getByText("Original text (Owners only)")).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([u]) => requestPath(u) === `${WS}/feedback/${recordId}`),
+    ).toBe(true);
+    await userEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
   });
 
   it("never shows a small share as 0%", async () => {

@@ -13,7 +13,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { categoryLabels } from "@/features/analysis/queries";
 import { formatDay, formatWhen } from "@/features/imports/labels";
 import { percent } from "@/features/insights/format";
+import { OpenRecordContext, useOpenRecord } from "@/features/insights/openRecord";
 import { useInsights, useRequestDetail, useThemeDetail } from "@/features/insights/queries";
+import { RecordDrawer } from "@/features/insights/RecordDrawer";
 import { WeeklyChart } from "@/features/insights/WeeklyChart";
 import { sourceTypes } from "@/features/sources/fields";
 import type {
@@ -100,6 +102,7 @@ function ShareBar({ share, max }: { share: number; max: number }) {
 
 /** One quote, attributed: record reference, source, date and rating. Masked text only. */
 function EvidenceQuote({ item, clamp = false }: { item: EvidenceOut; clamp?: boolean }) {
+  const openRecord = useOpenRecord();
   return (
     <figure className="flex gap-3 border-l-2 border-evidence/60 py-0.5 pl-3">
       <Quote className="mt-1 size-3.5 shrink-0 text-evidence" aria-hidden />
@@ -108,7 +111,17 @@ function EvidenceQuote({ item, clamp = false }: { item: EvidenceOut; clamp?: boo
           “{item.text}”
         </blockquote>
         <figcaption className="text-caption text-muted-foreground">
-          E-{item.record_id.slice(0, 6)} · {sourceLabel(item.source_type)}
+          <button
+            type="button"
+            aria-label={`Open record E-${item.record_id.slice(0, 6)}`}
+            className="rounded font-medium text-primary underline-offset-2 hover:underline"
+            onClick={() => {
+              openRecord(item.record_id);
+            }}
+          >
+            E-{item.record_id.slice(0, 6)}
+          </button>{" "}
+          · {sourceLabel(item.source_type)}
           {item.occurred_at && <> · {formatDay(item.occurred_at)}</>}
           {item.rating !== null && (
             <>
@@ -502,6 +515,7 @@ function Section({
 export function InsightsView({ ws, rerunning }: { ws: string; rerunning: boolean }) {
   const [filters, setFilters] = useState<InsightsFilters>({});
   const [allRequests, setAllRequests] = useState(false);
+  const [openRecord, setOpenRecord] = useState<string | null>(null);
   const insights = useInsights(ws, filters);
   const data = insights.data;
 
@@ -517,167 +531,176 @@ export function InsightsView({ ws, rerunning }: { ws: string; rerunning: boolean
       : null;
 
   return (
-    <div className="space-y-8" aria-busy={insights.isFetching}>
-      <FilterBar filters={filters} data={data} onChange={setFilters} />
-      {insights.isError && (
-        <ErrorAlert
-          error={insights.error}
-          title="Insights could not load"
-          onRetry={() => void insights.refetch()}
+    <OpenRecordContext.Provider value={setOpenRecord}>
+      <div className="space-y-8" aria-busy={insights.isFetching}>
+        <RecordDrawer
+          ws={ws}
+          recordId={openRecord}
+          onClose={() => {
+            setOpenRecord(null);
+          }}
         />
-      )}
-      {insights.isPending && (
-        <div className="space-y-6" aria-label="Loading insights">
-          <Skeleton className="h-[92px] w-full rounded-xl" />
-          <Skeleton className="h-72 w-full rounded-xl" />
-        </div>
-      )}
-      {data && (
-        <div
-          className={cn(
-            "space-y-10 transition-opacity duration-150",
-            insights.isFetching && "opacity-60",
-          )}
-        >
-          {rerunning && (
-            <p className="text-small text-muted-foreground" role="status">
-              A new analysis is running; these are the previous results.
-            </p>
-          )}
-          <div className="space-y-2">
-            <StatRow>
-              <Stat label="Feedback analysed" value={data.records_analysed.toLocaleString()} />
-              <Stat
-                label="Pain points"
-                value={data.pain_points.toLocaleString()}
-                tone={data.pain_points > 0 ? "attention" : "default"}
-              />
-              <Stat label="Themes" value={data.themes.length.toLocaleString()} />
-              <Stat label="Request groups" value={data.requests.length.toLocaleString()} />
-              {coverage !== null && (
-                <Stat
-                  label="In a theme"
-                  value={percent(coverage)}
-                  hint={`${(data.records_analysed - data.unassigned).toLocaleString()} of ${data.records_analysed.toLocaleString()} records`}
-                />
-              )}
-            </StatRow>
-            {data.run_finished_at && (
-              <p className="text-caption text-muted-foreground">
-                From the analysis of {formatWhen(data.run_finished_at)}
-                {data.date_range.from && data.date_range.to && (
-                  <>
-                    {" "}
-                    · feedback dated {formatDay(data.date_range.from)} to{" "}
-                    {formatDay(data.date_range.to)}
-                  </>
-                )}
-                {!identities && " · no customer IDs in this data, so reach is shown in records"}
+        <FilterBar filters={filters} data={data} onChange={setFilters} />
+        {insights.isError && (
+          <ErrorAlert
+            error={insights.error}
+            title="Insights could not load"
+            onRetry={() => void insights.refetch()}
+          />
+        )}
+        {insights.isPending && (
+          <div className="space-y-6" aria-label="Loading insights">
+            <Skeleton className="h-[92px] w-full rounded-xl" />
+            <Skeleton className="h-72 w-full rounded-xl" />
+          </div>
+        )}
+        {data && (
+          <div
+            className={cn(
+              "space-y-10 transition-opacity duration-150",
+              insights.isFetching && "opacity-60",
+            )}
+          >
+            {rerunning && (
+              <p className="text-small text-muted-foreground" role="status">
+                A new analysis is running; these are the previous results.
               </p>
             )}
-          </div>
-
-          <Section
-            id="themes-heading"
-            title={filters.pain_points_only ? "Pain points" : "Pain points and themes"}
-            aside={
-              data.unassigned > 0 &&
-              `Unassigned: ${data.unassigned.toLocaleString()} records fit no theme`
-            }
-          >
-            {data.records_analysed === 0 ? (
-              <Panel>
-                <EmptyState
-                  compact
-                  title="No feedback matches these filters."
-                  description="Widen the dates or choose all sources."
+            <div className="space-y-2">
+              <StatRow>
+                <Stat label="Feedback analysed" value={data.records_analysed.toLocaleString()} />
+                <Stat
+                  label="Pain points"
+                  value={data.pain_points.toLocaleString()}
+                  tone={data.pain_points > 0 ? "attention" : "default"}
                 />
-              </Panel>
-            ) : themes.length === 0 ? (
-              <Panel>
-                <EmptyState
-                  compact
-                  title={filters.pain_points_only ? "No pain points here" : "No themes yet"}
-                  description={
-                    filters.pain_points_only
-                      ? "No theme here is mostly problems or negative feedback."
-                      : "Themes need at least 10 analysed records with something in common."
-                  }
-                />
-              </Panel>
-            ) : (
-              <Panel className="overflow-hidden">
-                <ListHeader first="Theme" identities={identities} />
-                <ul className="divide-y">
-                  {themes.map((t, i) => (
-                    <ThemeRow
-                      key={t.id}
-                      theme={t}
-                      rank={i + 1}
-                      ws={ws}
-                      filters={filters}
-                      identities={identities}
-                      maxShare={maxThemeShare}
-                    />
-                  ))}
-                </ul>
-              </Panel>
-            )}
-          </Section>
-
-          <Section
-            id="requests-heading"
-            title="Feature requests"
-            aside={
-              requests.length > 0 &&
-              `${requests.length.toLocaleString()} group${requests.length === 1 ? "" : "s"}, ranked by ${identities ? "customers" : "asks"}`
-            }
-          >
-            {requests.length === 0 ? (
-              <Panel>
-                <EmptyState
-                  compact
-                  title={`No feature requests in ${data.records_analysed === 0 ? "these filters" : "this analysis"}.`}
-                />
-              </Panel>
-            ) : (
-              <Panel className="overflow-hidden">
-                <ListHeader first="Request" identities={identities} />
-                <ul className="divide-y">
-                  {shownRequests.map((r, i) => (
-                    <RequestRow
-                      key={r.id}
-                      request={r}
-                      rank={i + 1}
-                      ws={ws}
-                      filters={filters}
-                      identities={identities}
-                      maxShare={maxRequestShare}
-                    />
-                  ))}
-                </ul>
-                {requests.length > TOP_REQUESTS && (
-                  <div className="border-t bg-surface px-5 py-2.5">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="-ml-2"
-                      aria-expanded={allRequests}
-                      onClick={() => {
-                        setAllRequests((v) => !v);
-                      }}
-                    >
-                      {allRequests
-                        ? `Show the top ${String(TOP_REQUESTS)}`
-                        : `Show all ${requests.length.toLocaleString()} groups`}
-                    </Button>
-                  </div>
+                <Stat label="Themes" value={data.themes.length.toLocaleString()} />
+                <Stat label="Request groups" value={data.requests.length.toLocaleString()} />
+                {coverage !== null && (
+                  <Stat
+                    label="In a theme"
+                    value={percent(coverage)}
+                    hint={`${(data.records_analysed - data.unassigned).toLocaleString()} of ${data.records_analysed.toLocaleString()} records`}
+                  />
                 )}
-              </Panel>
-            )}
-          </Section>
-        </div>
-      )}
-    </div>
+              </StatRow>
+              {data.run_finished_at && (
+                <p className="text-caption text-muted-foreground">
+                  From the analysis of {formatWhen(data.run_finished_at)}
+                  {data.date_range.from && data.date_range.to && (
+                    <>
+                      {" "}
+                      · feedback dated {formatDay(data.date_range.from)} to{" "}
+                      {formatDay(data.date_range.to)}
+                    </>
+                  )}
+                  {!identities && " · no customer IDs in this data, so reach is shown in records"}
+                </p>
+              )}
+            </div>
+
+            <Section
+              id="themes-heading"
+              title={filters.pain_points_only ? "Pain points" : "Pain points and themes"}
+              aside={
+                data.unassigned > 0 &&
+                `Unassigned: ${data.unassigned.toLocaleString()} records fit no theme`
+              }
+            >
+              {data.records_analysed === 0 ? (
+                <Panel>
+                  <EmptyState
+                    compact
+                    title="No feedback matches these filters."
+                    description="Widen the dates or choose all sources."
+                  />
+                </Panel>
+              ) : themes.length === 0 ? (
+                <Panel>
+                  <EmptyState
+                    compact
+                    title={filters.pain_points_only ? "No pain points here" : "No themes yet"}
+                    description={
+                      filters.pain_points_only
+                        ? "No theme here is mostly problems or negative feedback."
+                        : "Themes need at least 10 analysed records with something in common."
+                    }
+                  />
+                </Panel>
+              ) : (
+                <Panel className="overflow-hidden">
+                  <ListHeader first="Theme" identities={identities} />
+                  <ul className="divide-y">
+                    {themes.map((t, i) => (
+                      <ThemeRow
+                        key={t.id}
+                        theme={t}
+                        rank={i + 1}
+                        ws={ws}
+                        filters={filters}
+                        identities={identities}
+                        maxShare={maxThemeShare}
+                      />
+                    ))}
+                  </ul>
+                </Panel>
+              )}
+            </Section>
+
+            <Section
+              id="requests-heading"
+              title="Feature requests"
+              aside={
+                requests.length > 0 &&
+                `${requests.length.toLocaleString()} group${requests.length === 1 ? "" : "s"}, ranked by ${identities ? "customers" : "asks"}`
+              }
+            >
+              {requests.length === 0 ? (
+                <Panel>
+                  <EmptyState
+                    compact
+                    title={`No feature requests in ${data.records_analysed === 0 ? "these filters" : "this analysis"}.`}
+                  />
+                </Panel>
+              ) : (
+                <Panel className="overflow-hidden">
+                  <ListHeader first="Request" identities={identities} />
+                  <ul className="divide-y">
+                    {shownRequests.map((r, i) => (
+                      <RequestRow
+                        key={r.id}
+                        request={r}
+                        rank={i + 1}
+                        ws={ws}
+                        filters={filters}
+                        identities={identities}
+                        maxShare={maxRequestShare}
+                      />
+                    ))}
+                  </ul>
+                  {requests.length > TOP_REQUESTS && (
+                    <div className="border-t bg-surface px-5 py-2.5">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2"
+                        aria-expanded={allRequests}
+                        onClick={() => {
+                          setAllRequests((v) => !v);
+                        }}
+                      >
+                        {allRequests
+                          ? `Show the top ${String(TOP_REQUESTS)}`
+                          : `Show all ${requests.length.toLocaleString()} groups`}
+                      </Button>
+                    </div>
+                  )}
+                </Panel>
+              )}
+            </Section>
+          </div>
+        )}
+      </div>
+    </OpenRecordContext.Provider>
   );
 }

@@ -14,6 +14,7 @@ import type {
   MeOut,
   ModelRuntimeHealthOut,
   Page,
+  RecordDetailOut,
   RequestOut,
   Role,
   SourceFileOut,
@@ -179,6 +180,12 @@ export const api = {
     }),
   requestDetail: (ws: string, id: string, filters: InsightsFilters, signal?: AbortSignal) =>
     apiRequest<RequestOut>(`/workspaces/${ws}/requests/${id}?${insightsQuery(filters)}`, {
+      ...(signal && { signal }),
+    }),
+
+  // ---- feedback records (API-27)
+  recordDetail: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<RecordDetailOut>(`/workspaces/${ws}/feedback/${id}`, {
       ...(signal && { signal }),
     }),
 };
