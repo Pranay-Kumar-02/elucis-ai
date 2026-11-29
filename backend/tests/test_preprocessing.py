@@ -43,6 +43,19 @@ def test_cleaning_cuts_the_quoted_reply_chain_and_normalises_unicode() -> None:
     assert clean_text("Sent from my iPhone") == ""
 
 
+@pytest.mark.parametrize(
+    "title", ["Five Stars", "one star", "THREE STARS.", "Two Stars!!", "four stars "]
+)
+def test_cleaning_drops_auto_generated_rating_titles(title: str) -> None:
+    # Amazon fills an empty review title with the rating; it is not customer feedback.
+    assert clean_text(title) == ""
+    assert clean_text(f"{title}\n\nLevels are too hard to beat") == "Levels are too hard to beat"
+    # A sentence that merely starts with the words is real text and stays.
+    assert (
+        clean_text("Five stars because it never crashes") == "Five stars because it never crashes"
+    )
+
+
 # ---------------------------------------------------------------- noise (CR-02)
 @pytest.mark.parametrize(
     ("text", "noise"),

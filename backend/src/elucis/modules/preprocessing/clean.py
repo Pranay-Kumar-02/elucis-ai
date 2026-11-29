@@ -13,6 +13,8 @@ _BREAK_TAG = re.compile(r"<\s*(br|/p|/div|/li)\s*/?>", re.IGNORECASE)
 # "On Mon, 3 Oct 2026, Riya <riya@x.com> wrote:" and everything after it.
 _REPLY_HEADER = re.compile(r"^\s*On\b.{0,200}\bwrote:\s*$", re.IGNORECASE | re.MULTILINE)
 _SIGNATURE = re.compile(r"^(--\s*|Sent from my\b.*)$", re.IGNORECASE)
+# Amazon fills an empty review title with the rating ("Five Stars"): not customer feedback.
+_RATING_TITLE = re.compile(r"^(one|two|three|four|five)\s+stars?\W*$", re.IGNORECASE)
 # Control characters, zero-width characters, line/paragraph separators and the BOM.
 _INVISIBLE = [*range(0x00, 0x09), 0x0B, 0x0C, *range(0x0E, 0x20), *range(0x7F, 0xA0)]
 _INVISIBLE += [*range(0x200B, 0x2010), 0x2028, 0x2029, 0xFEFF]
@@ -35,6 +37,8 @@ def clean_text(raw: str) -> str:
             break  # the rest is a signature
         if line.lstrip().startswith(">"):
             continue  # quoted reply line
+        if _RATING_TITLE.match(line.strip()):
+            continue  # auto-generated rating title
         lines.append(line)
     text = "\n".join(lines)
     text = _CONTROL.sub("", text)
