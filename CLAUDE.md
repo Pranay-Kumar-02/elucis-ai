@@ -13,7 +13,7 @@ Follow the SRS and design. Do not silently change a design decision or the stack
 
 ## Product standards (non-negotiable)
 
-- A premium, enterprise-grade product, not a student demo. Internship labels (programme name, group, batch, project code, "development build") never appear in the UI; a frontend test enforces it. The product name lives only in `frontend/src/config/product.ts` and `backend/src/elucis/core/config.py` (`app_name`).
+- A premium, enterprise-grade product, not a student demo. Public-facing files (README, LICENSE, the UI) never mention the internship programme, its group, batch or project codes, the SRS working title, or any person's name (team or owner); "development build" labels never appear in the UI. A frontend test enforces the UI part; the licence holder is "Elucis AI contributors". The product name lives only in `frontend/src/config/product.ts` and `backend/src/elucis/core/config.py` (`app_name`).
 - Real loading, empty and error states. No mock data presented as real, no fake success, no fabricated AI output.
 - Report feature status as: implemented and verified / partial / designed only / blocked. "Complete" means frontend + backend + database + validation + error handling + tests, all run.
 - Never claim something works without running it. Never claim PostgreSQL or Ollama is configured without checking.
