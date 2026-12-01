@@ -22,12 +22,21 @@ export function LogoMark({ className, rail = false }: { className?: string; rail
   );
 }
 
-export function Logo({ className, rail = false }: { className?: string; rail?: boolean }) {
+export function Logo({
+  className,
+  rail = false,
+  short = false,
+}: {
+  className?: string;
+  rail?: boolean;
+  /** The short name ("Elucis"), for marketing-style panels. */
+  short?: boolean;
+}) {
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <LogoMark rail={rail} />
       <span className={cn("text-heading font-semibold tracking-[-0.01em]", rail && "text-white")}>
-        {product.name}
+        {short ? product.shortName : product.name}
       </span>
     </div>
   );

@@ -32,7 +32,7 @@ describe("sign-in guard", () => {
       "/api/v1/dev/sources/adapters": () => json([]),
     });
     renderRoute("/imports");
-    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in to Elucis" })).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Email"), "priya@example.test");
     await userEvent.type(screen.getByLabelText("Password"), "correct horse battery");
@@ -90,7 +90,7 @@ describe("sign-in guard", () => {
     });
     await renderSignedIn("/");
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in to Elucis" })).toBeInTheDocument();
     const [, init] = callsTo(fetchMock, "/api/v1/auth/logout")[0] ?? [];
     expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe("csrf-test-token");
   });
@@ -98,7 +98,7 @@ describe("sign-in guard", () => {
   it("never shows internal project labels on public pages", async () => {
     mockFetch({ "/api/v1/auth/me": notSignedIn });
     renderRoute("/register");
-    await screen.findByRole("heading", { name: "Create your account" });
+    await screen.findByRole("heading", { name: "Create your Elucis account" });
     for (const internal of ["Group 2", "Z-5-1", "Batch", "development build", "Milestone"]) {
       expect(document.body.textContent).not.toContain(internal);
     }

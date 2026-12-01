@@ -28,7 +28,11 @@ export function SignInPage() {
   const minutes = retryAfterMinutes(signIn.error);
 
   return (
-    <AuthLayout title="Sign in" description={`Welcome back to ${product.name}.`}>
+    <AuthLayout
+      heading={`Sign in to ${product.shortName}`}
+      documentTitle="Sign in"
+      description="Your workspaces are where you left them."
+    >
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         {signIn.isError &&
           (minutes ? (

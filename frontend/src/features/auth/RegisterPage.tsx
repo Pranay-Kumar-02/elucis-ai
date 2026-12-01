@@ -5,6 +5,7 @@ import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { product } from "@/config/product";
 import { AuthLayout } from "@/features/auth/AuthLayout";
 import { useMe, useRegister } from "@/features/auth/queries";
 import { ApiError } from "@/lib/api/client";
@@ -42,7 +43,8 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your account"
+      heading={`Create your ${product.shortName} account`}
+      documentTitle="Create your account"
       description="Then create a workspace for your product and import its feedback."
     >
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
