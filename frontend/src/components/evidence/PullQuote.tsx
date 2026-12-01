@@ -29,6 +29,7 @@ export function PullQuote({
   caption,
   action,
   compact = false,
+  clamp = false,
   className,
 }: {
   text: string;
@@ -36,6 +37,8 @@ export function PullQuote({
   caption: ReactNode;
   action?: ReactNode;
   compact?: boolean;
+  /** Cut long quotes to four lines where the quote is a preview, not the evidence itself. */
+  clamp?: boolean;
   className?: string;
 }) {
   return (
@@ -52,6 +55,7 @@ export function PullQuote({
           className={cn(
             "min-w-0 font-serif break-words text-ink",
             compact ? "text-voice-sm" : "text-voice",
+            clamp && "line-clamp-4",
           )}
         >
           {withHighlight(text, highlight)}

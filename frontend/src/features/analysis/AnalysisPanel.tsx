@@ -95,12 +95,9 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
       : `${records.toLocaleString()} analysable records · ${since.toLocaleString()} added since the last run`;
 
   return (
-    <section
-      aria-labelledby="analysis-heading"
-      className="rounded-xl border bg-card px-5 py-4 shadow-xs"
-    >
+    <section aria-labelledby="analysis-heading" className="rounded-xl border bg-card px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-lagoon-tint text-lagoon">
           <Sparkles className="size-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1 basis-64">
@@ -165,7 +162,7 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
             />
             Run details
           </summary>
-          <div className="mt-3 space-y-4 rounded-lg bg-surface px-4 py-3">
+          <div className="mt-3 space-y-4 rounded-lg bg-mist px-4 py-3">
             <dl className="flex flex-wrap gap-x-10 gap-y-3">
               <Fact label="Records analysed" value={report.embedded.toLocaleString()} />
               {report.themes !== undefined && (

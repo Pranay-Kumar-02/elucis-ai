@@ -52,12 +52,21 @@ const sourceNoun: Record<string, string> = {
 };
 
 /** A customer's words with where they came from, and the button that opens the record. */
-export function EvidenceQuote({ item, compact = false }: { item: EvidenceOut; compact?: boolean }) {
+export function EvidenceQuote({
+  item,
+  compact = false,
+  clamp = false,
+}: {
+  item: EvidenceOut;
+  compact?: boolean;
+  clamp?: boolean;
+}) {
   const openRecord = useOpenRecord();
   const ref = `E-${item.record_id.slice(0, 6)}`;
   return (
     <PullQuote
       compact={compact}
+      clamp={clamp}
       text={item.text}
       caption={
         <>
@@ -65,7 +74,9 @@ export function EvidenceQuote({ item, compact = false }: { item: EvidenceOut; co
           {item.occurred_at && <> · {formatDay(item.occurred_at)}</>}
           {item.rating !== null && <> · {item.rating} of 5 stars</>} · personal data masked
           {item.cited && (
-            <span className="ml-2 font-medium text-ink-2">Cited in the theme name</span>
+            <span className="ml-2 font-medium whitespace-nowrap text-ink-2">
+              Cited in the theme name
+            </span>
           )}
         </>
       }

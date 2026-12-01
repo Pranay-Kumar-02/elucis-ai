@@ -379,6 +379,79 @@ describe("insights page (UI-11, UI-06)", () => {
     expect(screen.getByText("The database is not reachable.")).toBeInTheDocument();
   });
 
+  it("summarises the analysis on the dashboard with real counts", async () => {
+    const report = {
+      received: 45,
+      imported: 42,
+      rejected: 1,
+      duplicates: 2,
+      filtered: {},
+      failed: 0,
+      reconciled: true,
+      flags: {},
+      pii_masked: { EMAIL: 3, PERSON: 2 },
+      date_range: { from: null, to: null },
+      not_checked: [],
+    };
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      "/api/v1/health/model-runtime": () =>
+        json({
+          status: "ok",
+          latency_ms: 4,
+          ollama_version: "0.40.4",
+          models: { "qwen3:4b": true, "qwen3-embedding:0.6b": true },
+          detail: null,
+        }),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/imports`]: () =>
+        json({
+          items: [
+            {
+              id: "import-1",
+              source_type: "review",
+              status: "completed",
+              original_filename: "reviews.csv",
+              source_file_id: "file-1",
+              submitted_by: "u",
+              created_at: "2026-11-27T08:00:00Z",
+              started_at: "2026-11-27T08:00:01Z",
+              finished_at: "2026-11-27T08:01:00Z",
+              job_id: "job-0",
+              progress: null,
+              error: null,
+              report,
+            },
+          ],
+          next_cursor: null,
+        }),
+    });
+    await renderSignedIn("/");
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        name: "Checkout freezes during payment is the loudest pain point in your feedback.",
+      }),
+    ).toBeInTheDocument();
+    const pipeline = screen.getByRole("region", { name: "From raw feedback to decisions" });
+    expect(within(pipeline).getByText("42")).toBeInTheDocument();
+    expect(within(pipeline).getByText("records from 1 import")).toBeInTheDocument();
+    expect(within(pipeline).getByText(/5 personal details masked/)).toBeInTheDocument();
+    expect(within(pipeline).getByText("Coming next")).toBeInTheDocument();
+    const pains = screen.getByRole("region", { name: "Top pain points" });
+    expect(within(pains).getByText(/Checkout spins forever/)).toBeInTheDocument();
+    expect(within(pains).getByText(/This is the only pain point/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Imported reviews.csv" })).toHaveAttribute(
+      "href",
+      "/imports/import-1",
+    );
+    const privacy = screen.getByRole("region", { name: "Private by design" });
+    expect(
+      await within(privacy).findByText(/Analysis uses qwen3:4b through Ollama/),
+    ).toBeInTheDocument();
+  });
+
   it("keeps the welcome and setup steps until an analysis has succeeded", async () => {
     mockFetch({
       "/api/v1/health": () => json(healthyResponse),
