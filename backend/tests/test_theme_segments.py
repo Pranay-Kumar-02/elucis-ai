@@ -46,7 +46,13 @@ def test_segment_of(category: str, sentiment: str, segment: str | None) -> None:
 
 
 def _name(name: str) -> Cp03Out:
-    return Cp03Out(name=name, description="What customers say about it.", cited_ids=["E1"])
+    return Cp03Out.model_validate(
+        {
+            "name": name,
+            "description": "What customers say about it.",
+            "citations": [{"id": "E1", "phrase": "it"}],
+        }
+    )
 
 
 def test_a_mostly_positive_theme_cannot_be_named_as_a_problem() -> None:

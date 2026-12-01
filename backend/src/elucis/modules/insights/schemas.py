@@ -39,6 +39,10 @@ class EvidenceOut(BaseModel):
     rating: int | None
     source_type: str
     cited: bool = Field(description="Cited by the model when it named the theme (CP-03)")
+    phrase: str | None = Field(
+        default=None,
+        description="The exact words of this text the model cited (IMP-46); null when none",
+    )
 
 
 class ThemeOut(GroupStatsOut):

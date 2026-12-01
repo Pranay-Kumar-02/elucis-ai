@@ -356,11 +356,25 @@ def naming_rules(keys: list[str]) -> Any:
     def check(out: Cp03Out) -> None:
         if _DIGIT.search(out.name):
             raise OutputRuleError("the name must not contain numbers")
-        unknown = [c for c in out.cited_ids if c not in keys]
+        unknown = [c.id for c in out.citations if c.id not in keys]
         if unknown:
             raise OutputRuleError(f"cited ids {unknown} were not given; use only {keys}")
 
     return check
+
+
+def exact_phrases(out: Cp03Out, texts: dict[str, str]) -> dict[str, str]:
+    """Key -> the phrase the model cited from that record, kept only when it is an exact,
+    case-sensitive substring of the record's masked text (IMP-46). Anything else is dropped,
+    not retried: a quote then simply has no highlight. Surrounding whitespace and quotation
+    marks are not part of a phrase."""
+    kept: dict[str, str] = {}
+    for c in out.citations:
+        phrase = c.phrase.strip().strip('"\u201c\u201d').strip()
+        text = texts.get(c.id)
+        if phrase and text and c.id not in kept and phrase in text:
+            kept[c.id] = phrase
+    return kept
 
 
 def _both(first: Any, second: Any) -> Any:
@@ -457,9 +471,12 @@ def name_step(ctx: JobContext, run: RunContext) -> None:
             rules = _both(rules, majority_rule(categories, sentiment))
         out = run_task(tc, CP03, content, Cp03Out, rules) if evidence else None
         cited: list[uuid.UUID] = []
+        phrases: dict[str, str] = {}
         if out is not None:
             by_key = dict(zip(keys, [rid for rid, _ in evidence], strict=True))
-            cited = list(dict.fromkeys(by_key[k] for k in out.cited_ids))
+            cited = list(dict.fromkeys(by_key[c.id] for c in out.citations))
+            texts = dict(zip(keys, [t for _, t in evidence], strict=True))
+            phrases = {str(by_key[k]): p for k, p in exact_phrases(out, texts).items()}
             values = {"name": out.name.strip().strip('"'), "description": out.description.strip()}
         else:
             values = {"description": ""}  # keeps "Unnamed theme <n>" (D04 CP-03 fallback)
@@ -474,7 +491,7 @@ def name_step(ctx: JobContext, run: RunContext) -> None:
                     ThemeRunStats.analysis_run_id == run_id,
                     ThemeRunStats.theme_id == theme_id,
                 )
-                .values(cited_record_ids=cited)
+                .values(cited_record_ids=cited, cited_phrases=phrases)
             )
             flush_calls(db, tc)
             queue.checkpoint(ctx.job, {"step": "name"}, {"step": "name"})

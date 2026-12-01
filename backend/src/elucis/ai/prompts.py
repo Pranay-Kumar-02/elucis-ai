@@ -64,10 +64,16 @@ class Cp02Out(_Strict):
     items: list[Cp02Item]
 
 
+class Cp03Citation(_Strict):
+    id: str
+    # Copied from the record; kept only if it is an exact substring of the masked text.
+    phrase: str = Field(max_length=200)
+
+
 class Cp03Out(_Strict):
     name: str = Field(min_length=3, max_length=60)
     description: str = Field(min_length=10, max_length=200)
-    cited_ids: list[str] = Field(min_length=1, max_length=5)
+    citations: list[Cp03Citation] = Field(min_length=1, max_length=5)
 
 
 class Cp04Item(_Strict):
@@ -121,7 +127,7 @@ CP02 = PromptSpec(
 
 CP03 = PromptSpec(
     call_id="CP-03",
-    version="1.0.0",
+    version="1.1.0",
     system=(
         "You name a theme for a product manager. A theme is a group of customer feedback "
         "records about one topic.\n"
@@ -131,12 +137,14 @@ CP03 = PromptSpec(
         "quotation marks, for example 'Checkout freezes at payment' or 'Export to Excel is "
         "slow'. Not generic ('Bugs', 'Feedback').\n"
         "- description: one sentence, at most 200 characters, saying what customers report.\n"
-        "- cited_ids: the ids of the 2 to 4 records that best show the theme. Use only ids "
-        "that appear in the tags.\n"
+        "- citations: the 2 to 4 records that best show the theme. For each, its id (use only "
+        "ids that appear in the tags) and phrase: the 3 to 12 words in that record that show "
+        "the theme, copied character for character, with the same spelling, capitals and "
+        "punctuation. Do not reword, shorten or join separate parts.\n"
         "Base the name only on the records given."
     ),
     schema=Cp03Out,
-    max_output_tokens=400,
+    max_output_tokens=600,
 )
 
 CP04 = PromptSpec(

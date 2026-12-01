@@ -23,7 +23,7 @@ from elucis.modules.analysis import service
 from elucis.modules.analysis.classify import keys_exactly
 from elucis.modules.analysis.orchestrator import run_analysis
 from elucis.modules.analysis.tasks import OutputRuleError
-from elucis.modules.analysis.themes import cluster_vectors, naming_rules
+from elucis.modules.analysis.themes import cluster_vectors, exact_phrases, naming_rules
 from elucis.modules.imports.pipeline import run_ingest
 from elucis.modules.insights.stats import trend_direction, weekly_series
 from elucis.workers.runtime import Worker
@@ -52,14 +52,65 @@ def test_cp02_rule_needs_every_key_exactly_once() -> None:
 def test_cp03_rule_needs_supplied_ids_and_no_numbers() -> None:
     check = naming_rules(["E1", "E2"])
     check(
-        Cp03Out(name="Checkout freezes", description="Customers report a freeze.", cited_ids=["E1"])
+        Cp03Out.model_validate(
+            {
+                "name": "Checkout freezes",
+                "description": "Customers report a freeze.",
+                "citations": [{"id": "E1", "phrase": "freezes"}],
+            }
+        )
     )
     with pytest.raises(OutputRuleError):
         check(
-            Cp03Out(name="Checkout freezes", description="Customers report it.", cited_ids=["E7"])
+            Cp03Out.model_validate(
+                {
+                    "name": "Checkout freezes",
+                    "description": "Customers report it.",
+                    "citations": [{"id": "E7", "phrase": "freezes"}],
+                }
+            )
         )
     with pytest.raises(OutputRuleError):
-        check(Cp03Out(name="Top 3 bugs", description="Customers report bugs.", cited_ids=["E1"]))
+        check(
+            Cp03Out.model_validate(
+                {
+                    "name": "Top 3 bugs",
+                    "description": "Customers report bugs.",
+                    "citations": [{"id": "E1", "phrase": "bugs"}],
+                }
+            )
+        )
+
+
+def _cited(*pairs: tuple[str, str]) -> Cp03Out:
+    return Cp03Out.model_validate(
+        {
+            "name": "Checkout freezes",
+            "description": "Customers report a freeze.",
+            "citations": [{"id": k, "phrase": p} for k, p in pairs],
+        }
+    )
+
+
+def test_a_cited_phrase_is_kept_only_when_it_is_in_the_record_word_for_word() -> None:
+    texts = {"E1": "Checkout spins forever after I tap Pay.", "E2": "Export is slow."}
+    out = _cited(
+        ("E1", "spins forever"),  # exact: kept
+        ("E2", "export is slow"),  # case differs: dropped
+    )
+    assert exact_phrases(out, texts) == {"E1": "spins forever"}
+
+
+def test_an_invented_or_empty_phrase_gives_no_highlight() -> None:
+    texts = {"E1": "Checkout spins forever after I tap Pay."}
+    assert exact_phrases(_cited(("E1", "the app crashes constantly")), texts) == {}
+    assert exact_phrases(_cited(("E1", "   ")), texts) == {}
+    assert exact_phrases(_cited(("E9", "spins forever")), texts) == {}  # not a given record
+
+
+def test_quotes_around_a_phrase_are_not_part_of_it() -> None:
+    texts = {"E1": "Checkout spins forever after I tap Pay."}
+    assert exact_phrases(_cited(("E1", '"spins forever"')), texts) == {"E1": "spins forever"}
 
 
 # ---------------------------------------------------------------- unit: clustering
@@ -225,7 +276,8 @@ def test_a_run_classifies_clusters_and_names_themes_with_citations(
         owner_engine,
         ws,
         "SELECT t.id, t.name, t.description, s.record_count, s.known_customers, s.cited_record_ids,"
-        " s.trend, s.weekly FROM themes t JOIN theme_run_stats s ON s.theme_id = t.id"
+        " s.cited_phrases, s.trend, s.weekly"
+        " FROM themes t JOIN theme_run_stats s ON s.theme_id = t.id"
         " WHERE t.first_run_id = :r ORDER BY t.name",
         r=run_id,
     )
@@ -247,6 +299,21 @@ def test_a_run_classifies_clusters_and_names_themes_with_citations(
         assert theme.record_count == theme.known_customers == len(members) in {12, 13}
         assert len(theme.cited_record_ids) == 2
         assert set(theme.cited_record_ids) <= members  # citations are real members (AIR-14)
+        # The fake cites two records: an exact phrase from the first (kept) and an invented
+        # phrase for the second (dropped), so only the first has a highlight.
+        first = str(theme.cited_record_ids[0])
+        assert list(theme.cited_phrases) == [first]
+        text_of = _rows(
+            owner_engine,
+            ws,
+            "SELECT processed_text FROM feedback_records WHERE id = :i",
+            i=theme.cited_record_ids[0],
+        )[0].processed_text
+        assert theme.cited_phrases[first] in text_of
+        evidence = owner.call("GET", f"/workspaces/{ws}/themes/{theme.id}").json()["evidence"]
+        by_id = {e["record_id"]: e for e in evidence}
+        assert by_id[first]["phrase"] == theme.cited_phrases[first]
+        assert by_id[str(theme.cited_record_ids[1])]["phrase"] is None
         assert sum(w["n"] for w in theme.weekly) == theme.record_count
     # Only masked text reached the model, and every call was recorded with its prompt version.
     calls = _rows(
@@ -287,10 +354,10 @@ def test_invalid_model_output_falls_back_without_losing_records(
     cited = _rows(
         owner_engine,
         ws,
-        "SELECT cited_record_ids FROM theme_run_stats WHERE analysis_run_id = :r",
+        "SELECT cited_record_ids, cited_phrases FROM theme_run_stats WHERE analysis_run_id = :r",
         r=run_id,
     )
-    assert all(r.cited_record_ids == [] for r in cited)
+    assert all(r.cited_record_ids == [] and r.cited_phrases == {} for r in cited)
 
 
 @pytest.mark.db

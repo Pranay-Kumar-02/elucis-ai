@@ -97,6 +97,7 @@ def _evidence(  # noqa: PLR0917 - a membership table and one group in it
     first: list[uuid.UUID],
     centroid: list[float] | None,
     limit: int,
+    phrases: dict[str, str] | None = None,
 ) -> list[EvidenceOut]:
     """Cited records first, then the most central members (themes) or the most recent ones
     (requests), all inside the filter. Masked text only."""
@@ -145,6 +146,7 @@ def _evidence(  # noqa: PLR0917 - a membership table and one group in it
                 rating=r.rating,
                 source_type=r.source_type,
                 cited=r.id in cited,
+                phrase=(phrases or {}).get(str(r.id)),
             )
         )
         if len(out) == limit:
@@ -163,7 +165,12 @@ def theme_list(
 ) -> list[ThemeOut]:
     group = stats.theme_stats(db, ws, run_id, filters)
     themes = db.execute(
-        select(Theme, ThemeRunStats.cited_record_ids, ThemeRunStats.vocal_flag)
+        select(
+            Theme,
+            ThemeRunStats.cited_record_ids,
+            ThemeRunStats.cited_phrases,
+            ThemeRunStats.vocal_flag,
+        )
         .outerjoin(
             ThemeRunStats,
             and_(
@@ -175,7 +182,7 @@ def theme_list(
         .where(Theme.workspace_id == ws, Theme.first_run_id == run_id)
     ).all()
     out = []
-    for theme, cited, vocal in themes:
+    for theme, cited, phrases, vocal in themes:
         s = group.get(theme.id)
         if s is None or s.record_count == 0:
             continue  # no records of this theme inside the filter
@@ -199,6 +206,7 @@ def theme_list(
                     first=list(cited or []),
                     centroid=theme.centroid,
                     limit=evidence,
+                    phrases=phrases,
                 ),
             )
         )

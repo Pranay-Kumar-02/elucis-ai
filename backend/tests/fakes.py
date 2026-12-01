@@ -100,11 +100,20 @@ class FakeGateway:
         if schema is Cp03Out:
             record_text = " ".join(t for _, t in found).lower()
             topic = next((w for w in TOPICS if w in record_text), "general")
-            cited = ["E99"] if self.bad_cp03 else [k for k, _ in found[:2]]
+            # Two citations: an exact phrase from the first record and an invented one for the
+            # second, so tests see the substring check keep one and drop the other.
+            citations = (
+                [{"id": "E99", "phrase": "not given"}]
+                if self.bad_cp03
+                else [
+                    {"id": k, "phrase": t[:12] if i == 0 else "words nobody wrote"}
+                    for i, (k, t) in enumerate(found[:2])
+                ]
+            )
             out = {
                 "name": f"Problems with {topic}",
                 "description": f"Customers report problems with {topic}.",
-                "cited_ids": cited,
+                "citations": citations,
             }
             return Cp03Out.model_validate(out), STATS
         if schema is Cp04Out:

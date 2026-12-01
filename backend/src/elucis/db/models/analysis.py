@@ -304,6 +304,8 @@ class ThemeRunStats(StdColumns, Base):
     emerging: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # Records CP-03 cited when naming the theme (migration 0003, IMP-33).
     cited_record_ids: Mapped[list[uuid.UUID]] = mapped_column(UuidArray, server_default=EMPTY_ARRAY)
+    # Record ID -> the exact phrase CP-03 cited from it (migration 0006, IMP-46).
+    cited_phrases: Mapped[dict[str, str]] = mapped_column(Json, server_default=text("'{}'::jsonb"))
 
 
 class AggregatedRequest(StdColumns, Base):
