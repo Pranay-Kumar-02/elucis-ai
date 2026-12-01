@@ -1,4 +1,4 @@
-import { useId, useState, type SubmitEvent } from "react";
+import { useId, useRef, useState, type SubmitEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { product } from "@/config/product";
 import { AuthLayout } from "@/features/auth/AuthLayout";
 import { retryAfterMinutes, safeNext, useMe, useSignIn } from "@/features/auth/queries";
+import { emailProblem } from "@/features/auth/validation";
 
 export function SignInPage() {
   const [params] = useSearchParams();
@@ -17,12 +18,27 @@ export function SignInPage() {
   const signIn = useSignIn();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Fields are checked when the form is submitted, so the button is always ready to press.
+  const [checked, setChecked] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const id = useId();
 
   if (me.isSuccess) return <Navigate to={next} replace />;
 
+  const emailIssue = checked ? emailProblem(email) : null;
+  const passwordIssue = checked && !password ? "Enter your password." : null;
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setChecked(true);
+    if (emailProblem(email)) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (!password) {
+      passwordRef.current?.focus();
+      return;
+    }
     signIn.mutate({ email, password }, { onSuccess: () => void navigate(next, { replace: true }) });
   };
   const minutes = retryAfterMinutes(signIn.error);
@@ -47,35 +63,46 @@ export function SignInPage() {
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-email`}>Email</Label>
           <Input
+            ref={emailRef}
             id={`${id}-email`}
             type="email"
             autoComplete="email"
             required
+            aria-invalid={Boolean(emailIssue) || undefined}
+            aria-describedby={emailIssue ? `${id}-email-issue` : undefined}
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
             }}
           />
+          {emailIssue && (
+            <p id={`${id}-email-issue`} className="text-small text-destructive">
+              {emailIssue}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-password`}>Password</Label>
           <Input
+            ref={passwordRef}
             id={`${id}-password`}
             type="password"
             autoComplete="current-password"
             required
+            aria-invalid={Boolean(passwordIssue) || undefined}
+            aria-describedby={passwordIssue ? `${id}-password-issue` : undefined}
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
             }}
           />
+          {passwordIssue && (
+            <p id={`${id}-password-issue`} className="text-small text-destructive">
+              {passwordIssue}
+            </p>
+          )}
         </div>
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={signIn.isPending || !email || !password}
-        >
+        <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>
         <p className="text-center text-small text-muted-foreground">

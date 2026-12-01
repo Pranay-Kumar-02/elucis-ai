@@ -111,14 +111,38 @@ describe("registration", () => {
     await userEvent.type(screen.getByLabelText("Password"), password);
   }
 
-  it("keeps the button disabled until the password is long enough", async () => {
-    mockFetch({ "/api/v1/auth/me": notSignedIn });
+  it("keeps the button ready and checks the password length on submit", async () => {
+    const fetchMock = mockFetch({ "/api/v1/auth/me": notSignedIn });
     renderRoute("/register");
+    const button = await screen.findByRole("button", { name: "Create account" });
+    expect(button).toBeEnabled();
     await fill("short one");
-    expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
-    expect(screen.getByText(/At least 12 characters/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Password"), " plus more");
-    expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+    await userEvent.click(button);
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    expect(password).toHaveFocus();
+    expect(screen.getByText(/At least 12 characters/)).toHaveClass("text-destructive");
+    // Nothing is sent until the form is valid.
+    expect(fetchMock.mock.calls.some(([u]) => requestPath(u) === "/api/v1/auth/register")).toBe(
+      false,
+    );
+  });
+
+  it("asks for an email address on submit instead of disabling the button", async () => {
+    mockFetch({ "/api/v1/auth/me": notSignedIn });
+    renderRoute("/sign-in");
+    const button = await screen.findByRole("button", { name: "Sign in" });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(screen.getByText("Enter your email address.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveFocus();
+    await userEvent.type(screen.getByLabelText("Email"), "not-an-email");
+    await userEvent.click(button);
+    expect(screen.getByText(/Enter an email address like/)).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Email"));
+    await userEvent.type(screen.getByLabelText("Email"), "pm@example.test");
+    await userEvent.click(button);
+    expect(screen.getByText("Enter your password.")).toBeInTheDocument();
   });
 
   it("shows the server's password rule next to the field", async () => {

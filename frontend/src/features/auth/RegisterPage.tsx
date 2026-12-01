@@ -1,4 +1,4 @@
-import { useId, useState, type SubmitEvent } from "react";
+import { useId, useRef, useState, type SubmitEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { product } from "@/config/product";
 import { AuthLayout } from "@/features/auth/AuthLayout";
 import { useMe, useRegister } from "@/features/auth/queries";
+import { emailProblem } from "@/features/auth/validation";
 import { ApiError } from "@/lib/api/client";
 
 const MIN_PASSWORD = 12;
@@ -25,15 +26,29 @@ export function RegisterPage() {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
+  // Fields are checked when the form is submitted, so the button is always ready to press.
+  const [checked, setChecked] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const id = useId();
 
   if (me.isSuccess) return <Navigate to="/" replace />;
 
-  const tooShort = password.length > 0 && password.length < MIN_PASSWORD;
+  const tooShort = checked && password.length < MIN_PASSWORD;
+  const emailIssue = checked ? emailProblem(email) : null;
   const passwordIssue = fieldIssue(register.error, "password");
   const emailTaken = register.error instanceof ApiError && register.error.code === "email_taken";
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setChecked(true);
+    if (emailProblem(email)) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (password.length < MIN_PASSWORD) {
+      passwordRef.current?.focus();
+      return;
+    }
     register.mutate(
       { email, password, ...(displayName.trim() && { display_name: displayName.trim() }) },
       // A new account has no workspace yet: the workspaces page is the next step.
@@ -58,16 +73,23 @@ export function RegisterPage() {
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-email`}>Email</Label>
           <Input
+            ref={emailRef}
             id={`${id}-email`}
             type="email"
             autoComplete="email"
             required
-            aria-invalid={emailTaken || undefined}
+            aria-invalid={emailTaken || Boolean(emailIssue) || undefined}
+            aria-describedby={emailIssue ? `${id}-email-issue` : undefined}
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
             }}
           />
+          {emailIssue && (
+            <p id={`${id}-email-issue`} className="text-small text-destructive">
+              {emailIssue}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-name`}>
@@ -86,6 +108,7 @@ export function RegisterPage() {
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-password`}>Password</Label>
           <Input
+            ref={passwordRef}
             id={`${id}-password`}
             type="password"
             autoComplete="new-password"
@@ -101,7 +124,9 @@ export function RegisterPage() {
           <p
             id={`${id}-password-hint`}
             className={
-              passwordIssue ? "text-small text-destructive" : "text-small text-muted-foreground"
+              passwordIssue || tooShort
+                ? "text-small text-destructive"
+                : "text-small text-muted-foreground"
             }
           >
             {passwordIssue
@@ -109,12 +134,7 @@ export function RegisterPage() {
               : `At least ${MIN_PASSWORD} characters. A short phrase is easy to remember and hard to guess.`}
           </p>
         </div>
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={register.isPending || !email || password.length < MIN_PASSWORD}
-        >
+        <Button type="submit" size="lg" className="w-full" disabled={register.isPending}>
           {register.isPending ? "Creating account…" : "Create account"}
         </Button>
         <p className="text-center text-small text-muted-foreground">
