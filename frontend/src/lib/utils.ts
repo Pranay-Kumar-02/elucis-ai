@@ -11,6 +11,7 @@ export const TYPE_SCALE = [
   "title",
   "page",
   "display",
+  "hero",
   "stat",
   "voice",
   "voice-sm",

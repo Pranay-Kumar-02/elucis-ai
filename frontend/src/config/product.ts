@@ -4,6 +4,8 @@
  */
 export const product = {
   name: "Elucis AI",
+  /** The short form used in running copy ("Sign in to Elucis"). */
+  shortName: "Elucis",
   /** What the name stands for. */
   expansion: "Evidence-Led Unified Customer Intelligence System",
   tagline: "Illuminate insights. Engineer better products.",
