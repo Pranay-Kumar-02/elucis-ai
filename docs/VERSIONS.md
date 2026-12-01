@@ -59,6 +59,7 @@ Pinning policy: direct dependencies are pinned exactly; the lockfiles pin every 
 | tw-animate-css | 1.4.0 | @testing-library/react | 16.3.3 |
 | shadcn CLI (for adding components) | 4.23.0 | jsdom | 31.0.0 |
 | @fontsource-variable/ibm-plex-sans | 5.3.0 | | |
+| @fontsource/ibm-plex-serif (customer quotes only) | 5.3.0 | | |
 
 ## Verified environments
 

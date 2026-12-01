@@ -10,21 +10,21 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none",
+          "bg-lagoon text-primary-foreground hover:bg-lagoon-hover disabled:bg-muted disabled:text-muted-foreground",
         destructive:
-          "bg-destructive text-white shadow-xs hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none",
+          "bg-destructive text-white hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground dark:bg-destructive/25 dark:text-ink dark:hover:bg-destructive/35",
         outline:
-          "border border-input bg-card shadow-xs hover:bg-accent hover:text-accent-foreground disabled:text-muted-foreground disabled:shadow-none dark:bg-input/30",
+          "border border-hairline bg-card text-ink hover:border-input hover:bg-mist disabled:text-muted-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/70 disabled:text-muted-foreground",
         ghost: "hover:bg-accent hover:text-accent-foreground disabled:text-muted-foreground",
         link: "text-primary underline-offset-4 hover:underline disabled:text-muted-foreground",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
+        default: "h-10 px-4 py-2 has-[>svg]:px-3.5",
         sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
+        lg: "h-12 rounded-md px-6 text-body has-[>svg]:px-5",
+        icon: "size-10",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

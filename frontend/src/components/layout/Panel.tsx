@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export function Panel({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
-      className={cn("rounded-xl border bg-card text-card-foreground shadow-xs", className)}
+      className={cn("rounded-xl border bg-card text-card-foreground", className)}
       {...props}
     />
   );
@@ -65,7 +65,7 @@ export function SectionHeader({
   return (
     <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
       <div className="min-w-0">
-        <h2 id={id} className="text-title font-semibold tracking-[-0.01em]">
+        <h2 id={id} className="text-section font-semibold">
           {title}
         </h2>
         {description && <p className="mt-0.5 text-small text-muted-foreground">{description}</p>}

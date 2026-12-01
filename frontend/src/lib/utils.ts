@@ -2,7 +2,19 @@ import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
 /** The type scale in styles/index.css: these are font sizes, not text colours. */
-export const TYPE_SCALE = ["caption", "small", "body", "heading", "title", "page", "display"];
+export const TYPE_SCALE = [
+  "caption",
+  "small",
+  "body",
+  "heading",
+  "section",
+  "title",
+  "page",
+  "display",
+  "stat",
+  "voice",
+  "voice-sm",
+];
 
 const twMerge = extendTailwindMerge({
   extend: { classGroups: { "font-size": [{ text: TYPE_SCALE }] } },
