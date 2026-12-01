@@ -77,6 +77,10 @@ describe("application shell", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
     expect(within(nav).getByRole("link", { name: "Imports" })).toHaveAttribute("href", "/imports");
+    expect(within(nav).getByRole("link", { name: "Insights" })).toHaveAttribute(
+      "href",
+      "/insights",
+    );
     for (const planned of [
       "Themes",
       "Requests",

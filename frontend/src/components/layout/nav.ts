@@ -6,6 +6,7 @@ import {
   Inbox,
   Layers,
   LayoutDashboard,
+  Lightbulb,
   ListChecks,
   Map,
   Settings,
@@ -27,6 +28,7 @@ export interface NavItem {
  */
 export const mainNav: NavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, to: "/", end: true },
+  { label: "Insights", icon: Lightbulb, to: "/insights" },
   { label: "Imports", icon: Inbox, to: "/imports" },
   { label: "Themes", icon: Layers },
   { label: "Requests", icon: ListChecks },

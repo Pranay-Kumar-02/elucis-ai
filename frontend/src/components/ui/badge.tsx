@@ -15,8 +15,6 @@ const badgeVariants = cva(
         success: "border-transparent bg-success/15 text-success",
         warning: "border-transparent bg-warning/15 text-foreground",
         evidence: "border-transparent bg-evidence-soft text-evidence-foreground",
-        pain: "border-transparent bg-ember-soft text-ember",
-        missing: "border-dashed border-input bg-transparent font-normal text-ink-3",
         outline: "text-muted-foreground",
       },
     },

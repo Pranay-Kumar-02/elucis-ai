@@ -124,31 +124,73 @@ const insights = {
   date_range: { from: "2026-10-01", to: "2026-10-27" },
 };
 
-describe("insights dashboard (UI-11, UI-06)", () => {
+describe("insights page (UI-11, UI-06)", () => {
   it("shows pain points, themes, trends, evidence and request groups from the API", async () => {
     mockFetch({
       "/api/v1/health": () => json(healthyResponse),
       [`${WS}/analysis`]: () => json(status),
       [`${WS}/insights`]: () => json(insights),
     });
-    await renderSignedIn("/");
-    expect(await screen.findByRole("heading", { name: "Insights" })).toBeInTheDocument();
-    expect(await screen.findByText("Checkout freezes during payment")).toBeInTheDocument();
+    await renderSignedIn("/insights");
+    // The headline is a sentence built from the figures, not model output.
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Checkout freezes during payment is the loudest pain point in your feedback.",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "8 records raise it, 20% of everything analysed. It is the only pain point.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("Feedback analysed")).toBeInTheDocument();
-    expect(screen.getByText("Pain point")).toBeInTheDocument();
-    // Reach is known customers, with identity coverage beside it (CR-18).
-    expect(screen.getAllByText("88% identified").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Rising").length).toBeGreaterThan(0);
-    expect(screen.getByText("Steady")).toBeInTheDocument();
-    expect(screen.getByText(/Checkout spins forever after I tap Pay/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open record E-7f3c00" })).toBeInTheDocument();
-    expect(screen.getByText(/Customer reviews .* cited in the theme name/)).toBeInTheDocument();
+    expect(screen.getAllByText("Pain point").length).toBeGreaterThan(0);
+    // The top theme's dossier is open: reach is known customers with identity coverage (CR-18).
+    const dossier = screen.getByRole("tabpanel");
+    expect(
+      within(dossier).getByRole("heading", { name: "Checkout freezes during payment" }),
+    ).toBeInTheDocument();
+    expect(within(dossier).getByText(/88% identified/)).toBeInTheDocument();
+    expect(within(dossier).getByText("Rising")).toBeInTheDocument();
+    expect(within(dossier).getByText(/Checkout spins forever after I tap Pay/)).toBeInTheDocument();
+    expect(
+      within(dossier).getByRole("button", { name: "Open record E-7f3c00" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dossier).getByText(/Customer review · .* personal data masked/),
+    ).toBeInTheDocument();
+    expect(within(dossier).getByText("Cited in the theme name")).toBeInTheDocument();
     expect(screen.getByText("Unassigned: 6 records fit no theme")).toBeInTheDocument();
     expect(screen.getByText("Add dark mode")).toBeInTheDocument();
     expect(screen.getByText(/Also asked as: “Add night mode” \(3\)/)).toBeInTheDocument();
     expect(
       screen.getByRole("img", { name: /Weekly records for Checkout freezes during payment/ }),
     ).toBeInTheDocument();
+    // Choosing another theme opens its dossier.
+    await userEvent.click(screen.getByRole("tab", { name: /Fast sync praised/ }));
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", { name: "Fast sync praised" }),
+    ).toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel")).getByText("Steady")).toBeInTheDocument();
+  });
+
+  it("moves through the theme list with the arrow keys", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+    });
+    await renderSignedIn("/insights");
+    const first = await screen.findByRole("tab", { name: /Checkout freezes during payment/ });
+    expect(first).toHaveAttribute("aria-selected", "true");
+    first.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    const second = screen.getByRole("tab", { name: /Fast sync praised/ });
+    expect(second).toHaveAttribute("aria-selected", "true");
+    expect(second).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(first).toHaveAttribute("aria-selected", "true");
   });
 
   it("ranks by known customers and keeps long request lists to the top ten", async () => {
@@ -169,14 +211,20 @@ describe("insights dashboard (UI-11, UI-06)", () => {
           requests: many,
         }),
     });
-    await renderSignedIn("/");
+    await renderSignedIn("/insights");
     const themeList = await screen.findByRole("region", { name: "Pain points and themes" });
-    const themes = within(themeList).getAllByRole("heading", { level: 3 });
+    const themes = within(themeList).getAllByRole("tab");
     // Fast sync (7 customers) outranks Checkout (2), whatever order the API used.
-    expect(themes.map((h) => h.textContent)).toEqual([
-      "Fast sync praised",
-      "Checkout freezes during payment",
-    ]);
+    expect(themes).toHaveLength(2);
+    expect(themes[0]).toHaveTextContent("Fast sync praised");
+    expect(themes[1]).toHaveTextContent("Checkout freezes during payment");
+    // The dossier opens on the pain point the headline names, not simply the top row.
+    expect(themes[1]).toHaveAttribute("aria-selected", "true");
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", {
+        name: "Checkout freezes during payment",
+      }),
+    ).toBeInTheDocument();
     const requestList = screen.getByRole("region", { name: "Feature requests" });
     expect(within(requestList).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent(
       "Request 11",
@@ -225,7 +273,7 @@ describe("insights dashboard (UI-11, UI-06)", () => {
           raw_text: "Checkout spins forever after I tap Pay. Email me at jo@example.com",
         }),
     });
-    await renderSignedIn("/");
+    await renderSignedIn("/insights");
     await userEvent.click(await screen.findByRole("button", { name: "Open record E-7f3c00" }));
     const drawer = await screen.findByRole("dialog", { name: "Feedback record" });
     expect(await within(drawer).findByText("reviews.csv")).toBeInTheDocument();
@@ -256,8 +304,8 @@ describe("insights dashboard (UI-11, UI-06)", () => {
       [`${WS}/analysis`]: () => json(status),
       [`${WS}/insights`]: () => json(insights),
     });
-    await renderSignedIn("/");
-    await screen.findByText("Checkout freezes during payment");
+    await renderSignedIn("/insights");
+    await screen.findByRole("tab", { name: /Checkout freezes during payment/ });
     // Next responses: nothing matches the ticket source.
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
       const path = requestPath(input);
@@ -309,14 +357,11 @@ describe("insights dashboard (UI-11, UI-06)", () => {
           ],
         }),
     });
-    await renderSignedIn("/");
-    const card = (await screen.findByText("Checkout freezes during payment")).closest("li");
-    expect(card).not.toBeNull();
-    await userEvent.click(
-      within(card as HTMLElement).getByRole("button", { name: "Show more evidence" }),
-    );
+    await renderSignedIn("/insights");
+    // The record count is a citation: it opens the evidence behind it.
+    await userEvent.click(await screen.findByRole("button", { name: "8 records" }));
     expect(await screen.findByText(/Payment page hangs/)).toBeInTheDocument();
-    expect(screen.getByText("Records per week")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "More evidence" })).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => requestPath(u) === `${WS}/themes/theme-1`)).toBe(
       true,
     );
@@ -329,7 +374,7 @@ describe("insights dashboard (UI-11, UI-06)", () => {
       [`${WS}/insights`]: () =>
         apiError(503, "database_unavailable", "The database is not reachable."),
     });
-    await renderSignedIn("/");
+    await renderSignedIn("/insights");
     expect(await screen.findByText("Insights could not load")).toBeInTheDocument();
     expect(screen.getByText("The database is not reachable.")).toBeInTheDocument();
   });

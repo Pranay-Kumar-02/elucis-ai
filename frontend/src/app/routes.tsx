@@ -8,6 +8,7 @@ import { RequireAuth } from "@/features/auth/RequireAuth";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ImportDetailPage } from "@/features/imports/ImportDetailPage";
+import { InsightsPage } from "@/features/insights/InsightsPage";
 import { ImportsPage } from "@/features/sources/ImportsPage";
 import { SystemStatusPage } from "@/features/system/SystemStatusPage";
 import { MembersPage } from "@/features/workspaces/MembersPage";
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <DashboardPage />, handle: handle("Dashboard") },
+      { path: "insights", element: <InsightsPage />, handle: handle("Insights") },
       { path: "imports", element: <ImportsPage />, handle: handle("Imports") },
       { path: "imports/:importId", element: <ImportDetailPage />, handle: handle("Import") },
       { path: "workspaces", element: <WorkspacesPage />, handle: handle("Workspaces") },

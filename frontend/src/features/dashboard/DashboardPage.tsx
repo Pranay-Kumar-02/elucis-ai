@@ -9,8 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { product } from "@/config/product";
 import { AnalysisPanel } from "@/features/analysis/AnalysisPanel";
-import { isActive, useAnalysisStatus } from "@/features/analysis/queries";
-import { InsightsView } from "@/features/insights/InsightsView";
+import { useAnalysisStatus } from "@/features/analysis/queries";
 import { useHealth } from "@/features/system/queries";
 import { aiPausedReason } from "@/features/system/status";
 import { useActiveWorkspace } from "@/features/workspaces/active";
@@ -79,13 +78,14 @@ export function DashboardPage() {
     return (
       <>
         <PageHeader
-          title="Insights"
-          description="What your customers raise most, with the feedback behind every figure."
+          title="Dashboard"
+          actions={
+            <Button asChild>
+              <Link to="/insights">Open insights</Link>
+            </Button>
+          }
         />
-        <div className="space-y-8">
-          <AnalysisPanel membership={active} />
-          <InsightsView ws={active.workspace_id} rerunning={isActive(analysis.data?.latest_run)} />
-        </div>
+        <AnalysisPanel membership={active} />
       </>
     );
   }
