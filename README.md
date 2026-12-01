@@ -26,7 +26,7 @@ the optional cloud backup.
 
 ![Insights: a headline built from the figures, the key numbers, and themes ranked by customers beside the selected theme's evidence](docs/images/insights.png)
 
-<sub>Insights for the demo workspace: public Amazon reviews of TurboTax Deluxe 2014 (Dec 2014 – May 2015). Quotes are masked customer text.</sub>
+<sub>Insights for the Evaluation workspace: public Google Play reviews from the Zenodo privacy-domain dataset ([10.5281/zenodo.15852840](https://doi.org/10.5281/zenodo.15852840), CC BY 4.0). Quotes are masked customer text; the highlight is the phrase the model cited, kept only because it appears in the review word for word.</sub>
 
 ## Contents
 
