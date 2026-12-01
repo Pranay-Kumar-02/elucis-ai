@@ -155,6 +155,11 @@ function MemberRow({
           <Button
             variant={confirming ? "destructive" : "ghost"}
             size="sm"
+            className={
+              confirming
+                ? undefined
+                : "text-destructive hover:bg-destructive/10 hover:text-destructive"
+            }
             disabled={remove.isPending}
             onClick={() => {
               if (!confirming) {

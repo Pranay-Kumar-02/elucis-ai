@@ -140,7 +140,7 @@ export function WorkspacesPage() {
   const items = workspaces.data?.items ?? [];
 
   return (
-    <>
+    <div className="max-w-4xl">
       <PageHeader
         title="Workspaces"
         description="Switch between products, or create a workspace for a new one."
@@ -166,7 +166,7 @@ export function WorkspacesPage() {
                     <p className="truncate text-small text-muted-foreground">{ws.description}</p>
                   )}
                 </div>
-                <Badge variant="secondary">{roleLabels[ws.role]}</Badge>
+                <Badge variant="outline">{roleLabels[ws.role]}</Badge>
                 {active?.workspace_id === ws.id ? (
                   <span className="text-small text-muted-foreground">Current</span>
                 ) : (
@@ -187,6 +187,6 @@ export function WorkspacesPage() {
         )}
         {workspaces.isSuccess && <CreateWorkspaceForm first={items.length === 0} />}
       </div>
-    </>
+    </div>
   );
 }
