@@ -1,9 +1,10 @@
 import { ChevronRight, Menu, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatches } from "react-router";
 
 import { Logo } from "@/components/brand/Logo";
 import { footerNav, mainNav, UNAVAILABLE_HINT, type NavItem } from "@/components/layout/nav";
+import { PageSkeleton } from "@/components/layout/PageSkeleton";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { product } from "@/config/product";
@@ -176,7 +177,9 @@ export function AppShell() {
         </header>
         <AiRuntimeBanner />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 md:px-10 md:py-10">
-          <Outlet />
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

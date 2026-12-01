@@ -1,0 +1,38 @@
+import { lazy } from "react";
+
+/*
+ * Every routed page, loaded on demand: one chunk per page keeps the first download small.
+ * The shell is in the main chunk and shows a page skeleton while a page's code arrives.
+ */
+export const RegisterPage = lazy(() =>
+  import("@/features/auth/RegisterPage").then((m) => ({ default: m.RegisterPage })),
+);
+export const SignInPage = lazy(() =>
+  import("@/features/auth/SignInPage").then((m) => ({ default: m.SignInPage })),
+);
+export const DashboardPage = lazy(() =>
+  import("@/features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+export const ImportDetailPage = lazy(() =>
+  import("@/features/imports/ImportDetailPage").then((m) => ({ default: m.ImportDetailPage })),
+);
+export const InsightsPage = lazy(() =>
+  import("@/features/insights/InsightsPage").then((m) => ({ default: m.InsightsPage })),
+);
+export const ImportsPage = lazy(() =>
+  import("@/features/sources/ImportsPage").then((m) => ({ default: m.ImportsPage })),
+);
+export const SystemStatusPage = lazy(() =>
+  import("@/features/system/SystemStatusPage").then((m) => ({ default: m.SystemStatusPage })),
+);
+export const MembersPage = lazy(() =>
+  import("@/features/workspaces/MembersPage").then((m) => ({ default: m.MembersPage })),
+);
+export const WorkspaceSettingsPage = lazy(() =>
+  import("@/features/workspaces/WorkspaceSettingsPage").then((m) => ({
+    default: m.WorkspaceSettingsPage,
+  })),
+);
+export const WorkspacesPage = lazy(() =>
+  import("@/features/workspaces/WorkspacesPage").then((m) => ({ default: m.WorkspacesPage })),
+);

@@ -1,27 +1,34 @@
+import { Suspense, type ReactNode } from "react";
 import { Navigate, type RouteObject } from "react-router";
 
+import {
+  DashboardPage,
+  ImportDetailPage,
+  ImportsPage,
+  InsightsPage,
+  MembersPage,
+  RegisterPage,
+  SignInPage,
+  SystemStatusPage,
+  WorkspaceSettingsPage,
+  WorkspacesPage,
+} from "@/app/pages";
 import { AppShell, type RouteHandle } from "@/components/layout/AppShell";
 import { NotFoundPage } from "@/components/layout/NotFoundPage";
+import { AuthSkeleton } from "@/components/layout/PageSkeleton";
 import { RouteError } from "@/components/layout/RouteError";
-import { RegisterPage } from "@/features/auth/RegisterPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
-import { SignInPage } from "@/features/auth/SignInPage";
-import { DashboardPage } from "@/features/dashboard/DashboardPage";
-import { ImportDetailPage } from "@/features/imports/ImportDetailPage";
-import { InsightsPage } from "@/features/insights/InsightsPage";
-import { ImportsPage } from "@/features/sources/ImportsPage";
-import { SystemStatusPage } from "@/features/system/SystemStatusPage";
-import { MembersPage } from "@/features/workspaces/MembersPage";
-import { WorkspaceSettingsPage } from "@/features/workspaces/WorkspaceSettingsPage";
-import { WorkspacesPage } from "@/features/workspaces/WorkspacesPage";
+
+/** Public pages load outside the shell, so they bring their own skeleton. */
+const publicPage = (page: ReactNode) => <Suspense fallback={<AuthSkeleton />}>{page}</Suspense>;
 
 const handle = (title: string): RouteHandle => ({ title });
 
 /** Route table. Sections from D12 are added here as each one is built end to end. */
 export const routes: RouteObject[] = [
   // Public: everything else needs a session (FR-AUTH-02).
-  { path: "/sign-in", element: <SignInPage />, errorElement: <RouteError /> },
-  { path: "/register", element: <RegisterPage />, errorElement: <RouteError /> },
+  { path: "/sign-in", element: publicPage(<SignInPage />), errorElement: <RouteError /> },
+  { path: "/register", element: publicPage(<RegisterPage />), errorElement: <RouteError /> },
   {
     path: "/",
     element: (
