@@ -5,6 +5,7 @@ import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PullQuote } from "@/components/evidence/PullQuote";
 import { categoryLabels } from "@/features/analysis/queries";
 import { filteredLabels, formatDay, piiLabels } from "@/features/imports/labels";
 import { useRecordDetail } from "@/features/insights/queries";
@@ -24,12 +25,12 @@ function Facts({ title, items }: { title: string; items: [string, ReactNode][] }
   if (shown.length === 0) return null;
   return (
     <section className="space-y-2">
-      <h3 className="text-caption font-medium text-muted-foreground">{title}</h3>
-      <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-small">
+      <h3 className="text-small font-semibold text-ink">{title}</h3>
+      <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-small">
         {shown.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="break-words">{value}</dd>
+            <dt className="text-ink-3">{label}</dt>
+            <dd className="break-words text-ink">{value}</dd>
           </div>
         ))}
       </dl>
@@ -41,28 +42,25 @@ function RecordBody({ record }: { record: RecordDetailOut }) {
   const pii = Object.entries(record.pii_counts).filter(([, n]) => n > 0);
   return (
     <div className="space-y-6">
-      <figure className="space-y-3">
-        {record.processed_text === null ? (
-          <p className="text-small text-muted-foreground">
-            This record's text isn't shown because its personal data could not be masked.
-          </p>
-        ) : (
-          <blockquote className="border-l-2 border-evidence/60 pl-4 text-body leading-relaxed break-words whitespace-pre-wrap">
-            “{record.processed_text}”
-          </blockquote>
-        )}
-        <figcaption className="flex flex-wrap gap-x-3 gap-y-1 text-small text-muted-foreground">
-          <span>{sourceLabel(record.source_type)}</span>
-          {record.occurred_at && <span>{formatDay(record.occurred_at)}</span>}
-          {record.rating !== null && (
-            <span aria-label={`${String(record.rating)} of 5 stars`}>
-              {"★".repeat(record.rating)}
-              <span className="text-muted-foreground/50">{"★".repeat(5 - record.rating)}</span>
-            </span>
-          )}
-          <span>{record.customer_ref ?? "Unknown customer"}</span>
-        </figcaption>
-      </figure>
+      {record.processed_text === null ? (
+        <p className="rounded-xl border border-dashed border-input px-4 py-3 text-small text-ink-3">
+          This record's text isn't shown because its personal data could not be masked.
+        </p>
+      ) : (
+        <PullQuote
+          compact
+          className="whitespace-pre-line"
+          text={record.processed_text}
+          caption={
+            <>
+              {sourceLabel(record.source_type)}
+              {record.occurred_at && <> · {formatDay(record.occurred_at)}</>}
+              {record.rating !== null && <> · {record.rating} of 5 stars</>} ·{" "}
+              {record.customer_ref ?? "Unknown customer"} · personal data masked
+            </>
+          }
+        />
+      )}
 
       {!record.analysable && (
         <Badge variant="warning">
@@ -114,7 +112,7 @@ function RecordBody({ record }: { record: RecordDetailOut }) {
         ]}
       />
       {record.raw_text !== null && (
-        <details className="group rounded-lg border px-4 py-3">
+        <details className="group rounded-xl border px-4 py-3">
           <summary className="flex cursor-pointer list-none items-center gap-1 text-small font-medium [&::-webkit-details-marker]:hidden">
             <ChevronRight
               className="size-4 transition-transform duration-150 group-open:rotate-90"
@@ -163,17 +161,15 @@ export function RecordDrawer({
       onClick={(e) => {
         if (e.target === ref.current) onClose(); // a click on the backdrop
       }}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[30rem] max-w-full border-l bg-card p-0 text-card-foreground shadow-xl backdrop:bg-foreground/25 open:animate-in open:fade-in-0 open:slide-in-from-right-8"
+      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[32rem] max-w-full border-l bg-card p-0 text-card-foreground backdrop:bg-ink/35 open:animate-in open:fade-in-0 open:slide-in-from-right-8 dark:backdrop:bg-black/60"
     >
       <div className="flex h-full flex-col">
-        <header className="flex items-start justify-between gap-4 border-b px-6 py-4">
+        <header className="flex items-start justify-between gap-4 border-b px-6 py-5">
           <div>
             <h2 id="record-heading" className="text-heading font-semibold">
               Feedback record
             </h2>
-            {recordId && (
-              <p className="text-caption text-muted-foreground">E-{recordId.slice(0, 6)}</p>
-            )}
+            {recordId && <p className="text-small text-ink-3">Record E-{recordId.slice(0, 6)}</p>}
           </div>
           <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
             <X />

@@ -231,7 +231,7 @@ export function WorkspaceSettingsPage() {
   const workspace = useWorkspace(active?.workspace_id);
 
   return (
-    <>
+    <div className="max-w-4xl">
       <PageHeader title="Settings" description="Workspace profile, members and system status." />
       <SettingsTabs />
       {!active && <NoWorkspace />}
@@ -249,6 +249,6 @@ export function WorkspaceSettingsPage() {
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }

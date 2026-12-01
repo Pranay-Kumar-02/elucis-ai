@@ -183,7 +183,7 @@ export function MembersPage() {
   const isOwner = active?.role === "owner";
 
   return (
-    <>
+    <div className="max-w-4xl">
       <PageHeader title="Settings" description="Workspace profile, members and system status." />
       <SettingsTabs />
       {!active && <NoWorkspace />}
@@ -230,6 +230,6 @@ export function MembersPage() {
           </Card>
         </div>
       )}
-    </>
+    </div>
   );
 }

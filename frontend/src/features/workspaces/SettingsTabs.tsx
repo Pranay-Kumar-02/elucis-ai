@@ -18,10 +18,10 @@ export function SettingsTabs() {
           to={tab.to}
           className={({ isActive }) =>
             cn(
-              "-mb-px border-b-2 px-3 py-2 text-sm transition-colors",
+              "-mb-px border-b-2 px-3 py-2.5 text-body transition-colors",
               isActive
-                ? "border-primary font-medium text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                ? "border-lagoon font-medium text-ink"
+                : "border-transparent text-ink-3 hover:text-ink",
             )
           }
         >

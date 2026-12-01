@@ -74,7 +74,7 @@ export function SystemStatusPage() {
   const aiReason = aiPausedReason(model.data);
 
   return (
-    <>
+    <div className="max-w-4xl">
       <PageHeader
         title="System status"
         description="Live checks of the services the product depends on. Refreshes every 30 seconds."
@@ -154,6 +154,6 @@ export function SystemStatusPage() {
           <p className="text-[13px]">{workerMessage(worker)}</p>
         </ServiceRow>
       </ul>
-    </>
+    </div>
   );
 }
