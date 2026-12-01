@@ -66,7 +66,12 @@ export function SignInPage() {
             }}
           />
         </div>
-        <Button type="submit" className="w-full" disabled={signIn.isPending || !email || !password}>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={signIn.isPending || !email || !password}
+        >
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>
         <p className="text-center text-small text-muted-foreground">

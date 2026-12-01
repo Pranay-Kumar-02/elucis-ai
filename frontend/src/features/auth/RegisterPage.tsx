@@ -109,6 +109,7 @@ export function RegisterPage() {
         </div>
         <Button
           type="submit"
+          size="lg"
           className="w-full"
           disabled={register.isPending || !email || password.length < MIN_PASSWORD}
         >
