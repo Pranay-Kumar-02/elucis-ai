@@ -24,7 +24,7 @@ product manager can show *why* something matters, not just claim it. The models 
 own machine through Ollama: customer text does not leave the laptop unless an owner turns on
 the optional cloud backup.
 
-![Insights: themes ranked by customers, with trends and attributed quotes](docs/images/insights.png)
+![Insights: a headline built from the figures, the key numbers, and themes ranked by customers beside the selected theme's evidence](docs/images/insights.png)
 
 <sub>Insights for the demo workspace: public Amazon reviews of TurboTax Deluxe 2014 (Dec 2014 – May 2015). Quotes are masked customer text.</sub>
 
@@ -249,10 +249,12 @@ services. Both, and more, in [WINDOWS_SETUP › Troubleshooting](docs/setup/WIND
    ![Import report: every row accounted for, personal data masked](docs/images/import-report.png)
 
 3. **Run the analysis** from the dashboard. A step indicator shows progress; earlier results
-   stay visible until the new run succeeds.
-4. **Read Insights.** Filter by date or source, scan the ranked themes and requests, and look at
-   the trend and share of each.
-5. **Open the evidence.** Click a quote's record reference to see the full record.
+   stay visible until the new run succeeds. The dashboard then shows the headline, the
+   pipeline counts and the top pain points.
+4. **Read Insights.** Filter by date or source, pick a theme from the ranked list to open its
+   dossier (record count, share, quotes, weekly trend), and scan the ranked requests.
+5. **Open the evidence.** Click a theme's record count for more quotes, or **Open record**
+   under a quote to see the full record.
 
    ![Evidence drawer: the masked record, its labels, theme and source](docs/images/evidence-drawer.png)
 
