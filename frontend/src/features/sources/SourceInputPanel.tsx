@@ -133,7 +133,7 @@ export function SourceInputPanel({
               }}
               onDrop={onDrop}
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-input bg-surface px-6 py-10 text-center transition-colors duration-150 has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-offset-2 has-[+input:focus-visible]:outline-ring",
+                "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-input bg-mist/60 px-6 py-10 text-center transition-colors duration-150 has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-offset-2 has-[+input:focus-visible]:outline-ring",
                 dragging
                   ? "border-primary bg-accent"
                   : "hover:border-primary/60 hover:bg-accent/40",

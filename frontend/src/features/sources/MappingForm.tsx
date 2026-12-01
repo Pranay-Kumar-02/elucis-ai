@@ -124,7 +124,7 @@ export function MappingForm({ preview, mapping, onChange, onCheck, checking }: P
           </Alert>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t bg-surface px-6 py-3">
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t bg-mist px-6 py-3">
         {missing.length > 0 && (
           <span className="mr-auto text-small text-muted-foreground">
             Choose a column for {missing.map((f) => fieldLabels[f]).join(", ")} to continue.
