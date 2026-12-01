@@ -1,15 +1,17 @@
-import { Menu, X } from "lucide-react";
+import { ChevronRight, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatches } from "react-router";
 
 import { Logo } from "@/components/brand/Logo";
 import { footerNav, mainNav, UNAVAILABLE_HINT, type NavItem } from "@/components/layout/nav";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { product } from "@/config/product";
 import { Button } from "@/components/ui/button";
+import { product } from "@/config/product";
 import { UserMenu } from "@/features/auth/UserMenu";
 import { AiRuntimeBanner } from "@/features/system/AiRuntimeBanner";
+import { ModelPill } from "@/features/system/ModelPill";
 import { StatusIndicator } from "@/features/system/StatusIndicator";
+import { useActiveWorkspace } from "@/features/workspaces/active";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import { cn } from "@/lib/utils";
 
@@ -20,15 +22,15 @@ export interface RouteHandle {
 function NavEntry({ item }: { item: NavItem }) {
   const { label, icon: Icon, to, end } = item;
   const base =
-    "relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-body transition-colors duration-150";
+    "relative flex items-center gap-3 rounded-md px-3 py-2 text-body transition-colors duration-150";
   if (!to) {
     return (
       <span
         aria-disabled="true"
         title={UNAVAILABLE_HINT}
-        className={cn(base, "cursor-default py-1 text-small text-muted-foreground/80")}
+        className={cn(base, "cursor-default py-1.5 text-small text-rail-muted")}
       >
-        <Icon className="size-4 opacity-70" aria-hidden />
+        <Icon className="size-4 opacity-80" aria-hidden />
         {label}
       </span>
     );
@@ -40,9 +42,10 @@ function NavEntry({ item }: { item: NavItem }) {
       className={({ isActive }) =>
         cn(
           base,
-          "text-sidebar-foreground hover:bg-accent hover:text-accent-foreground",
+          "text-rail-text hover:bg-rail-raised/60 hover:text-white",
+          // Active: raised surface plus a signal marker inset inside the item.
           isActive &&
-            "bg-accent font-medium text-accent-foreground before:absolute before:inset-y-1.5 before:-left-2.5 before:w-0.5 before:rounded-full before:bg-primary",
+            "bg-rail-raised font-medium text-white before:absolute before:inset-y-2 before:left-1 before:w-[3px] before:rounded-full before:bg-signal",
         )
       }
     >
@@ -58,14 +61,17 @@ function Sidebar({ className }: { className?: string }) {
   return (
     <aside
       className={cn(
-        "flex w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+        "flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-rail text-rail-text",
         className,
       )}
     >
-      <div className="flex h-14 items-center px-5">
-        <Logo />
+      <div className="flex h-16 items-center px-5">
+        <Logo rail />
       </div>
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-2.5 py-4">
+      <div className="px-3 pb-2">
+        <WorkspaceSwitcher />
+      </div>
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-4">
         <ul className="space-y-0.5">
           {available.map((item) => (
             <li key={item.label}>
@@ -74,10 +80,8 @@ function Sidebar({ className }: { className?: string }) {
           ))}
         </ul>
         {upcoming.length > 0 && (
-          <div className="mt-6">
-            <p className="px-2.5 pb-1.5 text-caption font-medium text-muted-foreground">
-              Coming next
-            </p>
+          <div className="mt-7">
+            <p className="px-3 pb-1.5 text-caption font-medium text-rail-muted">Coming next</p>
             <ul>
               {upcoming.map((item) => (
                 <li key={item.label}>
@@ -88,7 +92,7 @@ function Sidebar({ className }: { className?: string }) {
           </div>
         )}
       </nav>
-      <div className="border-t border-sidebar-border px-2.5 py-3">
+      <div className="space-y-1 border-t border-rail-border px-3 py-3">
         <ul className="space-y-0.5">
           {footerNav.map((item) => (
             <li key={item.label}>
@@ -96,6 +100,7 @@ function Sidebar({ className }: { className?: string }) {
             </li>
           ))}
         </ul>
+        <StatusIndicator />
       </div>
     </aside>
   );
@@ -104,6 +109,7 @@ function Sidebar({ className }: { className?: string }) {
 export function AppShell() {
   const matches = useMatches();
   const location = useLocation();
+  const { active } = useActiveWorkspace();
   // The mobile menu belongs to the page it was opened on, so navigating closes it.
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const menuOpen = menuPath === location.pathname;
@@ -125,11 +131,11 @@ export function AppShell() {
       <Sidebar className="sticky top-0 hidden h-svh md:flex" />
       {menuOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
-          <Sidebar className="relative z-50 h-full shadow-xl" />
+          <Sidebar className="relative z-50 h-full" />
           <button
             type="button"
             aria-label="Close navigation"
-            className="flex-1 bg-foreground/30"
+            className="flex-1 bg-ink/40"
             onClick={() => {
               setMenuOpen(false);
             }}
@@ -137,7 +143,7 @@ export function AppShell() {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-md md:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-mist px-4 md:px-10">
           <Button
             variant="ghost"
             size="icon"
@@ -149,17 +155,27 @@ export function AppShell() {
           >
             {menuOpen ? <X /> : <Menu />}
           </Button>
-          {/* Pages carry their own heading; the bar repeats it only on small screens. */}
-          <p className="text-heading font-medium md:hidden">{title}</p>
-          <WorkspaceSwitcher />
-          <div className="ml-auto flex items-center gap-1">
-            <StatusIndicator />
+          <nav aria-label="Breadcrumb" className="min-w-0">
+            <ol className="flex min-w-0 items-center gap-1.5 text-small">
+              {active && (
+                <li className="hidden min-w-0 items-center gap-1.5 text-ink-3 sm:flex">
+                  <span className="truncate">{active.workspace_name}</span>
+                  <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+                </li>
+              )}
+              <li aria-current="page" className="truncate font-medium text-ink">
+                {title}
+              </li>
+            </ol>
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <ModelPill />
             <ThemeToggle />
             <UserMenu />
           </div>
         </header>
         <AiRuntimeBanner />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8 md:py-10">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 md:px-10 md:py-10">
           <Outlet />
         </main>
       </div>

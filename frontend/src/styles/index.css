@@ -33,6 +33,10 @@
   --rail-text: #cfe3e6;
   --rail-muted: #86a9af;
   --signal: #5cc6d2;
+  /* Status dots on the rail: bright enough for the dark rail in both modes. */
+  --rail-ok: #45c08a;
+  --rail-warn: #e0a94a;
+  --rail-alert: #f07a70;
   --marigold: #e3a51a;
   --highlight: #f7dd9b;
   --quote-paper: #fbfaf6;
@@ -185,6 +189,9 @@
   --color-rail-text: var(--rail-text);
   --color-rail-muted: var(--rail-muted);
   --color-signal: var(--signal);
+  --color-rail-ok: var(--rail-ok);
+  --color-rail-warn: var(--rail-warn);
+  --color-rail-alert: var(--rail-alert);
   --color-marigold: var(--marigold);
   --color-highlight: var(--highlight);
   --color-quote-paper: var(--quote-paper);
