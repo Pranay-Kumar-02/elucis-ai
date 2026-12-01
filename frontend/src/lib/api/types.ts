@@ -315,6 +315,8 @@ export interface EvidenceOut {
   rating: number | null;
   source_type: string;
   cited: boolean;
+  /** The exact words of `text` the model cited (IMP-46); null when there are none. */
+  phrase?: string | null;
 }
 
 export interface GroupStatsOut {

@@ -81,6 +81,7 @@ const checkout = {
       rating: 1,
       source_type: "review",
       cited: true,
+      phrase: "spins forever",
     },
   ],
 };
@@ -153,7 +154,9 @@ describe("insights page (UI-11, UI-06)", () => {
     ).toBeInTheDocument();
     expect(within(dossier).getByText(/88% identified/)).toBeInTheDocument();
     expect(within(dossier).getByText("Rising")).toBeInTheDocument();
-    expect(within(dossier).getByText(/Checkout spins forever after I tap Pay/)).toBeInTheDocument();
+    expect(dossier.querySelector("blockquote")?.textContent).toMatch(
+      /Checkout spins forever after I tap Pay/,
+    );
     expect(
       within(dossier).getByRole("button", { name: "Open record E-7f3c00" }),
     ).toBeInTheDocument();
@@ -161,6 +164,8 @@ describe("insights page (UI-11, UI-06)", () => {
       within(dossier).getByText(/Customer review · .* personal data masked/),
     ).toBeInTheDocument();
     expect(within(dossier).getByText("Cited in the theme name")).toBeInTheDocument();
+    // The phrase the model cited is highlighted, word for word.
+    expect(dossier.querySelector("mark")?.textContent).toBe("spins forever");
     expect(screen.getByText("Unassigned: 6 records fit no theme")).toBeInTheDocument();
     expect(screen.getByText("Add dark mode")).toBeInTheDocument();
     expect(screen.getByText(/Also asked as: “Add night mode” \(3\)/)).toBeInTheDocument();
@@ -353,6 +358,7 @@ describe("insights page (UI-11, UI-06)", () => {
               record_id: "81d20000-0000-4000-8000-000000000000",
               text: "Payment page hangs",
               cited: false,
+              phrase: "spins forever", // not in this text, so it is never highlighted
             },
           ],
         }),
@@ -361,6 +367,12 @@ describe("insights page (UI-11, UI-06)", () => {
     // The record count is a citation: it opens the evidence behind it.
     await userEvent.click(await screen.findByRole("button", { name: "8 records" }));
     expect(await screen.findByText(/Payment page hangs/)).toBeInTheDocument();
+    expect(
+      screen
+        .getByText(/Payment page hangs/)
+        .closest("figure")
+        ?.querySelector("mark"),
+    ).toBeNull();
     expect(screen.getByRole("heading", { name: "More evidence" })).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => requestPath(u) === `${WS}/themes/theme-1`)).toBe(
       true,

@@ -68,6 +68,7 @@ export function EvidenceQuote({
       compact={compact}
       clamp={clamp}
       text={item.text}
+      highlight={item.phrase ?? null}
       caption={
         <>
           {sourceNoun[item.source_type] ?? "Customer feedback"}
