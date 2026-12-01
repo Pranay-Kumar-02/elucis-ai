@@ -40,7 +40,7 @@ function Progress({ item }: { item: ImportOut }) {
   const done = item.progress?.processed ?? 0;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
   return (
-    <section aria-label="Progress" className="rounded-xl border bg-card px-6 py-5 shadow-xs">
+    <section aria-label="Progress" className="rounded-xl border bg-card px-6 py-5">
       <p className="text-body font-medium">
         {item.status === "queued"
           ? "Waiting for the worker to start…"

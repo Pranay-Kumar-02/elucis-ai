@@ -44,10 +44,10 @@ export function AiBackupCard({ workspace }: { workspace: WorkspaceOut }) {
             }}
           />
           <span>
-            <span className="text-sm font-medium">
+            <span className="text-small font-medium">
               Use Google Gemini as a backup when the local model fails
             </span>
-            <span className="block text-[13px] text-muted-foreground">
+            <span className="block text-small text-muted-foreground">
               {enabled ? "On" : "Off"}
               {!available && " · Not available: GEMINI_API_KEY is not set on the server"}
               {available && !isOwner && " · Only Owners can change this"}

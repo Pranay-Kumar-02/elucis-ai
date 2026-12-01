@@ -134,7 +134,7 @@ function Headline({ data, themes }: { data: InsightsOut; themes: InsightsOut["th
           records
         </p>
       )}
-      <h1 className="text-display font-semibold tracking-[-0.025em] text-balance text-ink">
+      <h1 className="text-title font-semibold tracking-[-0.025em] text-balance text-ink sm:text-display">
         {subject ? (
           <>
             <span className={subject.pain_point ? "text-ember" : "text-lagoon"}>
@@ -198,7 +198,7 @@ function LoadingInsights() {
         <Skeleton className="h-10 w-2/3" />
       </div>
       <Skeleton className="h-[124px] w-full rounded-xl" />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <Skeleton className="h-80 rounded-xl" />
         <Skeleton className="h-[28rem] rounded-xl" />
       </div>

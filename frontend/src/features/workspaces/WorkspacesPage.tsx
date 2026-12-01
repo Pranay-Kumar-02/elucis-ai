@@ -163,12 +163,12 @@ export function WorkspacesPage() {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{ws.name}</p>
                   {ws.description && (
-                    <p className="truncate text-sm text-muted-foreground">{ws.description}</p>
+                    <p className="truncate text-small text-muted-foreground">{ws.description}</p>
                   )}
                 </div>
                 <Badge variant="secondary">{roleLabels[ws.role]}</Badge>
                 {active?.workspace_id === ws.id ? (
-                  <span className="text-sm text-muted-foreground">Current</span>
+                  <span className="text-small text-muted-foreground">Current</span>
                 ) : (
                   <Button
                     variant="outline"

@@ -110,7 +110,7 @@ export function SourceInputPanel({
                 className={cn(
                   "rounded-md px-3 py-1.5 text-small font-medium transition-colors duration-150",
                   mode === value
-                    ? "bg-card text-foreground shadow-xs"
+                    ? "bg-card text-foreground ring-1 ring-hairline"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >

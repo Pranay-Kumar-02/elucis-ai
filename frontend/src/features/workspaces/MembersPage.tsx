@@ -121,9 +121,9 @@ function MemberRow({
       <TableCell>
         <p className="font-medium">
           {member.display_name ?? member.email}
-          {isSelf && <span className="ml-2 text-[12px] text-muted-foreground">(you)</span>}
+          {isSelf && <span className="ml-2 text-caption text-muted-foreground">(you)</span>}
         </p>
-        {member.display_name && <p className="text-[13px] text-muted-foreground">{member.email}</p>}
+        {member.display_name && <p className="text-small text-muted-foreground">{member.email}</p>}
         {error && (
           <div className="mt-2">
             <ErrorAlert error={error} title="Change not saved" />

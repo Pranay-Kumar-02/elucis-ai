@@ -10,7 +10,7 @@ export function StatRow({ children, className }: { children: ReactNode; classNam
   return (
     <dl
       className={cn(
-        "grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-hairline sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]",
+        "grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-hairline sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] max-sm:[&>*:last-child:nth-child(odd)]:col-span-2",
         className,
       )}
     >

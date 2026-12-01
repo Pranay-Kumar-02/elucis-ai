@@ -93,7 +93,7 @@ function GeneralForm({ workspace }: { workspace: WorkspaceOut }) {
         <form className="space-y-4" onSubmit={onSubmit}>
           {update.isError && <ErrorAlert error={update.error} title="Changes were not saved" />}
           {update.isSuccess && (
-            <p className="flex items-center gap-2 text-sm text-success" role="status">
+            <p className="flex items-center gap-2 text-small text-success" role="status">
               <CheckCircle2 className="size-4" aria-hidden /> Saved.
             </p>
           )}
@@ -103,9 +103,9 @@ function GeneralForm({ workspace }: { workspace: WorkspaceOut }) {
           {field("product_description", "Product description", 2000, true)}
           {field("target_users", "Target users", 500, true)}
           <fieldset className="space-y-2" disabled={!canEdit}>
-            <legend className="text-sm font-medium">Glossary</legend>
+            <legend className="text-small font-medium">Glossary</legend>
             {glossary.length === 0 && (
-              <p className="text-sm text-muted-foreground">No terms yet.</p>
+              <p className="text-small text-muted-foreground">No terms yet.</p>
             )}
             {glossary.map((row, index) => (
               <div key={index} className="flex gap-2">

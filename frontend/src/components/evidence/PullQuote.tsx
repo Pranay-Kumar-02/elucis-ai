@@ -45,7 +45,7 @@ export function PullQuote({
     <figure
       className={cn(
         "rounded-xl border border-quote-border bg-quote-paper",
-        compact ? "px-4 py-3.5" : "px-6 py-5",
+        compact ? "px-4 py-3.5" : "px-4 py-4 sm:px-6 sm:py-5",
         className,
       )}
     >
@@ -64,7 +64,7 @@ export function PullQuote({
       <figcaption
         className={cn(
           "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-small text-ink-3",
-          compact ? "mt-2 pl-8" : "mt-3 pl-11",
+          compact ? "mt-2 pl-8" : "mt-3 sm:pl-11",
         )}
       >
         <span>{caption}</span>

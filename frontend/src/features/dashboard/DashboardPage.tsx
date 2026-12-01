@@ -385,7 +385,7 @@ function Overview({ membership }: { membership: MembershipOut }) {
         {headline?.subject && (
           <section
             aria-label="Headline"
-            className="grid gap-6 rounded-xl border bg-card p-6 md:p-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+            className="grid grid-cols-[minmax(0,1fr)] gap-6 rounded-xl border bg-card p-6 md:p-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
           >
             <div className="space-y-3">
               <h2 className="text-title font-semibold tracking-[-0.015em] text-balance text-ink">
@@ -411,7 +411,7 @@ function Overview({ membership }: { membership: MembershipOut }) {
           analysable={analysis.data?.analysable_records ?? 0}
           data={data}
         />
-        <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             {data && <TopPainPoints data={data} />}
             <RecentActivity imports={importItems} run={analysis.data?.latest_run} />
@@ -502,7 +502,7 @@ export function DashboardPage() {
         title={`Welcome to ${product.name}`}
         description="Import customer feedback to see the pain points, trends and requests worth building next. Every figure links back to the feedback behind it."
       />
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {problem && (
             <Alert variant={health.isError ? "destructive" : "attention"}>

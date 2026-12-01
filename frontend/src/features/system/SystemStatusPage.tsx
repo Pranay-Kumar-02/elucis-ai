@@ -37,7 +37,7 @@ function ServiceRow({
             </Badge>
           )}
         </div>
-        <p className="mt-1 text-[13px] text-muted-foreground">{purpose}</p>
+        <p className="mt-1 text-small text-muted-foreground">{purpose}</p>
       </div>
       <div className="min-w-0">{loading ? <Skeleton className="h-16" /> : children}</div>
     </li>
@@ -48,7 +48,7 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
   const shown = items.filter(([, v]) => v !== null && v !== undefined && v !== "");
   if (shown.length === 0) return null;
   return (
-    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-[13px]">
+    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-small">
       {shown.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-muted-foreground">{label}</dt>
@@ -113,7 +113,7 @@ export function SystemStatusPage() {
               ]}
             />
           ) : (
-            <p className="text-[13px]">
+            <p className="text-small">
               Feedback can't be imported or analysed until an administrator connects PostgreSQL.
             </p>
           )}
@@ -126,7 +126,7 @@ export function SystemStatusPage() {
         >
           <div className="space-y-3">
             {aiReason && (
-              <p className="text-[13px]">{aiReason} AI features stay paused until then.</p>
+              <p className="text-small">{aiReason} AI features stay paused until then.</p>
             )}
             <Facts
               items={[
@@ -151,7 +151,7 @@ export function SystemStatusPage() {
           status={worker?.status}
           loading={overall.isPending}
         >
-          <p className="text-[13px]">{workerMessage(worker)}</p>
+          <p className="text-small">{workerMessage(worker)}</p>
         </ServiceRow>
       </ul>
     </div>

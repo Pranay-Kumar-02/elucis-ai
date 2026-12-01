@@ -403,7 +403,7 @@ export function ThemeExplorer({
         </h2>
         {aside && <p className="text-small text-ink-3">{aside}</p>}
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="rounded-xl border bg-card p-2 lg:sticky lg:top-20">
           <div className="flex justify-between px-3 pt-2 pb-1 text-small text-ink-3">
             <span>Ranked by {identities ? "customers" : "records"}</span>
