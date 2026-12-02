@@ -100,5 +100,9 @@ foreach ($c in $checks) {
 Write-Utf8NoBom (Join-Path $reports 'verify.md') (($md -join "`n") + "`n")
 
 Write-Host ''
+# Exit explicitly on both paths: otherwise a caller running this script in its own session
+# (& .\90-verify.ps1) sees the last native exit code instead, e.g. taskkill's 128 or 255
+# from stopping the API tree above, and reads a pass as a failure.
 if ($summary.failed -gt 0) { Write-Fail "$($summary.failed) of $($checks.Count) checks failed. See .setup-reports\verify.md"; exit 1 }
 Write-Ok "All $($checks.Count) checks passed. Summary: .setup-reports\verify.md"
+exit 0
