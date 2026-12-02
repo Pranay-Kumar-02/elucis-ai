@@ -7,6 +7,8 @@ Plain functions on plain values, tested on hand-computable cases in ``tests/test
 * ``pairwise_scores``: pairwise precision, recall and F1 for a grouping (two records in the
   same predicted group count as a "same" decision);
 * ``purity``: share of records whose predicted group's majority label matches theirs;
+* ``theme_scores``: coverage (share of labelled records in any predicted theme) and purity
+  of the assigned ones;
 * ``cohen_kappa``: agreement between two labellers, beyond chance.
 """
 
@@ -74,6 +76,17 @@ def purity(truth: Mapping[Any, Any], predicted: Mapping[Any, Any]) -> float | No
     for k in items:
         by_group.setdefault(predicted[k], Counter())[truth[k]] += 1
     return sum(c.most_common(1)[0][1] for c in by_group.values()) / len(items)
+
+
+def theme_scores(
+    truth: Mapping[Any, Any], predicted: Mapping[Any, Any | None]
+) -> tuple[float | None, float | None]:
+    """(coverage, purity) over the labelled records: coverage is the share that is in any
+    predicted theme (``None`` or missing = unassigned); purity is over the assigned ones."""
+    if not truth:
+        return None, None
+    assigned = {k: predicted[k] for k in truth if predicted.get(k) is not None}
+    return len(assigned) / len(truth), purity({k: truth[k] for k in assigned}, assigned)
 
 
 def cohen_kappa(a: Sequence[Hashable], b: Sequence[Hashable]) -> float | None:

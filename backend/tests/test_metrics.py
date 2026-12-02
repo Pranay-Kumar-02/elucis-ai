@@ -9,6 +9,7 @@ from elucis.modules.evaluation.metrics import (
     cohen_kappa,
     pairwise_scores,
     purity,
+    theme_scores,
 )
 
 
@@ -43,3 +44,13 @@ def test_cohen_kappa() -> None:
     # observed 0.5, expected 0.5 -> 0
     assert cohen_kappa(["y", "y", "n", "n"], ["y", "n", "y", "n"]) == pytest.approx(0.0)
     assert cohen_kappa([], []) is None
+
+
+def test_theme_scores_coverage_and_purity_over_labelled_records() -> None:
+    truth = {"a": "sync", "b": "sync", "c": "price", "d": "price", "e": "none"}
+    predicted = {"a": "T1", "b": "T1", "c": "T1", "d": None, "x": "T2"}
+    coverage, pure = theme_scores(truth, predicted)
+    assert coverage == 3 / 5  # a, b, c are in a theme; d unassigned; e missing
+    assert pure == 2 / 3  # T1 holds sync, sync, price
+    assert theme_scores({}, predicted) == (None, None)
+    assert theme_scores({"a": "sync"}, {}) == (0.0, None)

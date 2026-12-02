@@ -10,7 +10,9 @@ the current analysis run of one workspace, joins them on the record ID from the 
   request group;
 * per-category precision and recall where ``category`` is labelled;
 * feature grouping: pairwise precision, recall, F1 and purity where ``request_group`` is
-  labelled.
+  labelled;
+* themes: coverage and purity where the labels have a ``theme`` column (the synthetic
+  dataset's ground truth, IMP-48).
 
 A measure without labels is reported as "not measured", never estimated. Unlabelled rows
 are only described (how the model labelled them). Usage (from backend/)::
@@ -40,9 +42,16 @@ from elucis.db.models import (
     FeedbackRecord,
     RecordClassification,
     RequestMembership,
+    ThemeMembership,
     Workspace,
 )
-from elucis.modules.evaluation.metrics import Scores, binary_scores, pairwise_scores, purity
+from elucis.modules.evaluation.metrics import (
+    Scores,
+    binary_scores,
+    pairwise_scores,
+    purity,
+    theme_scores,
+)
 
 REPORT = REPO_ROOT / "docs" / "evaluation" / "ACCURACY_REPORT.md"
 SOURCES = {
@@ -53,6 +62,11 @@ SOURCES = {
         "authors (two annotators, Cohen's kappa 0.87 as published)."
     ),
     "team": "Labels by the Elucis AI team, using docs/evaluation/LABELLING_GUIDE.md.",
+    "synthetic": (
+        "Ground truth built into the synthetic dataset for the fictional product Brindlewick "
+        "(`scripts/generate_synthetic_feedback.py`, IMP-48): each record's theme, category and "
+        "request flag were fixed before the local model wrote its text."
+    ),
 }
 CAVEATS = {
     "zenodo": (
@@ -63,6 +77,13 @@ CAVEATS = {
         "benchmark, not as accuracy on our customers' feedback."
     ),
     "team": "",
+    "synthetic": (
+        "**Synthetic data: indicative only, not a real-world accuracy claim.** The text was "
+        "written by `qwen3:4b`, the same model family that classifies it, from one brief per "
+        "theme, so the messages are cleaner and more on-topic than real feedback and the "
+        "scores are likely optimistic. Use them to compare settings and to test scale, not to "
+        "promise accuracy on customers' data."
+    ),
 }
 
 
@@ -88,7 +109,7 @@ def load_outputs(
     run = conn.execute(
         select(AnalysisRun).where(AnalysisRun.id == ws.current_analysis_run_id)
     ).one()
-    fr, rc, rm = FeedbackRecord, RecordClassification, RequestMembership
+    fr, rc, rm, tm = FeedbackRecord, RecordClassification, RequestMembership, ThemeMembership
     rows = conn.execute(
         select(
             fr.source_record_id,
@@ -97,6 +118,7 @@ def load_outputs(
             rc.status,
             rc.category,
             rm.request_id,
+            tm.theme_id,
         )
         .outerjoin(
             rc,
@@ -112,6 +134,14 @@ def load_outputs(
                 rm.workspace_id == fr.workspace_id,
                 rm.record_id == fr.id,
                 rm.analysis_run_id == ws.current_analysis_run_id,
+            ),
+        )
+        .outerjoin(
+            tm,
+            and_(
+                tm.workspace_id == fr.workspace_id,
+                tm.record_id == fr.id,
+                tm.analysis_run_id == ws.current_analysis_run_id,
             ),
         )
         .where(fr.workspace_id == ws.id, fr.source_record_id.is_not(None))
@@ -149,6 +179,8 @@ def main() -> int:  # noqa: PLR0912, PLR0915 - one linear report
     issue_pairs, request_pairs = [], []
     per_category: dict[str, list[tuple[bool, bool]]] = {c: [] for c in CATEGORIES}
     truth_groups, predicted_groups = {}, {}
+    truth_themes: dict[str, str] = {}
+    predicted_themes: dict[str, str | None] = {}
     unlabelled_predictions: Counter[str] = Counter()
     for row in labels:
         out = outputs.get(row["record_id"])
@@ -166,13 +198,18 @@ def main() -> int:  # noqa: PLR0912, PLR0915 - one linear report
         if row["category"].strip() in per_category:
             for c in CATEGORIES:
                 per_category[c].append((row["category"].strip() == c, out["category"] == c))
+        if (row.get("theme") or "").strip():
+            truth_themes[row["record_id"]] = row["theme"].strip()
+            predicted_themes[row["record_id"]] = str(out["theme_id"]) if out["theme_id"] else None
         if row["request_group"].strip() and predicted_request:
             truth_groups[row["record_id"]] = row["request_group"].strip()
             predicted_groups[row["record_id"]] = str(out["request_id"])
 
     issue, request = binary_scores(issue_pairs), binary_scores(request_pairs)
     lines = [
-        "# Accuracy report (milestone 2 step 8)",
+        "# Accuracy on synthetic data (indicative)"
+        if args.source == "synthetic"
+        else "# Accuracy report (milestone 2 step 8)",
         "",
         f"Generated {datetime.now(UTC).strftime('%d %b %Y %H:%M UTC')} by `scripts/evaluate.py` from the current analysis run "
         f'of workspace "{args.workspace}" (run `{run.id}`, finished {run.finished_at:%d %b %Y %H:%M} UTC, chat model '
@@ -242,6 +279,21 @@ def main() -> int:  # noqa: PLR0912, PLR0915 - one linear report
             "**Not measured:** these labels have no `request_group`. Grouping accuracy needs the "
             "team's labelling sheet (LABELLING_GUIDE.md); no number is estimated."
         )
+    if truth_themes:
+        coverage, pure = theme_scores(truth_themes, predicted_themes)
+        found = len({t for t in predicted_themes.values() if t is not None})
+        lines += [
+            "",
+            "## Themes against the ground truth",
+            "",
+            f"Labelled records: {len(truth_themes)}, in {len(set(truth_themes.values()))} true "
+            f"themes (including `none`, records with no specific topic). Themes found: {found}.",
+            "",
+            "| Coverage (labelled records in a theme) | Purity (records whose theme's majority "
+            "true theme is theirs) |",
+            "|---|---|",
+            f"| {fmt(coverage)} | {fmt(pure)} |",
+        ]
     if unlabelled_predictions:
         lines += [
             "",
