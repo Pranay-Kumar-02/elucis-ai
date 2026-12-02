@@ -45,7 +45,7 @@ export function SourceInputPanel({
     if (!file) return;
     const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
     if (!ACCEPTED_EXTENSIONS.includes(ext)) {
-      onLocalError(`${file.name} isn't a CSV, JSON or text file.`);
+      onLocalError(`${file.name} isn't a CSV, JSON, JSON Lines or text file.`);
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -147,7 +147,8 @@ export function SourceInputPanel({
                 {busy ? "Reading…" : "Drop a file here or choose one"}
               </span>
               <span className="text-small text-muted-foreground">
-                CSV with a header row, a JSON array of records, or a text transcript. Up to 20 MB.
+                CSV with a header row, a JSON array of records, JSON Lines (one record per line), or
+                a text transcript. Up to 20 MB.
               </span>
               <span className="sr-only">Choose a file</span>
             </label>

@@ -47,6 +47,7 @@ export const issueLabels: Record<string, string> = {
   text_missing: "Empty feedback text",
   extra_values: "More values than columns",
   not_an_object: "Not a record",
+  invalid_json_line: "Not valid JSON",
   metric_name_missing: "Missing metric name",
   metric_date_missing: "Missing date",
   metric_date_invalid: "Date not in YYYY-MM-DD format",

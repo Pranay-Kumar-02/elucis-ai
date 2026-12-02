@@ -13,7 +13,7 @@ import {
 import { formatBytes } from "@/features/sources/format";
 import type { FilePreviewOut } from "@/lib/api/types";
 
-const formatNames = { csv: "CSV", json: "JSON", txt: "Text" } as const;
+const formatNames = { csv: "CSV", json: "JSON", jsonl: "JSON Lines", txt: "Text" } as const;
 
 function describeDelimiter(value: string | null): string | null {
   if (value === null) return null;

@@ -5,7 +5,7 @@ import { useSourceAdapters } from "@/features/sources/queries";
 
 /** Plain-language descriptions; the API returns technical connector details. */
 const descriptions: Record<string, string> = {
-  file: "CSV, JSON or text exports from any tool",
+  file: "CSV, JSON, JSON Lines or text exports from any tool",
   google_play: "Reviews from your Play Console",
   app_store: "Reviews from App Store Connect",
   zendesk: "Support tickets and conversations",

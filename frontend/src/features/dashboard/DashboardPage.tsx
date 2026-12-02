@@ -456,7 +456,7 @@ export function DashboardPage() {
       title: "Import feedback",
       detail: imported
         ? `${records.toLocaleString()} records are ready to analyse.`
-        : "Upload app reviews, support tickets or interview notes as CSV, JSON or text. Personal data is masked on import.",
+        : "Upload app reviews, support tickets or interview notes as CSV, JSON, JSON Lines or text. Personal data is masked on import.",
       state: !active ? "later" : imported ? "done" : "current",
       ...(active &&
         !imported && {

@@ -19,7 +19,7 @@ const noImports = () => json({ items: [], next_cursor: null });
 const adapters = [
   {
     kind: "file",
-    label: "File upload (CSV, JSON, TXT)",
+    label: "File upload (CSV, JSON, JSON Lines, TXT)",
     status: "implemented",
     formats: ["csv"],
     auth: null,
@@ -253,6 +253,28 @@ describe("imports page", () => {
     warnings: [],
   };
 
+  it("accepts a JSON Lines file and names its format", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(noDatabase, 503),
+      "/api/v1/dev/sources/adapters": () => json(adapters),
+      [FILES]: () =>
+        json({
+          ...preview,
+          detected_format: "jsonl",
+          csv_delimiter: null,
+          original_filename: "feedback.jsonl",
+        }),
+      [IMPORTS]: () => noImports(),
+    });
+    await renderSignedIn("/imports");
+    await userEvent.upload(
+      await screen.findByLabelText(/choose a file/i),
+      new File(['{"review": "App crashes"}\n'], "feedback.jsonl"),
+    );
+    expect(await screen.findByText("JSON Lines")).toBeInTheDocument();
+    expect(screen.queryByText(/isn't a CSV/)).toBeNull();
+  });
+
   it("previews a file, suggests column matches and validates every row", async () => {
     const fetchMock = mockFetch({
       "/api/v1/health": () => json(noDatabase, 503),
@@ -413,7 +435,9 @@ describe("imports page", () => {
     await userEvent.upload(screen.getByLabelText(/choose a file/i), new File(["x"], "sheet.xlsx"), {
       applyAccept: false,
     });
-    expect(await screen.findByText(/isn't a CSV, JSON or text file/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/isn't a CSV, JSON, JSON Lines or text file/),
+    ).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => requestPath(u) === FILES)).toBe(false);
   });
 });

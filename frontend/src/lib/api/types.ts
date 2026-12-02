@@ -56,7 +56,7 @@ export interface FileInfoOut {
   original_filename: string;
   size_bytes: number;
   sha256: string;
-  detected_format: "csv" | "json" | "txt";
+  detected_format: "csv" | "json" | "jsonl" | "txt";
   detected_encoding: string;
   csv_delimiter: string | null;
   transcript_mode: "speaker_turns" | "paragraphs" | null;
