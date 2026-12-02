@@ -87,9 +87,11 @@
   --lagoon: #4fb8c4;
   --lagoon-hover: #72c8d2;
   --lagoon-tint: #133239;
-  --rail: #08232a;
-  --rail-raised: #12404a;
-  --rail-border: #18434c;
+  /* A touch lighter than the page, with a visible edge, so the sidebar reads as its own
+   * surface; rail text stays AA on rail and on rail-raised. */
+  --rail: #0f2b32;
+  --rail-raised: #123e47;
+  --rail-border: #2a5a64;
   --rail-text: #cfe3e6;
   --rail-muted: #86a9af;
   --signal: #5cc6d2;
