@@ -21,6 +21,8 @@ def run_config(settings: Settings, *, backup: bool = False) -> dict[str, Any]:
         "chat_model": settings.ollama_chat_model,
         # IMP-44 (proposed): cluster within CP-02 segments and name themes by their majority.
         "theme_segmentation": settings.theme_segmentation,
+        # IMP-49 (proposed): model calls in flight at once.
+        "analysis_concurrency": settings.analysis_concurrency,
         # Optional backup for chat calls (IMP-38), as it was when the run started.
         "fallback": f"gemini:{settings.gemini_model}"
         if backup and settings.gemini_configured

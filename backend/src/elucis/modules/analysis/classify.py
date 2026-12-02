@@ -24,6 +24,7 @@ from elucis.modules.analysis.tasks import (
     TaskContext,
     flush_calls,
     register_prompts,
+    run_concurrently,
     run_task,
 )
 from elucis.workers.runtime import JobContext
@@ -42,7 +43,7 @@ def keys_exactly(expected: list[str]) -> Any:
     return check
 
 
-def _pending(ws: uuid.UUID, run_id: uuid.UUID) -> Any:
+def _pending(ws: uuid.UUID, run_id: uuid.UUID, limit: int = BATCH) -> Any:
     fr, emb, rc = FeedbackRecord, RecordEmbedding, RecordClassification
     return (
         select(fr.id, fr.processed_text)
@@ -66,7 +67,7 @@ def _pending(ws: uuid.UUID, run_id: uuid.UUID) -> Any:
             ),
         )
         .order_by(fr.created_at, fr.row_number, fr.segment_index, fr.id)
-        .limit(BATCH)
+        .limit(limit)
     )
 
 
@@ -85,27 +86,37 @@ def classify_batch(tc: TaskContext, texts: list[str]) -> list[tuple[str, str] | 
 
 
 def classify_step(ctx: JobContext, run: RunContext) -> None:
-    """Per batch: read (short transaction) -> CP-02 (no transaction open) -> write the labels,
-    the call records and the checkpoint together."""
+    """Per round of ``run.concurrency`` batches: read (short transaction) -> CP-02 calls, up to
+    ``run.concurrency`` at once (no transaction open) -> write the labels, the call records and
+    the checkpoint together. With concurrency 1 a round is one batch, as before IMP-49."""
     ws, run_id = ctx.job.workspace_id, run.run_id
     with ctx.step() as (db, _queue):
         prompt_ids = register_prompts(db, CP02)
     done = 0
     while True:
         with ctx.step() as (db, _queue):
-            batch = db.execute(_pending(ws, run_id)).all()
+            batch = db.execute(_pending(ws, run_id, BATCH * run.concurrency)).all()
         if not batch:
             return
-        tc = TaskContext(
-            run.gateway,
-            ws,
-            ctx.job.id,
-            run.chat_model,
-            prompt_ids,
-            fallback=run.fallback,
-            fallback_model=run.fallback_model,
+        chunks = [batch[s : s + BATCH] for s in range(0, len(batch), BATCH)]
+        contexts = [
+            TaskContext(
+                run.gateway,
+                ws,
+                ctx.job.id,
+                run.chat_model,
+                prompt_ids,
+                fallback=run.fallback,
+                fallback_model=run.fallback_model,
+            )
+            for _ in chunks
+        ]
+        results = run_concurrently(
+            lambda pair: classify_batch(pair[0], [r.processed_text or "" for r in pair[1]]),
+            list(zip(contexts, chunks, strict=True)),
+            run.concurrency,
         )
-        labels = classify_batch(tc, [r.processed_text or "" for r in batch])
+        labels = [label for chunk_labels in results for label in chunk_labels]
         rows = []
         for record, label in zip(batch, labels, strict=True):
             row: dict[str, Any] = {
@@ -122,7 +133,8 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
             rows.append(row)
         with ctx.step() as (db, queue):
             db.execute(pg_insert(RecordClassification).values(rows).on_conflict_do_nothing())
-            flush_calls(db, tc)
+            for tc in contexts:
+                flush_calls(db, tc)
             done += len(batch)
             queue.checkpoint(
                 ctx.job, {"step": "classify"}, {"step": "classify", "classified": done}

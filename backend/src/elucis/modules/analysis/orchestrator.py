@@ -100,6 +100,7 @@ def run_analysis(
             fallback=fallback,
             fallback_model=settings.gemini_model if fallback else None,
             segment_themes=_segmented(ctx, run_id),
+            concurrency=settings.analysis_concurrency,
         )
         names = [name for name, _ in STEPS]
         resume_at = (

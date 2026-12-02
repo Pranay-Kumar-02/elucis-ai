@@ -23,6 +23,7 @@ from elucis.db.models._common import CURRENT_EMBEDDING_MODEL, EMBEDDING_DIMENSIO
 from elucis.modules.analysis.config import EMBED_BATCH_SIZE, EMBED_RETRIES
 from elucis.modules.analysis.context import RunContext
 from elucis.modules.analysis.gateway import ModelGateway, log_call
+from elucis.modules.analysis.tasks import run_concurrently
 from elucis.workers.runtime import JobContext
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,7 @@ def embed_texts(
     return [normalise(v) for v in result.vectors]
 
 
-def _pending(ctx: JobContext, run_id: uuid.UUID) -> Any:
+def _pending(ctx: JobContext, run_id: uuid.UUID, limit: int = EMBED_BATCH_SIZE) -> Any:
     fr, emb, rc = FeedbackRecord, RecordEmbedding, RecordClassification
     return (
         select(fr.id, fr.processed_text)
@@ -72,39 +73,49 @@ def _pending(ctx: JobContext, run_id: uuid.UUID) -> Any:
             ),
         )
         .order_by(fr.created_at, fr.id)
-        .limit(EMBED_BATCH_SIZE)
+        .limit(limit)
     )
 
 
 def embed_step(ctx: JobContext, run: RunContext) -> None:
-    """Per batch: read (short transaction) -> embed (no transaction open) -> write the
-    vectors, failures, call records and checkpoint together."""
+    """Per round of ``run.concurrency`` batches: read (short transaction) -> embed, up to
+    ``run.concurrency`` batches at once (no transaction open) -> write the vectors, failures,
+    call records and checkpoint together. Concurrency 1 is one batch per round (IMP-49)."""
     run_id, gateway, ws = run.run_id, run.gateway, ctx.job.workspace_id
     done = 0
     while True:
         with ctx.step() as (db, _queue):
-            batch = db.execute(_pending(ctx, run_id)).all()
+            batch = db.execute(_pending(ctx, run_id, EMBED_BATCH_SIZE * run.concurrency)).all()
         if not batch:
             return
         ids = [r.id for r in batch]
         texts = [r.processed_text or "" for r in batch]
         calls: list[dict[str, Any]] = []
 
-        def log(inputs: list[str], outcome: str, attempt: int, stats: Any = None) -> None:
-            calls.append(  # noqa: B023 - collected for this batch only
-                {
-                    "workspace_id": ws,
-                    "job_id": ctx.job.id,
-                    "call_id": "EMBED",
-                    "model": CURRENT_EMBEDDING_MODEL,
-                    "inputs": inputs,
-                    "outcome": outcome,
-                    "attempt": attempt,
-                    "stats": stats,
-                }
-            )
+        def embed_chunk(chunk: list[str]) -> tuple[list[list[float] | None], list[dict[str, Any]]]:
+            chunk_calls: list[dict[str, Any]] = []
 
-        vectors = _embed_with_fallback(gateway, texts, log)
+            def log(inputs: list[str], outcome: str, attempt: int, stats: Any = None) -> None:
+                chunk_calls.append(
+                    {
+                        "workspace_id": ws,
+                        "job_id": ctx.job.id,
+                        "call_id": "EMBED",
+                        "model": CURRENT_EMBEDDING_MODEL,
+                        "inputs": inputs,
+                        "outcome": outcome,
+                        "attempt": attempt,
+                        "stats": stats,
+                    }
+                )
+
+            return _embed_with_fallback(gateway, chunk, log), chunk_calls
+
+        chunks = [texts[s : s + EMBED_BATCH_SIZE] for s in range(0, len(texts), EMBED_BATCH_SIZE)]
+        vectors: list[list[float] | None] = []
+        for chunk_vectors, chunk_calls in run_concurrently(embed_chunk, chunks, run.concurrency):
+            vectors.extend(chunk_vectors)
+            calls.extend(chunk_calls)
         stored = [
             {
                 "workspace_id": ws,

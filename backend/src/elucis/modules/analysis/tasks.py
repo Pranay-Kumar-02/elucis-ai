@@ -18,7 +18,8 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -98,6 +99,17 @@ def prompt_version_id(db: Session, spec: PromptSpec) -> uuid.UUID:
             f"{spec.call_id} {spec.version} changed without a new version number; bump it"
         )
     return uuid.UUID(str(row.id))
+
+
+def run_concurrently[I, R](fn: Callable[[I], R], items: Sequence[I], concurrency: int) -> list[R]:
+    """``[fn(item) for item in items]``, with up to ``concurrency`` calls in flight at once
+    (IMP-49). Results keep the input order, and an error in any call reaches the caller, as
+    in the sequential loop. Callers hold no database transaction while this runs (IMP-37);
+    every model call keeps its own ``TaskContext``."""
+    if concurrency <= 1 or len(items) <= 1:
+        return [fn(item) for item in items]
+    with ThreadPoolExecutor(max_workers=min(concurrency, len(items))) as pool:
+        return list(pool.map(fn, items))
 
 
 def run_task[T: BaseModel](

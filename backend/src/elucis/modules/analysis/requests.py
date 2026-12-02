@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -39,6 +40,7 @@ from elucis.modules.analysis.tasks import (
     TaskContext,
     flush_calls,
     register_prompts,
+    run_concurrently,
     run_task,
 )
 from elucis.workers.runtime import JobContext
@@ -130,9 +132,20 @@ def requests_step(ctx: JobContext, run: RunContext) -> None:
     low: list[bool] = []
     groups: list[tuple[str, list[int]]] = []
     if candidates:
-        for start in range(0, len(candidates), BATCH):
-            texts = [t for _, t in candidates[start : start + BATCH]]
-            for text, ask in zip(texts, canonical_asks(tc, texts), strict=True):
+        chunks = [
+            [t for _, t in candidates[start : start + BATCH]]
+            for start in range(0, len(candidates), BATCH)
+        ]
+        contexts = [replace(tc, pending=[]) for _ in chunks]
+        results = run_concurrently(
+            lambda pair: canonical_asks(*pair),
+            list(zip(contexts, chunks, strict=True)),
+            run.concurrency,
+        )
+        for chunk_tc in contexts:
+            tc.pending.extend(chunk_tc.pending)
+        for texts, chunk_asks in zip(chunks, results, strict=True):
+            for text, ask in zip(texts, chunk_asks, strict=True):
                 asks.append(cut_words(ask) if ask else cut_words(text))
                 low.append(ask is None)
 

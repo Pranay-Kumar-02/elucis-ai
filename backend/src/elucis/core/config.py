@@ -89,6 +89,11 @@ class Settings(BaseSettings):
     # ---- theme segmentation and majority-true naming (IMP-44, proposed; off by default) ----
     theme_segmentation: bool = False
 
+    # ---- model calls in flight at once during analysis (IMP-49, proposed) ----
+    # 1 = one at a time, as D04 assumes (OLLAMA_NUM_PARALLEL=1). Higher values need Ollama's
+    # OLLAMA_NUM_PARALLEL at least as high, or the calls only queue inside Ollama.
+    analysis_concurrency: int = Field(default=1, ge=1, le=8)
+
     # ---- optional cloud backup for chat calls (IMP-38); off unless a workspace enables it ----
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"

@@ -7,6 +7,7 @@ feedback lines are test inputs written for these checks, not product data.
 
 from __future__ import annotations
 
+import threading
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -19,6 +20,7 @@ from sqlalchemy import Engine, text
 
 from elucis.ai.prompts import Cp02Out, Cp03Out
 from elucis.core.config import Settings
+from elucis.core.errors import ModelUnavailableError
 from elucis.modules.analysis import service
 from elucis.modules.analysis.classify import keys_exactly
 from elucis.modules.analysis.orchestrator import run_analysis
@@ -421,3 +423,92 @@ def test_no_transaction_is_open_while_the_model_works(
     )
     assert len(gateway.open_transactions) > 5  # embed, CP-02, CP-03, CP-04 calls were watched
     assert set(gateway.open_transactions) == {0}
+
+
+def _labels(owner_engine: Engine, ws: str, run_id: str) -> dict[Any, tuple[str, str]]:
+    return {
+        r.record_id: (r.category, r.sentiment)
+        for r in _rows(
+            owner_engine,
+            ws,
+            "SELECT record_id, category, sentiment FROM record_classifications"
+            " WHERE analysis_run_id = :r",
+            r=run_id,
+        )
+    }
+
+
+@pytest.mark.db
+def test_concurrent_model_calls_give_the_same_results_as_one_at_a_time(
+    analysed: dict[str, Any], worker_engine: Engine, owner_engine: Engine, api_settings: Settings
+) -> None:
+    """IMP-49: analysis_concurrency only changes how many calls are in flight, not results."""
+    owner, ws = analysed["owner"], analysed["ws"]
+    sequential = _run(owner, ws)
+    _work(worker_engine, api_settings, FakeGateway())
+    parallel = _run(owner, ws)
+    _work(worker_engine, api_settings.model_copy(update={"analysis_concurrency": 4}), FakeGateway())
+
+    for run_id in (sequential, parallel):
+        assert owner.call("GET", f"/workspaces/{ws}/analysis-runs/{run_id}").json()["status"] == (
+            "succeeded"
+        )
+    assert _labels(owner_engine, ws, parallel) == _labels(owner_engine, ws, sequential)
+
+    def names(run_id: str, sql: str) -> list[str]:
+        return sorted(r[0] for r in _rows(owner_engine, ws, sql, r=run_id))
+
+    for sql in (
+        "SELECT name FROM themes WHERE first_run_id = :r",
+        "SELECT title FROM aggregated_requests WHERE first_run_id = :r",
+    ):
+        assert names(parallel, sql) == names(sequential, sql)
+
+
+class _DownAfter(FakeGateway):
+    """The model goes away after a number of chat calls (a worker or Ollama restart)."""
+
+    def __init__(self, calls: int) -> None:
+        super().__init__()
+        self.left = calls
+        self.lock = threading.Lock()
+
+    def chat_json(self, messages: Any, schema: Any, **kwargs: Any) -> Any:
+        with self.lock:
+            self.left -= 1
+            if self.left < 0:
+                raise ModelUnavailableError()
+        return super().chat_json(messages, schema, **kwargs)
+
+
+@pytest.mark.db
+def test_an_interrupted_concurrent_run_resumes_without_losing_or_repeating_records(
+    analysed: dict[str, Any], worker_engine: Engine, owner_engine: Engine, api_settings: Settings
+) -> None:
+    owner, ws = analysed["owner"], analysed["ws"]
+    settings = api_settings.model_copy(update={"analysis_concurrency": 4})
+    run_id = _run(owner, ws)
+    _work(worker_engine, settings, _DownAfter(calls=2))  # stops inside classify
+    assert owner.call("GET", f"/workspaces/{ws}/analysis-runs/{run_id}").json()["status"] == (
+        "running"
+    )
+    release_queued(worker_engine)
+    with owner_engine.begin() as conn:
+        bind(conn, uuid.UUID(ws))
+        conn.execute(
+            text(
+                "UPDATE jobs SET run_after = now() - interval '1 hour' WHERE status = 'retry_wait'"
+            )
+        )
+    _work(worker_engine, settings, FakeGateway())
+    run = owner.call("GET", f"/workspaces/{ws}/analysis-runs/{run_id}").json()
+    assert run["status"] == "succeeded", run
+    counts = _rows(
+        owner_engine,
+        ws,
+        "SELECT record_id, count(*) AS n FROM record_classifications"
+        " WHERE analysis_run_id = :r GROUP BY record_id",
+        r=run_id,
+    )
+    assert len(counts) == 37 and all(c.n == 1 for c in counts)
+    assert run["report"]["classified"] == 37
