@@ -18,4 +18,16 @@ describe("withHighlight", () => {
       expect(container.querySelector("mark")).toBeNull();
     }
   });
+
+  it("does not highlight a phrase that is the whole quote or at least 80% of it", () => {
+    const whole = render(<p>{withHighlight("Very easy to use.", "Very easy to use.")}</p>);
+    expect(whole.container.querySelector("mark")).toBeNull();
+    // 20 characters of a 25-character quote: exactly 80%, so no highlight.
+    const text = "abcdefghijklmnopqrst uvwx";
+    const eighty = render(<p>{withHighlight(text, "abcdefghijklmnopqrst")}</p>);
+    expect(eighty.container.querySelector("mark")).toBeNull();
+    // 19 characters (76%) still marks the phrase.
+    const below = render(<p>{withHighlight(text, "abcdefghijklmnopqrs")}</p>);
+    expect(below.container.querySelector("mark")?.textContent).toBe("abcdefghijklmnopqrs");
+  });
 });
