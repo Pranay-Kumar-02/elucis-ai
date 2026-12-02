@@ -1,4 +1,4 @@
-"""File source adapter: CSV, JSON and TXT (DR-05, DR-27, D03 SVC-02, D06 step 2).
+"""File source adapter: CSV, JSON, JSON Lines and TXT (DR-05, DR-27, D03 SVC-02, D06 step 2).
 
 Pipeline for one uploaded file (or pasted text, FR-ING-10)::
 
@@ -15,6 +15,9 @@ Rules implemented here:
   the first row is the header, blank lines are not records;
 * JSON: must be an array of objects. Nested objects are flattened to dotted columns
   (``author.id``) up to three levels so they can be mapped; arrays stay compact JSON;
+* JSON Lines (``.jsonl``, ``.ndjson``, IMP-47): one object per line, flattened like JSON.
+  Blank lines are skipped; a line that is not valid JSON or not an object becomes a defect
+  on that row (its row number is its line number), so the rest of the file still imports;
 * TXT: transcripts split into speaker turns with ``^\\s*([A-Z][\\w .'-]{0,40}):\\s``
   (an optional leading time stamp such as ``[00:01:23]`` is allowed), else paragraphs
   (DR-27);
@@ -50,9 +53,15 @@ from elucis.modules.ingestion.adapters.base import (
     SourceInfo,
 )
 
-FileFormat = Literal["csv", "json", "txt"]
+FileFormat = Literal["csv", "json", "jsonl", "txt"]
 TranscriptMode = Literal["speaker_turns", "paragraphs"]
-SUPPORTED_EXTENSIONS: dict[str, FileFormat] = {".csv": "csv", ".json": "json", ".txt": "txt"}
+SUPPORTED_EXTENSIONS: dict[str, FileFormat] = {
+    ".csv": "csv",
+    ".json": "json",
+    ".jsonl": "jsonl",
+    ".ndjson": "jsonl",
+    ".txt": "txt",
+}
 SNIFF_BYTES = 64 * 1024
 PREVIEW_CELL_CHARS = 500
 MAX_JSON_DEPTH = 3
@@ -110,7 +119,9 @@ def detect_format(filename: str) -> FileFormat:
             details=[
                 {
                     "field": "file",
-                    "issue": f"extension {ext or '(none)'} is not .csv, .json or .txt",
+                    "issue": (
+                        f"extension {ext or '(none)'} is not .csv, .json, .jsonl, .ndjson or .txt"
+                    ),
                 }
             ]
         )
@@ -284,6 +295,27 @@ def _cell(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def _flat_record(item: dict[str, Any]) -> dict[str, str]:
+    flat: dict[str, str] = {}
+    _flatten(item, "", 1, flat)
+    return flat
+
+
+def _set_rows(parsed: ParsedFile, items: list[tuple[int, dict[str, str] | None]]) -> None:
+    """Columns are the union of every record's keys, in first-seen order; a record that
+    could not be read (``None``) keeps its row, empty, so it is rejected and counted."""
+    columns: dict[str, None] = {}
+    for _, flat in items:
+        if flat is not None:
+            columns.update(dict.fromkeys(flat))
+    parsed.columns = list(columns)
+    for number, flat in items:
+        parsed.row_numbers.append(number)
+        parsed.rows.append(
+            [""] * len(parsed.columns) if flat is None else [flat.get(c, "") for c in columns]
+        )
+
+
 def _wrapped_array_hint(data: dict[str, Any]) -> str:
     for key, value in data.items():
         if isinstance(value, list) and value and isinstance(value[0], dict):
@@ -308,28 +340,51 @@ def _parse_json(text: str, parsed: ParsedFile) -> None:
             'JSON must be an array of records, for example [{"text": "..."}].' + hint,
             "json_not_array",
         )
-    flattened: list[dict[str, str] | None] = []
-    columns: dict[str, None] = {}
-    for item in data:
+    items: list[tuple[int, dict[str, str] | None]] = []
+    for index, item in enumerate(data, start=1):
         if isinstance(item, dict):
-            flat: dict[str, str] = {}
-            _flatten(item, "", 1, flat)
-            columns.update(dict.fromkeys(flat))
-            flattened.append(flat)
+            items.append((index, _flat_record(item)))
         else:
-            flattened.append(None)
-    parsed.columns = list(columns)
-    for index, record in enumerate(flattened, start=1):
-        parsed.row_numbers.append(index)
-        if record is None:
             parsed.defects[index] = RowDefect("not_an_object", "Array element is not an object.")
-            parsed.rows.append([""] * len(parsed.columns))
-        else:
-            parsed.rows.append([record.get(col, "") for col in parsed.columns])
+            items.append((index, None))
+    _set_rows(parsed, items)
     if parsed.defects:
         parsed.warnings.append(
             f"{len(parsed.defects)} array element(s) are not objects and will be rejected."
         )
+
+
+def _parse_jsonl(text: str, parsed: ParsedFile) -> None:
+    items: list[tuple[int, dict[str, str] | None]] = []
+    invalid = not_objects = 0
+    # Split on "\n" only: str.splitlines() would also break on U+2028, which is legal inside
+    # a JSON string.
+    for number, line in enumerate(text.split("\n"), start=1):
+        if not line.strip():
+            continue  # blank line: not a record
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError as exc:
+            invalid += 1
+            parsed.defects[number] = RowDefect(
+                "invalid_json_line",
+                f"Line {number} is not valid JSON (column {exc.colno}: {exc.msg}).",
+            )
+            items.append((number, None))
+            continue
+        if isinstance(value, dict):
+            items.append((number, _flat_record(value)))
+        else:
+            not_objects += 1
+            parsed.defects[number] = RowDefect(
+                "not_an_object", f"Line {number} is not a JSON object."
+            )
+            items.append((number, None))
+    _set_rows(parsed, items)
+    if invalid:
+        parsed.warnings.append(f"{invalid} line(s) are not valid JSON and will be rejected.")
+    if not_objects:
+        parsed.warnings.append(f"{not_objects} line(s) are not JSON objects and will be rejected.")
 
 
 def split_transcript(text: str) -> tuple[TranscriptMode, list[tuple[str | None, str]]]:
@@ -378,7 +433,8 @@ def parse_file(data: bytes, filename: str) -> ParsedFile:
     text = enc.text.lstrip("﻿")
     if not text.strip():
         raise _file_error("The file is empty.", "empty")
-    {"csv": _parse_csv, "json": _parse_json, "txt": _parse_txt}[fmt](text, parsed)
+    parsers = {"csv": _parse_csv, "json": _parse_json, "jsonl": _parse_jsonl, "txt": _parse_txt}
+    parsers[fmt](text, parsed)
     if not parsed.rows:
         parsed.warnings.append("The file has no data rows.")
     if parsed.exceeds_record_limit:
@@ -496,9 +552,9 @@ class FileAdapter:
 
 FILE_SOURCE = SourceInfo(
     kind="file",
-    label="File upload (CSV, JSON, TXT)",
+    label="File upload (CSV, JSON, JSON Lines, TXT)",
     status=AdapterStatus.IMPLEMENTED,
-    formats=("csv", "json", "txt"),
+    formats=("csv", "json", "jsonl", "txt"),
     auth=None,
     requirement="FR-ING-01, FR-ING-03, FR-ING-10, DR-05, DR-27",
 )

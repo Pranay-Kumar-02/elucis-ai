@@ -75,7 +75,7 @@ class PayloadTooLargeError(AppError):
 class UnsupportedFormatError(AppError):
     status_code = HTTPStatus.UNSUPPORTED_MEDIA_TYPE
     code = "unsupported_format"
-    message = "Only CSV, JSON and TXT files are supported."
+    message = "Only CSV, JSON, JSON Lines and TXT files are supported."
 
 
 class ModelUnavailableError(AppError):

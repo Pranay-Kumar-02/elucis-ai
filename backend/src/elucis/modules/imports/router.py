@@ -39,7 +39,10 @@ async def upload_file(
     ctx: EditorDep,
     db: DbDep,
     settings: SettingsDep,
-    file: Annotated[UploadFile | None, File(description="CSV, JSON or TXT, up to 20 MB")] = None,
+    file: Annotated[
+        UploadFile | None,
+        File(description="CSV, JSON, JSON Lines (.jsonl, .ndjson) or TXT, up to 20 MB"),
+    ] = None,
     pasted_text: Annotated[str | None, Form(description="Pasted feedback (FR-ING-10)")] = None,
     source_type: Annotated[SourceType, Form()] = SourceType.REVIEW,
 ) -> SourceFileOut:

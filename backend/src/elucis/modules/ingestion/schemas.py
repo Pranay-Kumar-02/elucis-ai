@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from elucis.modules.ingestion.adapters.base import SourceType
 
-DetectedFormat = Literal["csv", "json", "txt"]
+DetectedFormat = Literal["csv", "json", "jsonl", "txt"]
 TranscriptMode = Literal["speaker_turns", "paragraphs"]
 
 

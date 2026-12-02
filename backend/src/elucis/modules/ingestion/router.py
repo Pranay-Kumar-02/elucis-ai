@@ -39,7 +39,9 @@ UPLOAD_PATH_PREFIX = "/api/v1/dev/sources/"
 
 router = APIRouter(prefix="/dev/sources", tags=["dev: data sources"])
 
-FileField = Annotated[UploadFile | None, File(description="CSV, JSON (array of records) or TXT")]
+FileField = Annotated[
+    UploadFile | None, File(description="CSV, JSON (array of records), JSON Lines or TXT")
+]
 PastedField = Annotated[str | None, Form(description="Pasted feedback text (FR-ING-10)")]
 MappingField = Annotated[
     str | None,

@@ -389,3 +389,32 @@ def test_a_masking_failure_fails_closed(
     report = owner.call("GET", f"/workspaces/{ws}/imports/{import_id}").json()["report"]
     assert report["filtered"]["pii_failed"] == 1
     assert report["reconciled"] is True
+
+
+def test_a_jsonl_file_imports_with_a_malformed_line_as_a_row_error(
+    team: dict[str, Any], worker_engine: Engine, owner_engine: Engine, api_settings: Settings
+) -> None:
+    """IMP-47: JSON Lines is stored (migration 0007) and ingested like any file; a broken line
+    is one rejected row with its line number and the rest of the file still imports."""
+    owner, ws = team["owner"], team["ws"]
+    data = (
+        b'{"review": "Export keeps failing", "date": "2026-10-02", "stars": 2, "user": "u1"}\n'
+        b"\n"
+        b'{"review": "broken\n'
+        b'{"review": "Love the new dark mode", "date": "2026-10-03", "stars": 5, "user": "u2"}\n'
+    )
+    upload = _upload(owner, ws, data, name="feedback.jsonl")
+    assert upload.status_code == 201, upload.text
+    assert upload.json()["detected_format"] == "jsonl"
+    import_id = _start(owner, ws, upload.json()["id"]).json()["resource_id"]
+    _run_worker(worker_engine, api_settings)
+
+    report = owner.call("GET", f"/workspaces/{ws}/imports/{import_id}").json()["report"]
+    assert report["received"] == 3
+    assert report["rejected"] == 1
+    assert report["reconciled"] is True
+    assert _count(owner_engine, ws, "feedback_records", import_id) == 2
+    errors = owner.call("GET", f"/workspaces/{ws}/imports/{import_id}/errors").json()["items"]
+    assert [(e["row_number"], e["kind"], e["code"]) for e in errors] == [
+        (3, "rejected", "invalid_json_line")
+    ]

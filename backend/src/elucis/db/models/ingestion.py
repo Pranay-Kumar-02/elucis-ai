@@ -147,7 +147,7 @@ class SourceFile(StdColumns, Base):
         "source_files",
         unique("source_files", "storage_path", "storage_path"),
         check("source_files", "size_bytes", "size_bytes BETWEEN 0 AND 20971520"),
-        check_in("source_files", "detected_format", "csv", "json", "txt"),
+        check_in("source_files", "detected_format", "csv", "json", "jsonl", "txt"),
         tenant_fk("source_files", "data_source_id", "data_sources"),
         user_fk("source_files", "uploaded_by"),
         Index("ix_source_files_workspace_id_sha256", "workspace_id", "sha256"),

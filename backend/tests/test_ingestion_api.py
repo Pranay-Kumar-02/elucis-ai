@@ -93,6 +93,16 @@ def test_preview_row_limit_query(client: TestClient) -> None:
     assert r.json()["total_rows"] == 50
 
 
+def test_preview_reads_json_lines(client: TestClient) -> None:
+    data = b'{"text": "one"}\n\n{"text": "two", "meta": {"plan": "pro"}}\n'
+    r = client.post(f"{BASE}/preview", files={"file": ("x.jsonl", data, "application/x-ndjson")})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["detected_format"] == "jsonl"
+    assert body["columns"] == ["text", "meta.plan"]
+    assert body["total_rows"] == 2
+
+
 def test_preview_needs_exactly_one_input(client: TestClient) -> None:
     neither = _post(client, "preview")
     both = _post(client, "preview", file=("a.txt", b"hi"), pasted_text="hi")

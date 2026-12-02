@@ -77,7 +77,7 @@ class RawItem:
 class RowDefect:
     """A record the reader could not represent faithfully; validation rejects it."""
 
-    code: str  # "extra_values" | "not_an_object"
+    code: str  # "extra_values" | "not_an_object" | "invalid_json_line"
     message: str
 
 
