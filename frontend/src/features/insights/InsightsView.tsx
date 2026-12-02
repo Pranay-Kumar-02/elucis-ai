@@ -41,42 +41,47 @@ function FilterBar({
     onChange(Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== "" && v !== false)));
   };
   const label = "text-small text-ink-2";
+  // Date filters only make sense when the analysed feedback has dates (the range covers the
+  // whole run, not the current filter); a date filter already set stays visible to clear.
+  const dated = Boolean(data?.date_range.from ?? filters.from ?? filters.to);
   return (
     <div
       role="group"
       aria-label="Filters"
       className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-4 py-3"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`${id}-from`} className={label}>
-          From
-        </label>
-        <Input
-          id={`${id}-from`}
-          type="date"
-          className="h-9 w-40"
-          value={filters.from ?? ""}
-          min={data?.date_range.from ?? undefined}
-          max={filters.to ?? data?.date_range.to ?? undefined}
-          onChange={(e) => {
-            set({ from: e.target.value });
-          }}
-        />
-        <label htmlFor={`${id}-to`} className={label}>
-          To
-        </label>
-        <Input
-          id={`${id}-to`}
-          type="date"
-          className="h-9 w-40"
-          value={filters.to ?? ""}
-          min={filters.from ?? data?.date_range.from ?? undefined}
-          max={data?.date_range.to ?? undefined}
-          onChange={(e) => {
-            set({ to: e.target.value });
-          }}
-        />
-      </div>
+      {dated && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor={`${id}-from`} className={label}>
+            From
+          </label>
+          <Input
+            id={`${id}-from`}
+            type="date"
+            className="h-9 w-40"
+            value={filters.from ?? ""}
+            min={data?.date_range.from ?? undefined}
+            max={filters.to ?? data?.date_range.to ?? undefined}
+            onChange={(e) => {
+              set({ from: e.target.value });
+            }}
+          />
+          <label htmlFor={`${id}-to`} className={label}>
+            To
+          </label>
+          <Input
+            id={`${id}-to`}
+            type="date"
+            className="h-9 w-40"
+            value={filters.to ?? ""}
+            min={filters.from ?? data?.date_range.from ?? undefined}
+            max={data?.date_range.to ?? undefined}
+            onChange={(e) => {
+              set({ to: e.target.value });
+            }}
+          />
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <label htmlFor={`${id}-source`} className={label}>
           Source

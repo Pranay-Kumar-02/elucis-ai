@@ -379,6 +379,32 @@ describe("insights page (UI-11, UI-06)", () => {
     );
   });
 
+  it("offers date filters only when the analysed feedback has dates", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+    });
+    const { unmount } = await renderSignedIn("/insights");
+    await screen.findByRole("tab", { name: /Checkout freezes during payment/ });
+    expect(screen.getByLabelText("From")).toBeInTheDocument();
+    expect(screen.getByLabelText("To")).toBeInTheDocument();
+    unmount();
+
+    // The same analysis without any dates (the Zenodo evaluation set has none).
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json({ ...insights, date_range: { from: null, to: null } }),
+    });
+    await renderSignedIn("/insights");
+    await screen.findByRole("tab", { name: /Checkout freezes during payment/ });
+    expect(screen.queryByLabelText("From")).toBeNull();
+    expect(screen.queryByLabelText("To")).toBeNull();
+    expect(screen.getByLabelText("Source")).toBeInTheDocument();
+    expect(screen.getByLabelText("Pain points only")).toBeInTheDocument();
+  });
+
   it("shows the server's error with its reference", async () => {
     mockFetch({
       "/api/v1/health": () => json(healthyResponse),
