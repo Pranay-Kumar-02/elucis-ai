@@ -43,7 +43,7 @@ export function ProductPreview() {
   return (
     <figure
       aria-label="Illustrative example of the Insights page"
-      className="w-full max-w-[640px] rounded-2xl bg-card p-5 text-left text-ink shadow-[0_30px_60px_-30px_rgba(0,0,0,0.55)] sm:p-6 dark:border dark:border-hairline"
+      className="w-full max-w-[640px] rounded-2xl bg-card p-5 text-left text-ink shadow-[0_30px_60px_-30px_rgba(0,0,0,0.55)] sm:p-6 dark:border dark:border-hairline lg:short:max-w-[560px] lg:short:p-4"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-small font-semibold">
@@ -53,19 +53,21 @@ export function ProductPreview() {
         <span className="text-caption text-ink-3">Illustrative example</span>
       </div>
 
-      <p className="mt-4 text-small text-ink-3">This week · 4,812 pieces of feedback</p>
+      <p className="mt-4 text-small text-ink-3 lg:short:mt-2">
+        This week · 4,812 pieces of feedback
+      </p>
       <p className="mt-1 text-section font-semibold tracking-[-0.01em] text-balance">
         <span className="text-ember">Checkout failures</span> are the loudest pain point.
       </p>
 
-      <ol className="mt-4 space-y-1">
+      <ol className="mt-4 space-y-1 lg:short:mt-2 lg:short:space-y-0">
         {ROWS.map((row, i) => {
           const pain = row.kind === "pain";
           return (
             <li
               key={row.name}
               className={cn(
-                "grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-3 py-2.5",
+                "grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-3 py-2.5 lg:short:py-1.5",
                 i === 0 && "bg-lagoon-tint",
               )}
             >
@@ -101,7 +103,7 @@ export function ProductPreview() {
 
       <PullQuote
         compact
-        className="mt-4"
+        className="mt-4 lg:short:mt-2"
         text="I tried three times and the payment just kept spinning. Ended up buying it somewhere else."
         highlight="the payment just kept spinning"
         caption="App review · cited in theme"

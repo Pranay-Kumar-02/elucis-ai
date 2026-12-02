@@ -6,6 +6,8 @@
 
 /* Dark mode follows a `.dark` class on <html> (theme.ts sets it from the user's choice). */
 @custom-variant dark (&:is(.dark *));
+/* Short viewports (laptops at 900 px tall and below): tighter vertical rhythm. */
+@custom-variant short (@media (max-height: 940px));
 
 /*
  * "The Evidence Room" design tokens. shadcn/ui variable names are kept and mapped onto the

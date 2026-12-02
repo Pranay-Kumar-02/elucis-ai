@@ -35,21 +35,21 @@ export function AuthLayout({
 
   return (
     <div className="grid min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <aside className="flex flex-col gap-9 bg-rail px-6 py-8 text-rail-text sm:px-10 lg:px-[60px] lg:py-[60px]">
+      <aside className="flex flex-col gap-9 bg-rail px-6 py-8 text-rail-text sm:px-10 lg:px-[60px] lg:py-[60px] lg:short:gap-5 lg:short:py-9">
         <Logo rail short />
-        <div className="space-y-5">
-          <h2 className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-hero">
+        <div className="space-y-5 lg:short:space-y-3">
+          <h2 className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-hero lg:short:text-[2.75rem]">
             Thousands of voices.
             <br />
             One clear answer.
           </h2>
-          <p className="max-w-[520px] text-section text-[#b6d3d8]">
+          <p className="max-w-[520px] text-section text-[#b6d3d8] lg:short:text-body">
             {product.shortName} reads every review, ticket and call note, ranks what customers raise
             most, and shows you the exact words behind each number.
           </p>
         </div>
         <ProductPreview />
-        <ul className="mt-auto flex flex-wrap gap-x-7 gap-y-3 text-body">
+        <ul className="mt-auto flex flex-wrap gap-x-7 gap-y-3 text-body lg:short:gap-x-5 lg:short:text-small">
           {proofPoints.map(({ icon: Icon, text }) => (
             <li key={text} className="flex items-center gap-2">
               <Icon className="size-4 shrink-0 text-signal" aria-hidden />
