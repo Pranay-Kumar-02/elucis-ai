@@ -145,35 +145,33 @@ function PrivateByDesign({ ws }: { ws: string | undefined }) {
 const sum = (values: Record<string, number> | undefined) =>
   Object.values(values ?? {}).reduce((a, b) => a + b, 0);
 
-/** Imported → cleaned and masked → analysed → decide, with the counts behind each step. */
-function Pipeline({
-  imports,
-  analysable,
-  data,
-}: {
-  imports: ImportOut[];
-  analysable: number;
-  data: InsightsOut | undefined;
-}) {
+/**
+ * Imported → cleaned and masked → analysed → decide. Each step shows its own figure: rows
+ * received, records kept after cleaning (with what was set aside and masked), and what the
+ * analysis found. No step repeats another's number.
+ */
+function Pipeline({ imports, data }: { imports: ImportOut[]; data: InsightsOut | undefined }) {
   const done = imports.filter((i) => i.report);
-  const imported = done.reduce((n, i) => n + (i.report?.imported ?? 0), 0);
+  const received = done.reduce((n, i) => n + (i.report?.received ?? 0), 0);
+  const kept = done.reduce((n, i) => n + (i.report?.imported ?? 0), 0);
   const masked = done.reduce((n, i) => n + sum(i.report?.pii_masked), 0);
+  const count = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
   const steps = [
     {
       title: "Imported",
-      value: imported.toLocaleString(),
-      note: `records from ${String(done.length)} import${done.length === 1 ? "" : "s"}`,
+      value: received.toLocaleString(),
+      note: `rows received from ${count(done.length, "import")}`,
     },
     {
       title: "Cleaned and masked",
-      value: analysable.toLocaleString(),
-      note: `ready to analyse · ${masked.toLocaleString()} personal details masked`,
+      value: kept.toLocaleString(),
+      note: `${(received - kept).toLocaleString()} set aside · ${masked.toLocaleString()} masked`,
     },
     {
       title: "Analysed",
-      value: data ? data.records_analysed.toLocaleString() : "–",
+      value: data ? count(data.themes.length, "theme") : "–",
       note: data
-        ? `${String(data.themes.length)} themes · ${String(data.requests.length)} request groups`
+        ? `${count(data.pain_points, "pain point")} · ${count(data.requests.length, "request group")}`
         : "no analysis yet",
     },
   ];
@@ -406,11 +404,7 @@ function Overview({ membership }: { membership: MembershipOut }) {
             {quote && <EvidenceQuote item={quote} clamp />}
           </section>
         )}
-        <Pipeline
-          imports={importItems}
-          analysable={analysis.data?.analysable_records ?? 0}
-          data={data}
-        />
+        <Pipeline imports={importItems} data={data} />
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             {data && <TopPainPoints data={data} />}

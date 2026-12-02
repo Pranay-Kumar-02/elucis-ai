@@ -473,9 +473,14 @@ describe("insights page (UI-11, UI-06)", () => {
       }),
     ).toBeInTheDocument();
     const pipeline = screen.getByRole("region", { name: "From raw feedback to decisions" });
+    // Each step has its own figure: rows received, records kept, what the analysis found.
+    expect(within(pipeline).getByText("45")).toBeInTheDocument();
+    expect(within(pipeline).getByText("rows received from 1 import")).toBeInTheDocument();
     expect(within(pipeline).getByText("42")).toBeInTheDocument();
-    expect(within(pipeline).getByText("records from 1 import")).toBeInTheDocument();
-    expect(within(pipeline).getByText(/5 personal details masked/)).toBeInTheDocument();
+    expect(within(pipeline).getByText("3 set aside · 5 masked")).toBeInTheDocument();
+    expect(within(pipeline).getByText("2 themes")).toBeInTheDocument();
+    expect(within(pipeline).getByText("1 pain point · 1 request group")).toBeInTheDocument();
+    expect(within(pipeline).queryByText("40")).toBeNull(); // records analysed is not repeated
     expect(within(pipeline).getByText("Coming next")).toBeInTheDocument();
     const pains = screen.getByRole("region", { name: "Top pain points" });
     expect(within(pains).getByText(/Checkout spins forever/)).toBeInTheDocument();
