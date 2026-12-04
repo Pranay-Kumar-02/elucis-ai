@@ -6,6 +6,7 @@ import {
   ImportDetailPage,
   ImportsPage,
   InsightsPage,
+  PrioritiesPage,
   MembersPage,
   RegisterPage,
   SignInPage,
@@ -40,6 +41,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <DashboardPage />, handle: handle("Dashboard") },
       { path: "insights", element: <InsightsPage />, handle: handle("Insights") },
+      { path: "priorities", element: <PrioritiesPage />, handle: handle("Priorities") },
       { path: "imports", element: <ImportsPage />, handle: handle("Imports") },
       { path: "imports/:importId", element: <ImportDetailPage />, handle: handle("Import") },
       { path: "workspaces", element: <WorkspacesPage />, handle: handle("Workspaces") },

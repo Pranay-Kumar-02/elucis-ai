@@ -136,7 +136,11 @@ def _item(
         value=n,
         label=records,
         origin="data",
-        reasons=[f"{records} across {len(sources)} source types ({by_source}).", identity],
+        reasons=[
+            f"{records} across {len(sources)} source type{'' if len(sources) == 1 else 's'} "
+            f"({by_source}).",
+            identity,
+        ],
     )
     imp = scoring.impact(s.categories, s.sentiment)
     conf = scoring.confidence(

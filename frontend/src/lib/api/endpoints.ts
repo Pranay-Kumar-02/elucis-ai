@@ -14,6 +14,9 @@ import type {
   MeOut,
   ModelRuntimeHealthOut,
   Page,
+  PrioritiesOut,
+  PriorityKind,
+  PriorityOut,
   RecordDetailOut,
   RequestOut,
   Role,
@@ -181,6 +184,19 @@ export const api = {
   requestDetail: (ws: string, id: string, filters: InsightsFilters, signal?: AbortSignal) =>
     apiRequest<RequestOut>(`/workspaces/${ws}/requests/${id}?${insightsQuery(filters)}`, {
       ...(signal && { signal }),
+    }),
+
+  // ---- priorities (IMP-50)
+  priorities: (ws: string, signal?: AbortSignal) =>
+    apiRequest<PrioritiesOut>(`/workspaces/${ws}/priorities`, {
+      ...(signal && { signal }),
+      timeoutMs: 60_000,
+    }),
+  setEffort: (ws: string, kind: PriorityKind, id: string, weeks: number | null) =>
+    apiRequest<PriorityOut>(`/workspaces/${ws}/priorities/${kind}/${id}/effort`, {
+      method: "PUT",
+      body: { weeks },
+      timeoutMs: 60_000,
     }),
 
   // ---- feedback records (API-27)

@@ -401,3 +401,38 @@ export interface RecordDetailOut {
   source_filename: string | null;
   raw_text: string | null;
 }
+
+// ---- priorities (IMP-50, proposed)
+export type PriorityKind = "theme" | "request";
+
+export interface ScoreInputOut {
+  value: number;
+  label: string;
+  /** Computed from data, entered by a person, or the stated default (FR-PRI-04). */
+  origin: "data" | "person" | "default";
+  reasons: string[];
+}
+
+export interface PriorityOut {
+  kind: PriorityKind;
+  id: string;
+  title: string;
+  rank: number;
+  score: number;
+  formula: string;
+  record_count: number;
+  known_customers: number;
+  sources: Record<string, number>;
+  trend: Trend;
+  reach: ScoreInputOut;
+  impact: ScoreInputOut;
+  confidence: ScoreInputOut;
+  effort: ScoreInputOut & { set_at: string | null };
+}
+
+export interface PrioritiesOut {
+  run_id: string | null;
+  run_finished_at: string | null;
+  default_effort_weeks: number;
+  items: PriorityOut[];
+}
