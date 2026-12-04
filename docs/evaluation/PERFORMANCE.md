@@ -3,7 +3,7 @@
 How fast each stage of the pipeline runs on this project's reference laptop, in records per
 minute, so changes for speed at scale can be measured against a fixed baseline. Accuracy is
 tracked separately in [ACCURACY_REPORT.md](ACCURACY_REPORT.md); a speed change is only kept if
-accuracy on the Zenodo Evaluation set holds (see the rule in the plan for 10,000 records).
+accuracy on the Zenodo Evaluation set holds (no F1 drops by more than 0.02).
 
 ## Set-up
 
@@ -69,5 +69,62 @@ length (the TurboTax reviews are longer). Reading and validating is negligible.
   masking on the CPU.
 - **Themes are cheap.** Clustering and naming take well under a minute.
 
-Before/after numbers for the speed-at-scale changes are added below when those changes are
-made.
+## Speed at scale: before and after (4 Dec 2026)
+
+One change made the difference: **concurrent model calls** (IMP-49). The worker sends 4 calls
+at once (`ANALYSIS_CONCURRENCY=4`) and Ollama serves them in parallel (`OLLAMA_NUM_PARALLEL=4`,
+user environment variable). The default stays 1 until the owner approves these numbers. Same
+laptop, models and prompts as the baseline; code at `08b131c`.
+
+### Time per analysis
+
+| Records | Data set | Before (one call at a time) | After (4 at once) | Faster |
+|---|---|---|---|---|
+| 1,585 (~2k) | Evaluation (Zenodo reviews) | 16.1-20.4 min | **8.4 min** | 1.9-2.4x |
+| 10,000 | Synthetic Brindlewick feedback (generated) | 154.8 min | **54.9 min** | 2.8x |
+
+### 10,000 records, per stage
+
+| Stage | Before | After | Rate after |
+|---|---|---|---|
+| Embed | 6.5 min | 5.9 min | 1,657 records/min |
+| Classify (CP-02) | 123 min (81 records/min) | 39.6 min | 252 records/min |
+| Themes (cluster, statistics, CP-03 naming) | 2.4 min | 1.5 min | 6,661 records/min |
+| Requests (CP-04 for 2,330-2,345 asks) | 22.0 min | 7.6 min | 305 asks/min |
+| **Total** | **154.8 min** | **54.9 min** | |
+
+Import of the same 10,000 rows (four JSON Lines files, one per source) takes about 5 minutes
+either way, almost all of it masking. Classification is still about 72% of the run. The
+synthetic records classify more slowly than the Zenodo reviews (81 against about 115 a minute
+before the change) because tickets and call notes are longer. Model time (the sum of all call
+durations, 195 min) is now well above wall time: each call takes a little longer, but four
+run together.
+
+### Accuracy held (rule: no F1 drops by more than 0.02)
+
+| Measure | Before | After (concurrency 4) |
+|---|---|---|
+| Zenodo issue F1 | 0.89 (P 0.85, R 0.93) | 0.89 (P 0.85, R 0.93) |
+| Zenodo feature-request F1 | 0.86 (P 0.97, R 0.77) | 0.86 (P 0.97, R 0.77) |
+| Synthetic issue F1 (indicative) | 0.91 | 0.91 |
+| Synthetic feature-request F1 (indicative) | 0.80 | 0.79 |
+| Synthetic theme purity / coverage | 0.99 / 0.69 | 0.99 / 0.69 |
+
+Results are not identical run to run, because the model samples. The differences are within a
+few records: on Zenodo, 2 more false negatives for issues and 2 more false positives for
+requests.
+
+### Tried and not kept, or not measured
+
+- **Compact CP-02 output (short codes):** saved only about 6% of tokens on a 50-record
+  sample, and agreed with the current output on 42 of 50 records. Dropped; CP-02 stays at
+  1.0.0.
+- **Flash attention** (`OLLAMA_FLASH_ATTENTION=1`): not measured yet. Generation, not prompt
+  reading, dominates each call, so a large gain is not expected.
+- **Classifier-first routing** (D04) would cut CP-02 calls the most, but it needs the team's
+  labels (IMP-40).
+
+A 10,000-record analysis now finishes in under an hour on this laptop. Getting near 15 minutes
+would need fewer model calls (classifier-first routing) rather than more parallelism. With 4
+calls at once, the total call time is already about 1.4 times the sequential total, so the GPU
+is close to full. More than 4 was not measured.

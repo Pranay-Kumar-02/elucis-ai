@@ -198,10 +198,22 @@ the Privacy Domain for Social Media Applications*, Zenodo,
 - Grouping accuracy is not measured yet, because it needs the team's labels. No number is
   estimated in its place.
 
+**Synthetic dataset (generated, fictional).** For scale tests, `scripts/generate_synthetic_feedback.py`
+writes 10,000 records (and a stratified 600-record sample) for *Brindlewick*, an invented
+project-planning app: reviews, tickets, call notes and feature requests over nine months, with
+13 known themes, time patterns and obviously fake personal data (`@example.com`, `555-01xx`).
+Each record is marked `"synthetic": true`, and its theme, category and request flag are fixed
+before the local model writes the text, so the ground truth is exact. On the 10,000 records:
+issue F1 0.91, request F1 0.80, theme purity 0.99. The same model family wrote and classified
+the text, so these scores are optimistic. They are for comparing settings and testing scale,
+not a claim about real feedback.
+
 Reports: [accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
 [model benchmark](docs/evaluation/MODEL_BENCHMARK.md) ·
 [tuning method](docs/evaluation/TUNING_REPORT.md) ·
-[labelling guide](docs/evaluation/LABELLING_GUIDE.md).
+[labelling guide](docs/evaluation/LABELLING_GUIDE.md) ·
+[synthetic accuracy](docs/evaluation/SYNTHETIC_ACCURACY.md) ·
+[performance](docs/evaluation/PERFORMANCE.md).
 
 ## Getting started (Windows)
 
@@ -238,6 +250,14 @@ Zenodo split downloaded first ([dataset proposal](docs/evaluation/DATASET_PROPOS
 cd backend
 uv run python scripts/prepare_amazon_demo.py --asin B00NG7JVSQ   # TurboTax 2014 reviews
 uv run python scripts/prepare_zenodo.py ..\data\evaluation\zenodo-15852840\test_1594.csv
+```
+
+The synthetic set needs no download. It is written by the local model (45 minutes for 10,000
+records with Ollama running 4 requests at once) into `data/synthetic/`, one JSON Lines file per
+source:
+
+```powershell
+uv run python scripts/generate_synthetic_feedback.py --n 10000 --subset 600
 ```
 
 **Troubleshooting.** Slow models usually mean Windows power mode is capping the GPU (set *Best
@@ -351,7 +371,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [SRS v1.0](docs/requirements/SRS_v1.0.md) | Requirements, acceptance criteria, scope |
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
-| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, model benchmark, tuning, labelling |
+| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, labelling |
 | [Windows setup](docs/setup/WINDOWS_SETUP.md) | Setup, daily commands, troubleshooting |
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |
 | [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | How a request and a job move through the code |
