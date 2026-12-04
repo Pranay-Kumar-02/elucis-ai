@@ -71,7 +71,7 @@ flowchart LR
 
 | Area | Feature | Status |
 |---|---|---|
-| Ingestion | File upload (CSV, JSON, text transcripts) and pasted text, up to 20 MB and 20,000 records | ✅ Available |
+| Ingestion | File upload (CSV, JSON, JSON Lines, text transcripts) and pasted text, up to 20 MB and 20,000 records | ✅ Available |
 | | Column matching with suggestions, row-by-row check before import, reconciliation report | ✅ Available |
 | | Import history, rejected and failed rows with reasons | ✅ Available |
 | Preprocessing | Cleaning (markup, signatures, quoted replies, Amazon's rating-only titles) and noise filtering | ✅ Available |
@@ -86,11 +86,13 @@ flowchart LR
 | | Theme segmentation by label with majority-true naming (behind a switch, [IMP-44](docs/architecture/FOUNDATION_NOTES.md)) | 🚧 In progress |
 | Insights | Dashboard: stats, filters by date and source, ranked themes and requests | ✅ Available |
 | | Evidence drawer: every quote opens its record (labels, theme, file and row) | ✅ Available |
+| Prioritisation | Pain points and request groups ranked by RICE, each input with its origin, reasons and evidence | ✅ Available |
+| | Effort estimates by Editors (person-weeks), with history; moved items shown after a change | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |
 | | Audit log of sign-ins, membership, workspace, import and analysis events (no screen yet) | ✅ Available |
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
-| Planned | Prioritisation (RICE and ICE with visible formulas) | 🗺️ Planned |
+| Planned | ICE scoring, AI-suggested impact and effort, decisions | 🗺️ Planned |
 | | PRDs and user stories with claim verification | 🗺️ Planned |
 | | Roadmaps from scores and effort | 🗺️ Planned |
 | | Assistant: questions answered from workspace data, with citations | 🗺️ Planned |
