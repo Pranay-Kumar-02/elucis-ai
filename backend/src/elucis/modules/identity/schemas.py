@@ -74,6 +74,8 @@ class WorkspaceIn(StrictModel):
 
 
 GlossaryTerm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+AllowedName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+MAX_ALLOWED_NAMES = 50  # migration 0008 check
 GlossaryDefinition = Annotated[str, StringConstraints(max_length=500)]
 
 
@@ -87,6 +89,8 @@ class WorkspacePatch(StrictModel):
     target_users: Annotated[str, StringConstraints(max_length=500)] | None = None
     glossary: Annotated[dict[GlossaryTerm, GlossaryDefinition], Field(max_length=200)] | None = None
     gemini_fallback: bool | None = None  # IMP-38; refused without GEMINI_API_KEY
+    # F-14: names never masked as a person's name; null clears the list.
+    mask_allowlist: Annotated[list[AllowedName], Field(max_length=MAX_ALLOWED_NAMES)] | None = None
 
 
 class WorkspaceOut(BaseModel):
@@ -104,6 +108,10 @@ class WorkspaceOut(BaseModel):
     )
     gemini_available: bool = Field(
         default=False, description="GEMINI_API_KEY is configured on this server"
+    )
+    mask_allowlist: list[str] = Field(
+        default_factory=list,
+        description="Names never masked as a person's name in later imports (F-14)",
     )
 
 

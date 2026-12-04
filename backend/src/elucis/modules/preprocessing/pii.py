@@ -9,6 +9,12 @@ model often misses. Every detection becomes a typed placeholder::
 
     "Email me at riya@example.com, Riya" -> "Email me at [EMAIL], [NAME]"
 
+A workspace can name words that are never masked as a person's name (F-14), such as its
+own product name, which the NER model often takes for one: ``allow`` holds those words,
+compared exactly and case-insensitively with the whole detected name. Only NAME detections
+are affected; an e-mail address or number is masked whatever it contains, and a longer name
+that contains an allowed word ("Brindlewick Smith") is still masked.
+
 The engine loads once per process (about 30 s cold, then ~25 ms per record). Callers must
 fail closed: if ``mask`` raises, the record is not analysable (``pii_failed``).
 """
@@ -19,6 +25,7 @@ import logging
 import re
 import threading
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -88,7 +95,7 @@ class PiiMasker:
                 self._engine = _build_engine()
             return self._engine
 
-    def mask(self, text: str) -> Masked:
+    def mask(self, text: str, allow: frozenset[str] = frozenset()) -> Masked:
         if not text:
             return Masked(text, {})
         engine = self._load()
@@ -100,6 +107,12 @@ class PiiMasker:
             if r.entity_type in PLACEHOLDERS
         ]
         spans += _cue_names(text)
+        if allow:
+            spans = [
+                s
+                for s in spans
+                if not (s.label == "NAME" and text[s.start : s.end].casefold() in allow)
+            ]
         return _replace(text, spans)
 
 
@@ -164,6 +177,11 @@ def _build_engine() -> AnalyzerEngine:
 _default = PiiMasker()
 
 
-def mask(text: str) -> Masked:
-    """Mask with the process-wide engine."""
-    return _default.mask(text)
+def allow_set(names: Iterable[str]) -> frozenset[str]:
+    """The comparison form of a workspace's never-masked names (F-14)."""
+    return frozenset(n.strip().casefold() for n in names if n.strip())
+
+
+def mask(text: str, allow: frozenset[str] = frozenset()) -> Masked:
+    """Mask with the process-wide engine; ``allow`` comes from ``allow_set``."""
+    return _default.mask(text, allow)

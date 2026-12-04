@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import BigInteger, Boolean, ForeignKeyConstraint, Identity, Index, Text, Uuid, text
-from sqlalchemy.dialects.postgresql import BYTEA, INET
+from sqlalchemy.dialects.postgresql import ARRAY, BYTEA, INET
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.elements import conv
 
@@ -83,6 +83,7 @@ class Workspace(Base):
     __tablename__ = "workspaces"
     __table_args__ = (
         check("workspaces", "name_length", "char_length(name) BETWEEN 1 AND 120"),
+        check("workspaces", "mask_allowlist_size", "cardinality(mask_allowlist) <= 50"),
         user_fk("workspaces", "created_by"),
         ForeignKeyConstraint(
             ["id", "current_analysis_run_id"],
@@ -108,6 +109,10 @@ class Workspace(Base):
     current_analysis_run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     # Optional Gemini backup for chat calls, off by default (migration 0004, IMP-38).
     gemini_fallback: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # Names never masked as a person's name, such as the product's own (migration 0008, F-14).
+    mask_allowlist: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), server_default=text("'{}'::text[]")
+    )
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
 

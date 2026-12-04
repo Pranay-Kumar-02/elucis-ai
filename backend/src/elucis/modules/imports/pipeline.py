@@ -23,6 +23,7 @@ import uuid
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -42,6 +43,7 @@ from elucis.modules.ingestion.validation import (
     RowError,
     RowValidator,
 )
+from elucis.modules.preprocessing import pii
 from elucis.modules.preprocessing.prepare import BatchContext, prepare_batch
 from elucis.modules.preprocessing.standardise import detect_scale
 from elucis.security import crypto
@@ -112,9 +114,11 @@ def _start(
         source_type = SourceType(imp.source_type)
         mapping = ColumnMapping.model_validate(imp.column_mapping)
         src = load_source(settings, file_row)
-        encrypted = db.execute(
-            select(Workspace.customer_key_secret).where(Workspace.id == imp.workspace_id)
-        ).scalar_one()
+        encrypted, allowed = db.execute(
+            select(Workspace.customer_key_secret, Workspace.mask_allowlist).where(
+                Workspace.id == imp.workspace_id
+            )
+        ).one()
     adapter = open_for_rows(src, source_type, mapping)
     batch_ctx = BatchContext(
         workspace_id=ctx.job.workspace_id,
@@ -122,6 +126,8 @@ def _start(
         customer_secret=crypto.decrypt(settings, bytes(encrypted)),
         rating_scale=_rating_scale(adapter),
     )
+    if allowed:  # F-14: the workspace's never-masked names, read when the import starts
+        batch_ctx.mask = partial(pii.mask, allow=pii.allow_set(allowed))
     return adapter, RowValidator(adapter, source_type), batch_ctx
 
 

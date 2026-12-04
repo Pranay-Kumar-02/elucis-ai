@@ -216,6 +216,7 @@ def _workspace_out(ws: Workspace, role: str, settings: Settings) -> WorkspaceOut
         product_description=ws.product_description,
         target_users=ws.target_users,
         glossary=ws.glossary,
+        mask_allowlist=list(ws.mask_allowlist),
         role=role,  # type: ignore[arg-type]
         created_at=ws.created_at,
     )
@@ -282,6 +283,8 @@ def update_workspace(
     backup = values.pop("gemini_fallback", None)
     if backup is not None:
         _set_backup(db, settings, ctx, enabled=backup)
+    if "mask_allowlist" in values:
+        _set_allowlist(db, ctx, values.pop("mask_allowlist") or [])
     if values:
         repo.update_workspace(db, ctx.workspace_id, values)
         db.expire_all()
@@ -307,6 +310,32 @@ def _set_backup(db: Session, settings: Settings, ctx: WorkspaceContext, *, enabl
         target_type="workspace",
         target_id=ctx.workspace_id,
         details={"enabled": enabled},
+        ip=ctx.principal.ip,
+    )
+    db.expire_all()
+
+
+def _set_allowlist(db: Session, ctx: WorkspaceContext, names: list[str]) -> None:
+    """Owner's never-masked names (F-14): duplicates by case dropped, first spelling kept,
+    audited with counts only (the names themselves stay out of the append-only log)."""
+    ws = repo.workspace(db, ctx.workspace_id)
+    if ws is None:
+        raise NotFoundError()
+    kept: dict[str, str] = {}
+    for name in names:
+        kept.setdefault(name.casefold(), name)
+    if list(kept.values()) == list(ws.mask_allowlist):
+        return
+    before = {n.casefold() for n in ws.mask_allowlist}
+    repo.update_workspace(db, ctx.workspace_id, {"mask_allowlist": list(kept.values())})
+    record(
+        db,
+        action="workspace.mask_allowlist_changed",
+        workspace_id=ctx.workspace_id,
+        actor_user_id=ctx.principal.user_id,
+        target_type="workspace",
+        target_id=ctx.workspace_id,
+        details={"added": len(kept.keys() - before), "removed": len(before - kept.keys())},
         ip=ctx.principal.ip,
     )
     db.expire_all()

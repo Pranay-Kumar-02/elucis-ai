@@ -16,7 +16,7 @@ import pytest
 from elucis.modules.preprocessing import duplicates
 from elucis.modules.preprocessing.clean import clean_text
 from elucis.modules.preprocessing.noise import is_noise
-from elucis.modules.preprocessing.pii import PiiMasker
+from elucis.modules.preprocessing.pii import PiiMasker, allow_set
 from elucis.modules.preprocessing.standardise import (
     customer_key,
     detect_scale,
@@ -194,3 +194,41 @@ def test_masking_counts_each_type(masker: PiiMasker) -> None:
     result = masker.mask("Riya Sharma here, riya@example.com or riya2@example.com")
     assert result.counts["EMAIL"] == 2
     assert "riya@example.com" not in result.text
+
+
+# F-14: a workspace's never-masked names (its product name), exact and case-insensitive.
+ALLOW = allow_set([" brindlewick "])
+
+
+def test_an_allowed_product_name_is_not_masked_but_a_real_name_still_is(
+    masker: PiiMasker,
+) -> None:
+    text = "I love Brindlewick, but Riya Sharma from support never replied."
+    assert masker.mask(text).text == "I love [NAME], but [NAME] from support never replied."
+    result = masker.mask(text, ALLOW)
+    assert result.text == "I love Brindlewick, but [NAME] from support never replied."
+    assert result.counts == {"NAME": 1}
+    assert masker.mask("Brindlewick crashes on upload.", ALLOW).text == (
+        "Brindlewick crashes on upload."
+    )
+
+
+def test_the_allow_list_matches_whole_names_only_and_never_other_types(
+    masker: PiiMasker,
+) -> None:
+    # A longer name that contains the allowed word is still a name.
+    assert masker.mask("Brindlewick Smith asked me to file this.", ALLOW).text == (
+        "[NAME] asked me to file this."
+    )
+    assert masker.mask("My name is Brindlewick Jones.", ALLOW).text == "My name is [NAME]."
+    # An e-mail address is masked whatever it contains.
+    assert masker.mask(
+        "Write to brindlewick@example.com, Brindlewick never answers.", ALLOW
+    ).text == ("Write to [EMAIL], Brindlewick never answers.")
+
+
+def test_allow_set_ignores_blank_entries_and_case() -> None:
+    assert allow_set(["Brindlewick", "  ", "BRINDLEWICK", "Acme Cloud "]) == {
+        "brindlewick",
+        "acme cloud",
+    }

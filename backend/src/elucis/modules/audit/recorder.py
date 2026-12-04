@@ -25,6 +25,8 @@ ALLOWED_DETAIL_KEYS = frozenset(
         "workspace_name",
         "job_id",
         "enabled",
+        "added",
+        "removed",
     }
 )
 

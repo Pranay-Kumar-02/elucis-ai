@@ -359,6 +359,30 @@ def test_ingest_masks_standardises_and_marks_duplicates_and_noise(
     assert customers == 4  # u1..u4, stored only as keyed hashes (DR-23)
 
 
+def test_ingest_keeps_the_workspace_s_never_masked_names_and_masks_real_ones(
+    team: dict[str, Any], worker_engine: Engine, owner_engine: Engine, api_settings: Settings
+) -> None:
+    """F-14: the Owner's list is read when the import starts; a person's name stays masked."""
+    owner, ws = team["owner"], team["ws"]
+    patched = owner.call("PATCH", f"/workspaces/{ws}", json={"mask_allowlist": ["brindlewick"]})
+    assert patched.status_code == 200, patched.text
+    data = (
+        "review,date\n"
+        '"I love Brindlewick, but Riya Sharma from support never replied.",2026-10-02\n'
+        '"Write to brindlewick@example.com, Brindlewick never answers.",2026-10-03\n'
+    )
+    file_id = _upload(owner, ws, data.encode()).json()["id"]
+    import_id = _start(
+        owner, ws, file_id, column_mapping={"text": "review", "occurred_at": "date"}
+    ).json()["resource_id"]
+    _run_worker(worker_engine, api_settings)
+
+    rows = {r.row_number: r for r in _records(owner_engine, ws, import_id)}
+    assert rows[1].processed_text == "I love Brindlewick, but [NAME] from support never replied."
+    assert rows[1].pii_counts == {"NAME": 1}
+    assert rows[2].processed_text == "Write to [EMAIL], Brindlewick never answers."
+
+
 def test_a_masking_failure_fails_closed(
     team: dict[str, Any],
     worker_engine: Engine,

@@ -177,6 +177,8 @@ export interface WorkspaceOut {
   gemini_fallback: boolean;
   /** The server has a Gemini key configured. */
   gemini_available: boolean;
+  /** Names never masked as a person's name in later imports (F-14). */
+  mask_allowlist: string[];
 }
 
 export interface WorkspacePatch {
@@ -187,6 +189,7 @@ export interface WorkspacePatch {
   target_users?: string | null;
   glossary?: Record<string, string>;
   gemini_fallback?: boolean;
+  mask_allowlist?: string[] | null;
 }
 
 export interface MemberOut {

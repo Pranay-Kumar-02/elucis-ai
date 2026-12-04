@@ -26,6 +26,7 @@ const workspace = {
   created_at: "2026-11-26T09:00:00Z",
   gemini_fallback: false,
   gemini_available: false,
+  mask_allowlist: [] as string[],
 };
 
 const members = {
@@ -215,5 +216,65 @@ describe("workspaces", () => {
     expect(toggle).toBeChecked();
     expect(toggle).toBeDisabled();
     expect(screen.getByText(/Only Owners can change this/)).toBeInTheDocument();
+  });
+
+  it("lets an Owner keep the product's name and other words out of masking", async () => {
+    let current = { ...workspace, product_name: "Brindlewick", mask_allowlist: ["Acme Cloud"] };
+    const patches: unknown[] = [];
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`/api/v1/workspaces/${workspaceId}`]: (_path, init) => {
+        if (init?.method === "PATCH") {
+          const body = jsonBody(init) as { mask_allowlist: string[] };
+          patches.push(body);
+          current = { ...current, mask_allowlist: body.mask_allowlist };
+        }
+        return json(current);
+      },
+    });
+    await renderSignedIn("/settings/general");
+    const list = await screen.findByRole("list", { name: "Names never masked" });
+    expect(within(list).getByText("Acme Cloud")).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Add “Brindlewick”" }));
+    await waitFor(() => {
+      expect(within(list).getByText("Brindlewick")).toBeVisible();
+    });
+    expect(screen.queryByRole("button", { name: "Add “Brindlewick”" })).toBeNull();
+
+    const input = screen.getByLabelText("Add a name");
+    await userEvent.type(input, "acme cloud");
+    expect(screen.getByText("Already in the list.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, "  Brindle Docs ");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => {
+      expect(input).toHaveValue("");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Remove Acme Cloud" }));
+    await waitFor(() => {
+      expect(patches).toHaveLength(3);
+    });
+    expect(patches).toEqual([
+      { mask_allowlist: ["Acme Cloud", "Brindlewick"] },
+      { mask_allowlist: ["Acme Cloud", "Brindlewick", "Brindle Docs"] },
+      { mask_allowlist: ["Brindlewick", "Brindle Docs"] },
+    ]);
+  });
+
+  it("shows other roles the never-masked names read-only", async () => {
+    mockFetch({
+      "/api/v1/auth/me": () => json(asRole("viewer")),
+      "/api/v1/health": () => json(healthyResponse),
+      [`/api/v1/workspaces/${workspaceId}`]: () =>
+        json({ ...workspace, role: "viewer", mask_allowlist: ["Brindlewick"] }),
+    });
+    await renderSignedIn("/settings/general");
+    const list = await screen.findByRole("list", { name: "Names never masked" });
+    expect(within(list).getByText("Brindlewick")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(screen.queryByLabelText("Add a name")).toBeNull();
+    expect(screen.getByText("Only Owners can edit this list.")).toBeVisible();
   });
 });

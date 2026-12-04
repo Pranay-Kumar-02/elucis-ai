@@ -276,3 +276,32 @@ def test_deleting_twice_is_a_no_op(
             {"ws": ws["id"]},
         ).scalar_one()
     assert events == 1
+
+
+def test_owner_sets_never_masked_names_and_changes_are_audited(
+    team: dict[str, Any], owner_engine: Engine
+) -> None:
+    """F-14: duplicates by case are dropped (first spelling kept); the audit has counts only."""
+    ws, owner = team["ws"], team["owner"]
+    path = f"/workspaces/{ws['id']}"
+    assert ws["mask_allowlist"] == []
+    patched = owner.call("PATCH", path, json={"mask_allowlist": [" Brindlewick ", "BRINDLEWICK"]})
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["mask_allowlist"] == ["Brindlewick"]
+    same = owner.call("PATCH", path, json={"mask_allowlist": ["Brindlewick"]})
+    assert same.json()["mask_allowlist"] == ["Brindlewick"]  # no change, no audit row
+    assert owner.call("PATCH", path, json={"mask_allowlist": None}).json()["mask_allowlist"] == []
+    changes = sorted(
+        _audit(owner_engine, ws["id"], "workspace.mask_allowlist_changed"), key=lambda c: c.id
+    )
+    assert [(c.details, c.actor_user_id is not None) for c in changes] == [
+        ({"added": 1, "removed": 0}, True),
+        ({"added": 0, "removed": 1}, True),
+    ]
+    assert "Brindlewick" not in str([c.details for c in changes])
+
+    too_many = owner.call("PATCH", path, json={"mask_allowlist": [f"N{i}" for i in range(51)]})
+    assert too_many.status_code == 422
+    assert owner.call("PATCH", path, json={"mask_allowlist": [" "]}).status_code == 422
+    refused = team["editor"].call("PATCH", path, json={"mask_allowlist": ["Brindlewick"]})
+    assert refused.status_code == 403
