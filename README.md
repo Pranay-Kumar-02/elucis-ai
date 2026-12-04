@@ -91,13 +91,15 @@ flowchart LR
 | Documents | PRD drafts from a pain point or request group, written by the local model from masked text | ✅ Available |
 | | Every problem and evidence statement cites real records; unknown or missing citations are refused or flagged | ✅ Available |
 | | Edit as new versions, export as Markdown | ✅ Available |
+| Roadmap | Now, Next and Later lanes proposed from the priorities by score, effort and lane capacity | ✅ Available |
+| | Drag (or use arrows and a lane menu) to reorder; placements kept and marked; each item links to its score, evidence and PRD | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |
 | | Audit log of sign-ins, membership, workspace, import and analysis events (no screen yet) | ✅ Available |
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
 | Planned | ICE scoring, AI-suggested impact and effort, decisions | 🗺️ Planned |
 | | User stories, acceptance criteria, approvals and executive summaries | 🗺️ Planned |
-| | Roadmaps from scores and effort | 🗺️ Planned |
+| | Roadmap dependencies, approval and export | 🗺️ Planned |
 | | Assistant: questions answered from workspace data, with citations | 🗺️ Planned |
 | | Spam detection, language detection and non-English feedback | 🗺️ Planned |
 | | Product metric imports and live connectors (app stores, help desks) | 🗺️ Planned |
@@ -358,9 +360,10 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [x] Insights dashboard with trends, filters and the evidence drawer
 - [ ] Tune theme coverage and request grouping on team-labelled data
 - [ ] Spam and language detection
-- [ ] Prioritisation: opportunities scored with RICE or ICE, formulas visible
-- [ ] PRDs and user stories with cited, verified claims
-- [ ] Roadmap proposals from scores and effort
+- [x] Prioritisation: opportunities scored with RICE, every input visible (ICE planned)
+- [x] PRD drafts with checked citations, editable and exportable
+- [ ] User stories, acceptance criteria and approvals
+- [x] Roadmap proposals from scores and effort, reordered by hand (dependencies and approval planned)
 - [ ] Assistant answering from workspace data, with citations and refusals
 - [ ] Product metric imports and release tracking
 
