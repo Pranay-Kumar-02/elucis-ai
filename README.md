@@ -76,6 +76,7 @@ flowchart LR
 | | Import history, rejected and failed rows with reasons | ✅ Available |
 | Preprocessing | Cleaning (markup, signatures, quoted replies, Amazon's rating-only titles) and noise filtering | ✅ Available |
 | | PII masking: emails, phone numbers, card numbers, government IDs, personal names; fails closed | ✅ Available |
+| | Names never masked: an Owner lists the product's own name (whole, case-insensitive matches only; changes audited) | ✅ Available |
 | | Exact-duplicate detection (same customer, or same source within 24 hours when unknown) | ✅ Available |
 | Analysis | Classification: category and sentiment per record (local model, schema-constrained) | ✅ Available |
 | | Themes (HDBSCAN on embeddings) named from their evidence, with citations checked | ✅ Available |
@@ -88,6 +89,7 @@ flowchart LR
 | | Evidence drawer: every quote opens its record (labels, theme, file and row) | ✅ Available |
 | Prioritisation | Pain points and request groups ranked by RICE, each input with its origin, reasons and evidence | ✅ Available |
 | | Effort estimates by Editors (person-weeks), with history; moved items shown after a change | ✅ Available |
+| | Carried over between analyses: a rebuilt theme or request group that shares at least half its records keeps its effort, history and roadmap place | ✅ Available |
 | Documents | PRD drafts from a pain point or request group, written by the local model from masked text | ✅ Available |
 | | Every problem and evidence statement cites real records; unknown or missing citations are refused or flagged | ✅ Available |
 | | Edit as new versions, export as Markdown | ✅ Available |
