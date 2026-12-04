@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode, type SubmitEvent } from "react";
 
 import { CitationChip, FactChip, PainBadge } from "@/components/evidence/Chips";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
+import { GeneratePrdButton } from "@/features/documents/GeneratePrdButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -210,6 +211,7 @@ export function PriorityDossier({
         <p className="rounded-lg bg-mist px-3 py-2 font-mono text-small text-ink-2">
           {item.formula}
         </p>
+        <GeneratePrdButton kind={item.kind} id={item.id} />
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2">

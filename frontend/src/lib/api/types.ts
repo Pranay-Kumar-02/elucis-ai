@@ -436,3 +436,55 @@ export interface PrioritiesOut {
   default_effort_weeks: number;
   items: PriorityOut[];
 }
+
+// ---- PRDs (IMP-51, proposed)
+export type DocStatus = "generating" | "draft" | "approved" | "generation_failed";
+
+export interface DocumentOut {
+  id: string;
+  title: string;
+  status: DocStatus;
+  source_kind: PriorityKind;
+  source_title: string;
+  current_version: number;
+  /** Citation flags in the current version. */
+  issues: number;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface DocSection {
+  key: string;
+  title: string;
+  markdown: string;
+}
+
+export interface DocIssue {
+  section: string;
+  kind: "unknown_citation" | "uncited_statement";
+  detail: string;
+}
+
+export interface DocEvidence {
+  code: string;
+  record_id: string;
+  text: string;
+  source_type: string;
+  occurred_at: string | null;
+}
+
+export interface DocumentDetailOut extends DocumentOut {
+  sections: DocSection[];
+  issues_list: DocIssue[];
+  evidence: DocEvidence[];
+  facts: string[];
+  model: string | null;
+  prompt_version: string | null;
+  change_note: string | null;
+}
+
+export interface DocumentEditIn {
+  base_version: number;
+  title: string;
+  sections: { key: string; markdown: string }[];
+}

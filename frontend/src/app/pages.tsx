@@ -19,6 +19,12 @@ export const ImportDetailPage = lazy(() =>
 export const InsightsPage = lazy(() =>
   import("@/features/insights/InsightsPage").then((m) => ({ default: m.InsightsPage })),
 );
+export const PrdsPage = lazy(() =>
+  import("@/features/documents/PrdsPage").then((m) => ({ default: m.PrdsPage })),
+);
+export const PrdPage = lazy(() =>
+  import("@/features/documents/PrdPage").then((m) => ({ default: m.PrdPage })),
+);
 export const PrioritiesPage = lazy(() =>
   import("@/features/priorities/PrioritiesPage").then((m) => ({ default: m.PrioritiesPage })),
 );

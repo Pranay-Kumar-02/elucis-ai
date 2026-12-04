@@ -11,6 +11,7 @@ import {
 import { PullQuote } from "@/components/evidence/PullQuote";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GeneratePrdButton } from "@/features/documents/GeneratePrdButton";
 import { formatDay } from "@/features/imports/labels";
 import { percent } from "@/features/insights/format";
 import { reach } from "@/features/insights/rank";
@@ -241,6 +242,7 @@ function ThemeDossier({
         {theme.description && (
           <p className="max-w-prose text-body text-ink-2">{theme.description}</p>
         )}
+        {theme.pain_point && <GeneratePrdButton kind="theme" id={theme.id} />}
         <div className="flex flex-wrap gap-2 pt-1">
           <CitationChip
             aria-expanded={open}

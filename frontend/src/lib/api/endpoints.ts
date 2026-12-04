@@ -1,8 +1,11 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiRequest, apiUrl } from "@/lib/api/client";
 import type {
   AnalysisStatusOut,
   ColumnMapping,
   DatabaseHealthOut,
+  DocumentDetailOut,
+  DocumentEditIn,
+  DocumentOut,
   FilePreviewOut,
   HealthOut,
   ImportOut,
@@ -198,6 +201,26 @@ export const api = {
       body: { weeks },
       timeoutMs: 60_000,
     }),
+
+  // ---- PRDs (IMP-51)
+  startPrd: (ws: string, kind: PriorityKind, id: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/priorities/${kind}/${id}/prd`, {
+      method: "POST",
+      timeoutMs: 60_000,
+    }),
+  documents: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<DocumentOut>>(`/workspaces/${ws}/documents`, { ...(signal && { signal }) }),
+  document: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<DocumentDetailOut>(`/workspaces/${ws}/documents/${id}`, {
+      ...(signal && { signal }),
+    }),
+  saveDocument: (ws: string, id: string, body: DocumentEditIn) =>
+    apiRequest<DocumentDetailOut>(`/workspaces/${ws}/documents/${id}`, {
+      method: "PATCH",
+      body,
+    }),
+  /** A plain link: the browser downloads the Markdown with the session cookie. */
+  documentExportUrl: (ws: string, id: string) => apiUrl(`/workspaces/${ws}/documents/${id}/export`),
 
   // ---- feedback records (API-27)
   recordDetail: (ws: string, id: string, signal?: AbortSignal) =>

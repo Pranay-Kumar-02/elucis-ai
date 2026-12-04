@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { ShareBar } from "@/components/evidence/Chips";
 import { EmptyState } from "@/components/layout/EmptyState";
+import { GeneratePrdButton } from "@/features/documents/GeneratePrdButton";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -91,6 +92,7 @@ function RequestRow({
       </div>
       {open && (
         <div className="mt-4 ml-14 space-y-3">
+          <GeneratePrdButton kind="request" id={request.id} />
           {detail.isPending && <Skeleton className="h-16 w-full" />}
           {detail.isError && (
             <ErrorAlert
