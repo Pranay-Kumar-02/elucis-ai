@@ -197,7 +197,11 @@ def _item(
 
 
 def priorities(db: Session, ctx: WorkspaceContext) -> PrioritiesOut:
-    ws = ctx.workspace_id
+    return ranking(db, ctx.workspace_id)
+
+
+def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
+    """The ranked items of the workspace's current run (also used by the PRD job)."""
     run = insights._run(db, ws, None)
     if run is None:
         return PrioritiesOut(
@@ -288,11 +292,30 @@ def priorities(db: Session, ctx: WorkspaceContext) -> PrioritiesOut:
     )
 
 
-def _find(out: PrioritiesOut, kind: Kind, item_id: uuid.UUID) -> PriorityOut:
+def find(out: PrioritiesOut, kind: Kind, item_id: uuid.UUID) -> PriorityOut:
     found = next((i for i in out.items if i.kind == kind and i.id == item_id), None)
     if found is None:
         raise NotFoundError("The item was not found among the current priorities.")
     return found
+
+
+def opportunity_for(db: Session, ws: uuid.UUID, item: PriorityOut) -> Opportunity:
+    """The item's ``opportunities`` row, created the first time anyone acts on the item."""
+    column = Opportunity.theme_id if item.kind == "theme" else Opportunity.request_id
+    opportunity = db.execute(
+        select(Opportunity).where(Opportunity.workspace_id == ws, column == item.id)
+    ).scalar_one_or_none()
+    if opportunity is None:
+        opportunity = Opportunity(
+            workspace_id=ws,
+            source_kind=item.kind,
+            theme_id=item.id if item.kind == "theme" else None,
+            request_id=item.id if item.kind == "request" else None,
+            title=item.title,
+        )
+        db.add(opportunity)
+        db.flush()
+    return opportunity
 
 
 def set_effort(
@@ -300,21 +323,8 @@ def set_effort(
 ) -> PriorityOut:
     """Set (or clear, with None) a person's Effort estimate; returns the rescored item."""
     ws = ctx.workspace_id
-    current = _find(priorities(db, ctx), kind, item_id)
-    column = Opportunity.theme_id if kind == "theme" else Opportunity.request_id
-    opportunity = db.execute(
-        select(Opportunity).where(Opportunity.workspace_id == ws, column == item_id)
-    ).scalar_one_or_none()
-    if opportunity is None:
-        opportunity = Opportunity(
-            workspace_id=ws,
-            source_kind=kind,
-            theme_id=item_id if kind == "theme" else None,
-            request_id=item_id if kind == "request" else None,
-            title=current.title,
-        )
-        db.add(opportunity)
-        db.flush()
+    current = find(priorities(db, ctx), kind, item_id)
+    opportunity = opportunity_for(db, ws, current)
     si = ScoreInput
     db.execute(
         update(si)
@@ -349,4 +359,4 @@ def set_effort(
         target_id=opportunity.id,
         ip=ctx.principal.ip,
     )
-    return _find(priorities(db, ctx), kind, item_id)
+    return find(priorities(db, ctx), kind, item_id)

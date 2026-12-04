@@ -17,7 +17,7 @@ import numpy as np
 from pydantic import BaseModel
 
 from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
-from elucis.ai.prompts import Cp02Out, Cp03Out, Cp04Out
+from elucis.ai.prompts import Cp02Out, Cp03Out, Cp04Out, Cp06Out
 from elucis.core.errors import ModelUnavailableError
 
 STATS = CallStats("fake", 3, 4, None, 1.0, 2.0, 3.0)
@@ -58,7 +58,8 @@ def label(text: str) -> tuple[str, str]:
 class FakeGateway:
     """``bad``: texts whose embedding fails; ``down``: every call fails as unreachable;
     ``bad_cp02_batches``: CP-02 replies to multi-record batches with wrong keys;
-    ``bad_cp03``: CP-03 always cites an unknown ID; ``bad_cp04``: CP-04 never answers validly."""
+    ``bad_cp03``: CP-03 always cites an unknown ID; ``bad_cp04``: CP-04 never answers validly;
+    ``bad_cp06``: CP-06 always cites an unknown ID."""
 
     def __init__(
         self,
@@ -68,10 +69,12 @@ class FakeGateway:
         bad_cp02_batches: bool = False,
         bad_cp03: bool = False,
         bad_cp04: bool = False,
+        bad_cp06: bool = False,
     ) -> None:
         self.bad, self.down = bad, down
         self.bad_cp02_batches, self.bad_cp03 = bad_cp02_batches, bad_cp03
         self.bad_cp04 = bad_cp04
+        self.bad_cp06 = bad_cp06
         self.calls = 0  # embedding calls
         self.chat_calls: list[str] = []  # schema names, in order
 
@@ -121,6 +124,28 @@ class FakeGateway:
                 return Cp04Out(items=[]), STATS
             items = [{"key": k, "ask": _ask(t)} for k, t in found]
             return Cp04Out.model_validate({"items": items}), STATS
+        if schema is Cp06Out:
+            ids = [k for k, _ in found] or ["E1"]
+            cite = ["E99"] if self.bad_cp06 else ids[:1]
+            out6 = {
+                "title": "Make the reported flow reliable",
+                "problem": [
+                    {"text": "Customers cannot finish the task they started.", "evidence": cite}
+                ],
+                "evidence": [
+                    {"text": "Several customers describe the same failure.", "evidence": ids[:2]},
+                    {"text": "Some customers say they gave up and left.", "evidence": ids[-1:]},
+                ],
+                "users_affected": "Customers who use this flow on a normal day.",
+                "goals": ["The flow completes without errors."],
+                "requirements": [
+                    "The flow completes on the first try.",
+                    "Errors explain what to do.",
+                ],
+                "success_metrics": ["Fewer reports of this problem per week."],
+                "open_questions": ["Which devices are affected most?"],
+            }
+            return Cp06Out.model_validate(out6), STATS
         raise AssertionError(f"unexpected schema {schema.__name__}")
 
     def close(self) -> None:

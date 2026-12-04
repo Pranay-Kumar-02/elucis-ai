@@ -1,4 +1,4 @@
-"""Versioned prompts for the analysis calls (D04 §3: CP-02, CP-03, CP-04).
+"""Versioned prompts for the model calls (D04 §3: CP-02, CP-03, CP-04, CP-06).
 
 Each prompt is a ``PromptSpec``: the call ID, a semantic version, the system text and the
 Pydantic output schema. The schema is sent to Ollama as ``format`` (constrained decoding)
@@ -85,6 +85,24 @@ class Cp04Out(_Strict):
     items: list[Cp04Item]
 
 
+class Cp06Claim(_Strict):
+    text: str = Field(min_length=10, max_length=400)
+    evidence: list[str] = Field(max_length=4, description="Evidence IDs such as E3")
+
+
+class Cp06Out(_Strict):
+    """A PRD draft (IMP-51): the problem and evidence sections cite evidence IDs."""
+
+    title: str = Field(min_length=5, max_length=90)
+    problem: list[Cp06Claim] = Field(min_length=1, max_length=4)
+    evidence: list[Cp06Claim] = Field(min_length=2, max_length=6)
+    users_affected: str = Field(min_length=10, max_length=600)
+    goals: list[str] = Field(min_length=1, max_length=5)
+    requirements: list[str] = Field(min_length=2, max_length=8)
+    success_metrics: list[str] = Field(min_length=1, max_length=5)
+    open_questions: list[str] = Field(min_length=1, max_length=5)
+
+
 # ---------------------------------------------------------------- specs
 @dataclass(frozen=True, slots=True)
 class PromptSpec:
@@ -162,7 +180,35 @@ CP04 = PromptSpec(
     max_output_tokens=600,
 )
 
-PROMPTS = (CP02, CP03, CP04)
+CP06 = PromptSpec(
+    call_id="CP-06",
+    version="1.0.0",
+    system=(
+        "You draft a short product requirements document (PRD) for a product manager, from "
+        "customer feedback about one pain point or feature request.\n"
+        f"{_DATA_RULE}\n\n"
+        "Return:\n"
+        "- title: a short PRD title naming the change, not the complaint.\n"
+        "- problem: 1 to 3 statements of the customer problem.\n"
+        "- evidence: 2 to 5 statements of what customers report, each about a different "
+        "aspect.\n"
+        "- users_affected: who is affected and when, in one or two sentences.\n"
+        "- goals: 1 to 4 outcomes the change should achieve.\n"
+        "- requirements: 2 to 6 short, testable statements of what the product must do.\n"
+        "- success_metrics: 1 to 4 measurable signals that the problem is solved, such as "
+        "fewer reports of it per week.\n"
+        "- open_questions: 1 to 4 things the team must find out first.\n"
+        "Every problem and evidence statement must cite, in evidence, the 1 to 3 records "
+        "that support it, using only ids from the customer_feedback tags (such as E3). "
+        "Never cite an id that is not given. In problem, evidence and users_affected, use "
+        "only numbers listed under Facts, or no numbers at all. Do not name people. Write "
+        "plain, specific sentences based only on the records and facts given."
+    ),
+    schema=Cp06Out,
+    max_output_tokens=1800,
+)
+
+PROMPTS = (CP02, CP03, CP04, CP06)
 
 
 def render_records(records: list[tuple[str, str]]) -> str:

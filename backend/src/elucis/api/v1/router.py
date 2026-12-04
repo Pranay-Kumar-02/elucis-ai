@@ -10,6 +10,7 @@ from elucis.api.auth import current_principal
 from elucis.api.v1 import health
 from elucis.core.config import Settings
 from elucis.modules.analysis import router as analysis
+from elucis.modules.documents import router as documents
 from elucis.modules.feedback import router as feedback
 from elucis.modules.identity import router as identity
 from elucis.modules.imports import router as imports
@@ -29,6 +30,7 @@ def build_router(settings: Settings) -> APIRouter:
     router.include_router(analysis.router)
     router.include_router(insights.router)
     router.include_router(prioritisation.router)
+    router.include_router(documents.router)
     router.include_router(feedback.router)
     if settings.enable_dev_endpoints and not settings.is_production:
         # Development-only, but still behind sign-in (FR-AUTH-02, IMP-28).
