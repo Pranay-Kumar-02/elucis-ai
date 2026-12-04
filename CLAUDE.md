@@ -1,6 +1,6 @@
 # Elucis AI: working notes for Claude
 
-Elucis AI (**E**vidence-**L**ed **U**nified **C**ustomer **I**ntelligence **S**ystem) turns customer feedback (reviews, tickets, transcripts, usage metrics) into evidence-backed product decisions, PRDs and roadmaps. Local-first: models run through Ollama on this machine. The SRS and design documents call the project "AI Product Manager Copilot"; that title stays in those documents only.
+Elucis AI (**E**vidence-**L**ed **U**nified **C**ustomer **I**ntelligence **S**ystem) turns customer feedback (reviews, tickets, transcripts, usage metrics) into evidence-backed product decisions, PRDs and roadmaps. Local-first: models run through Ollama on this machine. The SRS and design documents use a working title; it stays in those documents only.
 
 ## Sources of truth
 
@@ -13,7 +13,7 @@ Follow the SRS and design. Do not silently change a design decision or the stack
 
 ## Product standards (non-negotiable)
 
-- A premium, enterprise-grade product, not a student demo. Public-facing files (README, LICENSE, the UI) never mention the internship programme, its group, batch or project codes, the SRS working title, or any person's name (team or owner); "development build" labels never appear in the UI. A frontend test enforces the UI part; the licence holder is "Elucis AI contributors". The product name lives only in `frontend/src/config/product.ts` and `backend/src/elucis/core/config.py` (`app_name`).
+- A premium, enterprise-grade product, not a demo. Public-facing files (README, LICENSE, CLAUDE.md, package metadata, the UI) never mention the organisation or course the project was started in, cohort or project codes, the SRS working title, or any person's name; "development build" labels never appear in the UI. A frontend test enforces the UI part; the licence holder is "Elucis AI contributors". The product name lives only in `frontend/src/config/product.ts` and `backend/src/elucis/core/config.py` (`app_name`).
 - Real loading, empty and error states. No mock data presented as real, no fake success, no fabricated AI output.
 - Report feature status as: implemented and verified / partial / designed only / blocked. "Complete" means frontend + backend + database + validation + error handling + tests, all run.
 - Never claim something works without running it. Never claim PostgreSQL or Ollama is configured without checking.
@@ -99,4 +99,4 @@ Decided follow-ups: when building SVC-14, measure keyword-search latency on real
 
 ## Housekeeping
 
-- "Elucis" is also the name of an FDA-cleared surgical-planning product and has a US trademark record (IMP-21). Fine for the internship; check before any commercial release.
+- "Elucis" is also the name of an FDA-cleared surgical-planning product and has a US trademark record (IMP-21). Fine for non-commercial use; check before any commercial release.

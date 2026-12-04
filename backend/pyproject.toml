@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "Elucis AI - FastAPI modular monolith and background worker"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-license = { text = "Proprietary - Infosys Springboard Virtual Internship 7.0, Batch 5, Project Z-5-1, Group 2" }
-authors = [{ name = "Group 2: Varshini, Lalitha, Monika, Pranay, Prasunabhika" }]
+license = { text = "MIT" }
+authors = [{ name = "Elucis AI contributors" }]
 
 # Runtime dependencies are pinned exactly. uv.lock pins every transitive package with
 # hashes for Windows, Linux and macOS. Update deliberately: move [tool.uv] exclude-newer,
