@@ -91,6 +91,39 @@ describe("PRDs (IMP-51)", () => {
     );
   });
 
+  it("shows the cited words next to each statement on hover, on request or all at once", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/documents/${DOC}`]: () => json(doc),
+    });
+    await renderSignedIn(`/prds/${DOC}`);
+    const problem = await screen.findByRole("region", { name: "Problem" });
+    const chip = within(problem).getByRole("button", { name: "Open evidence E1" });
+    expect(chip).toHaveAttribute(
+      "title",
+      "E1: “Checkout spins forever after I tap Pay. Email me at [EMAIL]”",
+    );
+    expect(screen.queryByRole("group", { name: "Cited quotes" })).toBeNull();
+
+    // One statement: its known citations only ([E9] names no record, so it has none to show).
+    const toggle = within(problem).getByRole("button", { name: "Quotes (1)" });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const quotes = within(problem).getByRole("group", { name: "Cited quotes" });
+    expect(within(quotes).getByText(/Checkout spins forever after I tap Pay/)).toBeVisible();
+    expect(within(quotes).getByText("E1")).toBeVisible();
+
+    // Every statement at once, for checking the whole draft.
+    const all = screen.getByRole("button", { name: /Show every quote/ });
+    await userEvent.click(all);
+    expect(screen.getByRole("button", { name: /Hide quotes/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getAllByRole("group", { name: "Cited quotes" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Quotes \(/ })).toBeNull();
+  });
+
   it("saves edits as a new version against the version it started from", async () => {
     let saved: unknown;
     const fetchMock = mockFetch({

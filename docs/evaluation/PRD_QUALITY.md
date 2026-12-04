@@ -18,7 +18,10 @@ Overlap = share of a statement's content words found in the records it cites; a 
   motivated and disproportionately affect certain user groups" [E4] [E6]. E4 supports
   "politically motivated", but neither record mentions particular user groups. The citation
   check proves that a cited record exists, not that it supports the statement. A reviewer still
-  reads the quotes, and the reader page puts them one click away.
+  reads the quotes. Since 5 Dec 2026 the reader shows them next to the statement: hovering a
+  marker shows its quote, "Quotes (n)" under a statement opens the cited records' words there,
+  and "Show every quote" opens them under every statement, so a whole draft can be checked in
+  one pass.
 - **Targets are suggestions.** The percentages in Goals and Success metrics (50%, 30%, 72
   hours) are targets the model proposes, not figures from the data. Numbers are checked only in
   Problem, Evidence and Users affected, where every number must come from the facts block.
@@ -27,6 +30,16 @@ Overlap = share of a statement's content words found in the records it cites; a 
   workspace's own feedback the same prompt writes about that product.
 - **Small sample.** Three drafts are enough to show that the loop works and that the output is
   usable; they are not a quality score. A larger check would need a reviewer rubric and more drafts.
+
+## Possible next step: an automatic support check (not built)
+
+A second, model-based check could ask, for each statement and each record it cites, whether
+the record supports the statement, and flag "partly" or "no" answers the way unknown markers
+are flagged today. It would catch overreach like the [E4] [E6] statement above. It is not built
+yet, on purpose: the same small local model would be judging its own kind of output, so its
+verdicts would need their own measurement (statements labelled by people, then precision and
+recall of the flags) before they could be shown as a check. Until then the quotes are shown and
+a person judges.
 
 ## First draft, as written: Reduce Facebook censorship and privacy violations through transparent policy enforcement
 
