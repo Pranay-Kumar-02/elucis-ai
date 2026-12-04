@@ -222,7 +222,9 @@ Reports: [accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
 **Prerequisites.** Windows 11 with WSL2 (Ubuntu), [uv](https://docs.astral.sh/uv/), Node.js
 22.22 or newer, pnpm 12, and the [Ollama](https://ollama.com/) app. A GPU with 8 GB of memory
 is recommended (tested on an RTX 4060 laptop). Clone outside OneDrive, for example to
-`C:\dev\elucis-ai`.
+`C:\dev\elucis-ai`. Analysis sends 4 model calls at once (`ANALYSIS_CONCURRENCY`, default 4),
+so set the Windows user environment variable `OLLAMA_NUM_PARALLEL=4` and restart Ollama;
+without it the calls queue and analysis takes two to three times as long.
 
 **1. Set up once.** One command checks the tools, creates `.env` with random secrets, installs
 the locked dependencies, installs PostgreSQL 18.7 + pgvector in WSL, pulls the models and runs

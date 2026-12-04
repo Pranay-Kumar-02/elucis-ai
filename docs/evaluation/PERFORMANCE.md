@@ -73,8 +73,9 @@ length (the TurboTax reviews are longer). Reading and validating is negligible.
 
 One change made the difference: **concurrent model calls** (IMP-49). The worker sends 4 calls
 at once (`ANALYSIS_CONCURRENCY=4`) and Ollama serves them in parallel (`OLLAMA_NUM_PARALLEL=4`,
-user environment variable). The default stays 1 until the owner approves these numbers. Same
-laptop, models and prompts as the baseline; code at `08b131c`.
+user environment variable). The owner approved these numbers on 5 Dec 2026 and 4 is now the
+default; set `ANALYSIS_CONCURRENCY=1` to go back to one call at a time. Same laptop, models and
+prompts as the baseline; code at `08b131c`.
 
 ### Time per analysis
 

@@ -74,6 +74,8 @@ How it works:
 
 The backend reads `.env` from the project root. Every variable is listed in [`.env.example`](../../.env.example). The frontend needs no configuration for development, because the Vite dev server proxies `/api` to `127.0.0.1:8000`. See [`frontend/.env.example`](../../frontend/.env.example).
 
+Analysis sends `ANALYSIS_CONCURRENCY` model calls at once (default 4, IMP-49). Ollama serves them in parallel only when its own limit is at least as high: run `[Environment]::SetEnvironmentVariable("OLLAMA_NUM_PARALLEL", "4", "User")`, then quit Ollama from the tray and start it again. Without it the calls queue inside Ollama; results are the same, only slower.
+
 To rotate database passwords: edit the three URLs in `.env`, then run `30-setup-database.ps1` again. It re-applies the passwords and changes nothing else.
 
 ## 6. Troubleshooting

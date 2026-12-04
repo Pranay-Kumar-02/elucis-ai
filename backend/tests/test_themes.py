@@ -445,7 +445,7 @@ def test_concurrent_model_calls_give_the_same_results_as_one_at_a_time(
     """IMP-49: analysis_concurrency only changes how many calls are in flight, not results."""
     owner, ws = analysed["owner"], analysed["ws"]
     sequential = _run(owner, ws)
-    _work(worker_engine, api_settings, FakeGateway())
+    _work(worker_engine, api_settings.model_copy(update={"analysis_concurrency": 1}), FakeGateway())
     parallel = _run(owner, ws)
     _work(worker_engine, api_settings.model_copy(update={"analysis_concurrency": 4}), FakeGateway())
 
