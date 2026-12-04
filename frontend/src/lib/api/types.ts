@@ -431,6 +431,8 @@ export interface PriorityOut {
   impact: ScoreInputOut;
   confidence: ScoreInputOut;
   effort: ScoreInputOut & { set_at: string | null };
+  /** Took over the previous run's matching group: effort, history, roadmap place (IMP-54). */
+  carried_over: boolean;
 }
 
 export interface PrioritiesOut {
@@ -510,6 +512,8 @@ export interface RoadmapItemOut {
   record_count: number | null;
   effort_weeks: number;
   effort_origin: "person" | "default";
+  /** Carried over from the previous run's matching group (IMP-54). */
+  carried_over: boolean;
   manual_position: boolean;
   prd: { id: string; status: DocStatus } | null;
 }

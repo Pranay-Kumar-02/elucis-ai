@@ -110,6 +110,19 @@ def _efforts(db: Session, ws: uuid.UUID) -> dict[uuid.UUID, tuple[float, datetim
     return {gid: (float(v), at) for gid, v, at in rows}
 
 
+def carried_into(db: Session, ws: uuid.UUID, run_id: uuid.UUID) -> set[uuid.UUID]:
+    """Theme and request IDs whose opportunity was carried over into this run (IMP-54)."""
+    o = Opportunity
+    return {
+        gid
+        for (gid,) in db.execute(
+            select(func.coalesce(o.theme_id, o.request_id)).where(
+                o.workspace_id == ws, o.carried_into_run_id == run_id
+            )
+        ).all()
+    }
+
+
 def _item(
     kind: Kind,
     gid: uuid.UUID,
@@ -281,9 +294,11 @@ def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
             )
         )
 
+    carried = carried_into(db, ws, run.id)
     items.sort(key=lambda i: (-i.score, i.effort.value, -i.record_count, i.title, str(i.id)))
     for rank, item in enumerate(items, start=1):
         item.rank = rank
+        item.carried_over = item.id in carried
     return PrioritiesOut(
         run_id=run.id,
         run_finished_at=run.finished_at,

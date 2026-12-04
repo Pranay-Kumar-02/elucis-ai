@@ -195,6 +195,11 @@ export function PriorityDossier({
         <div className="flex flex-wrap items-center gap-2">
           <KindBadge item={item} />
           <TrendLabel trend={item.trend} attention />
+          {item.carried_over && (
+            <span className="text-small text-ink-3">
+              Carried over from previous run, with its effort and roadmap place
+            </span>
+          )}
         </div>
         <h2 id={`priority-${item.id}`} className="text-title font-semibold text-ink">
           {item.title}

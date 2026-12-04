@@ -57,6 +57,11 @@ class Opportunity(StdColumns, Base):
         check("opportunities", "one_source", "(theme_id IS NULL) <> (request_id IS NULL)"),
         check(
             "opportunities",
+            "carry_overlap",
+            "carry_overlap IS NULL OR carry_overlap BETWEEN 0 AND 1",
+        ),
+        check(
+            "opportunities",
             "source_matches_kind",
             "(source_kind = 'theme') = (theme_id IS NOT NULL)",
         ),
@@ -88,6 +93,10 @@ class Opportunity(StdColumns, Base):
     decision_reason: Mapped[str | None] = mapped_column(Text)
     decided_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     decided_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    # Carried over from a group of an earlier run (migration 0009, IMP-54).
+    carried_from_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    carried_into_run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    carry_overlap: Mapped[float | None] = mapped_column(REAL)
 
 
 class ScoreInput(StdColumns, Base):

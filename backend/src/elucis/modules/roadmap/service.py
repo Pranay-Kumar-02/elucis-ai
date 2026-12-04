@@ -197,9 +197,8 @@ def _out(db: Session, ws: uuid.UUID, roadmap: Roadmap) -> RoadmapOut:
             select(o).where(o.workspace_id == ws, o.id.in_([i.opportunity_id for i in items]))
         ).scalars()
     }
-    current: dict[tuple[str, uuid.UUID], PriorityOut] = {
-        (p.kind, p.id): p for p in prioritisation.ranking(db, ws).items
-    }
+    ranked = prioritisation.ranking(db, ws)
+    current: dict[tuple[str, uuid.UUID], PriorityOut] = {(p.kind, p.id): p for p in ranked.items}
     efforts = prioritisation._efforts(db, ws)
     prds = _prds(db, ws, list(opportunities))
     lanes: dict[Lane, list[RoadmapItemOut]] = {lane: [] for lane in LANES}
@@ -228,6 +227,7 @@ def _out(db: Session, ws: uuid.UUID, roadmap: Roadmap) -> RoadmapOut:
                 record_count=live.record_count if live else None,
                 effort_weeks=effort,
                 effort_origin=origin,  # type: ignore[arg-type]
+                carried_over=ranked.run_id is not None and opp.carried_into_run_id == ranked.run_id,
                 manual_position=item.manual_position,
                 prd=prds.get(opp.id),
             )

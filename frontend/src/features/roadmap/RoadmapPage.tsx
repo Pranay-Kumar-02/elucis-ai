@@ -143,6 +143,7 @@ function Card({
             )}
             {item.rank !== null && <span>Rank {item.rank}</span>}
             {item.manual_position && <span>· Placed by hand</span>}
+            {item.carried_over && <span>· Carried over from previous run</span>}
           </p>
           <h3 className="text-body font-semibold text-ink">{item.title}</h3>
           <p className="text-small text-ink-2">
@@ -151,7 +152,12 @@ function Card({
                 Score {item.score} · {item.record_count?.toLocaleString()} records ·{" "}
               </>
             ) : (
-              <>Not in the latest analysis, so no current score · </>
+              <>
+                {item.carried_over
+                  ? "Carried over, but not among the latest priorities, so no current score"
+                  : "No longer present in the latest analysis, so no current score"}{" "}
+                ·{" "}
+              </>
             )}
             {weeks(item.effort_weeks)}{" "}
             <span className="text-ink-3">

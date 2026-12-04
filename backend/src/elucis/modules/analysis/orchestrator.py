@@ -10,7 +10,7 @@ Call chain::
       _begin(...)                  -> run 'running', started_at
       for name, step in STEPS:     -> skip steps finished before a restart
           step(ctx, run)
-      activate(...)                -> report, 'succeeded', workspace's current run
+      activate(...)                -> carry-over, report, 'succeeded', workspace's current run
 
 A failed run never replaces the current one: the workspace keeps showing the last
 successful run (AIR-22).
@@ -52,6 +52,7 @@ from elucis.modules.analysis.themes import (
     name_step,
     stats_step,
 )
+from elucis.modules.prioritisation.carry import carry_over
 from elucis.workers.runtime import JobContext
 
 logger = logging.getLogger(__name__)
@@ -255,10 +256,15 @@ def run_report(db: Any, ws: uuid.UUID, run_id: uuid.UUID) -> dict[str, Any]:
 
 
 def activate(ctx: JobContext, run_id: uuid.UUID) -> None:
-    """One transaction: report, status and the workspace's current run (SVC-10 step 12)."""
+    """One transaction: people's work carried over from the previous run (IMP-54), report,
+    status and the workspace's current run (SVC-10 step 12)."""
     ws = ctx.job.workspace_id
     with ctx.step() as (db, _queue):
-        report = run_report(db, ws, run_id)
+        previous = db.execute(
+            select(Workspace.current_analysis_run_id).where(Workspace.id == ws)
+        ).scalar_one_or_none()
+        carried = carry_over(db, ws, previous, run_id)
+        report = {**run_report(db, ws, run_id), "carried_over": carried}
         db.execute(
             update(AnalysisRun)
             .where(AnalysisRun.workspace_id == ws, AnalysisRun.id == run_id)

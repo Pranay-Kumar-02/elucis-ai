@@ -53,6 +53,7 @@ function item(over: Partial<PriorityOut>): PriorityOut {
       reasons: ["Default of 2 weeks until someone estimates it."],
       set_at: null,
     },
+    carried_over: false,
     ...over,
   };
 }
@@ -66,6 +67,7 @@ const darkMode = item({
   score: 6,
   formula: "12 records × 1 (medium) × 100% ÷ 2 weeks = 6",
   impact: { value: 1, label: "medium", origin: "data", reasons: ["Mostly feature requests."] },
+  carried_over: true,
 });
 
 const list: PrioritiesOut = {
@@ -112,14 +114,23 @@ describe("priorities page (IMP-50)", () => {
       expect(within(dossier).getByRole("region", { name })).toBeVisible();
     }
     expect(within(dossier).getByText("Default, not estimated")).toBeVisible();
+    expect(within(dossier).queryByText(/Carried over/)).toBeNull();
     expect(within(dossier).getByText("Mostly bug reports (100%): high (2).")).toBeVisible();
     expect(within(dossier).getByText("Tickets 3")).toBeVisible();
     expect(
       await within(dossier).findByRole("button", { name: "Open record E-7f3c00" }),
     ).toBeVisible();
 
+    // Carried over from the previous run (IMP-54): said in the row and in the dossier.
+    expect(rows[1]).toHaveTextContent("Carried over from previous run");
     await userEvent.click(within(ranking).getByRole("button", { name: /Add dark mode/ }));
-    expect(within(screen.getByRole("article")).getByText(darkMode.formula)).toBeVisible();
+    const carried = screen.getByRole("article");
+    expect(within(carried).getByText(darkMode.formula)).toBeVisible();
+    expect(
+      within(carried).getByText(
+        "Carried over from previous run, with its effort and roadmap place",
+      ),
+    ).toBeVisible();
   });
 
   it("saves an effort estimate and shows which items moved", async () => {

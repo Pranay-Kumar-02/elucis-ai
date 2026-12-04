@@ -57,6 +57,9 @@ class RoadmapItemOut(BaseModel):
     effort_origin: Literal["person", "default"] = Field(
         description="Estimated by a person, or the stated default (FR-RMP-02)"
     )
+    carried_over: bool = Field(
+        description="Carried over from the previous run's matching group (IMP-54)"
+    )
     manual_position: bool = Field(description="An Editor placed it (FR-RMP-05)")
     prd: PrdLinkOut | None = Field(description="The newest PRD written for this item")
 

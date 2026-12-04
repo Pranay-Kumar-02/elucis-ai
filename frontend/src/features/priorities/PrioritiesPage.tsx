@@ -65,6 +65,7 @@ function Row({
           <span className="mt-1 flex flex-wrap items-center gap-2 text-small text-ink-3">
             <KindBadge item={item} />
             {item.record_count.toLocaleString()} records
+            {item.carried_over && <span>· Carried over from previous run</span>}
           </span>
         </span>
         <span className="text-right">

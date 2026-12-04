@@ -42,6 +42,11 @@ class PriorityOut(BaseModel):
     impact: ScoreInputOut
     confidence: ScoreInputOut
     effort: EffortOut
+    carried_over: bool = Field(
+        default=False,
+        description="Matched to a group of the previous run, whose effort and roadmap place it "
+        "took over (IMP-54)",
+    )
 
 
 class PrioritiesOut(BaseModel):

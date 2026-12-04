@@ -31,6 +31,7 @@ function item(n: number, over: Partial<RoadmapItemOut> = {}): RoadmapItemOut {
     record_count: 10 * n,
     effort_weeks: 2,
     effort_origin: "default",
+    carried_over: false,
     manual_position: false,
     prd: null,
     ...over,
@@ -45,7 +46,9 @@ const roadmap: RoadmapOut = {
   created_at: "2026-12-04T10:00:00Z",
   lanes: {
     now: [item(1, { prd: { id: "d1", status: "draft" } }), item(2, { position: 1 })],
-    next: [item(3, { kind: "request", effort_weeks: 5, effort_origin: "person" })],
+    next: [
+      item(3, { kind: "request", effort_weeks: 5, effort_origin: "person", carried_over: true }),
+    ],
     later: [item(4, { in_current_run: false, score: null, rank: null, record_count: null })],
     unscheduled: [],
   },
@@ -112,7 +115,10 @@ describe("Roadmap (IMP-52)", () => {
     const second = within(now).getByRole("listitem", { name: "Item 2" });
     expect(within(second).getByRole("button", { name: "Generate PRD" })).toBeVisible();
     const old = screen.getByRole("listitem", { name: "Item 4" });
-    expect(within(old).getByText(/Not in the latest analysis/)).toBeVisible();
+    expect(within(old).getByText(/No longer present in the latest analysis/)).toBeVisible();
+    const carried = within(next).getByRole("listitem", { name: "Item 3" });
+    expect(within(carried).getByText("· Carried over from previous run")).toBeVisible();
+    expect(within(first).queryByText(/Carried over/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Unscheduled" })).toBeNull();
   });
 
