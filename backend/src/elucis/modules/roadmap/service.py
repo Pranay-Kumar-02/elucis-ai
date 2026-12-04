@@ -1,0 +1,243 @@
+"""Roadmaps (SVC-18; IMP-52, proposed): the top priorities placed in Now, Next and Later lanes,
+then reordered by an Editor.
+
+Proposal follows SVC-18's lane rule: items in rank order (score, then effort; the priorities
+already sort that way) fill Now while its total effort is under the capacity, then Next, then
+Later. Every item has an effort (a person's estimate or the stated default, IMP-50), so none is
+unscheduled at proposal; the lane exists for an Editor's moves. Scores, ranks and efforts are
+read live from the current priorities, the same way Insights figures are (IMP-35); an item
+replaced by a later analysis keeps its place and title but shows no score.
+
+Call chain::
+
+    propose(db, ctx, body)             -> RoadmapOut; new roadmaps and roadmap_items rows
+      prioritisation.ranking(...)      -> the ranked items
+      sequence(efforts, capacity)      -> one lane per item
+    roadmap_detail(db, ctx, id)        -> RoadmapOut
+    move_item(db, ctx, id, item, move) -> RoadmapOut; positions renumbered, item marked manual
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from elucis.core.errors import NotFoundError, ValidationFailedError
+from elucis.db.models import Document, Opportunity, Roadmap, RoadmapItem
+from elucis.modules.audit.recorder import record
+from elucis.modules.identity.context import WorkspaceContext
+from elucis.modules.prioritisation import scoring
+from elucis.modules.prioritisation import service as prioritisation
+from elucis.modules.prioritisation.schemas import PriorityOut
+from elucis.modules.roadmap.schemas import (
+    LANES,
+    Lane,
+    MoveIn,
+    PrdLinkOut,
+    ProposeIn,
+    RoadmapItemOut,
+    RoadmapOut,
+    RoadmapSummaryOut,
+)
+
+
+def sequence(efforts: list[float], *, capacity: float) -> list[Lane]:
+    """SVC-18: a lane takes items while its total effort is under the capacity."""
+    lanes: list[Lane] = []
+    totals: dict[Lane, float] = {"now": 0.0, "next": 0.0}
+    for effort in efforts:
+        lane: Lane = "later"
+        for name, total in totals.items():
+            if total < capacity:
+                lane = name
+                break
+        if lane in totals:
+            totals[lane] += effort
+        lanes.append(lane)
+    return lanes
+
+
+def propose(db: Session, ctx: WorkspaceContext, body: ProposeIn) -> RoadmapOut:
+    ws = ctx.workspace_id
+    items = prioritisation.ranking(db, ws).items[: body.limit]
+    if not items:
+        raise ValidationFailedError(
+            "There are no priorities to place yet. Run an analysis first.", code="no_priorities"
+        )
+    roadmap = Roadmap(
+        workspace_id=ws,
+        name=body.name.strip(),
+        capacity_per_lane_weeks=body.capacity_per_lane_weeks,
+    )
+    db.add(roadmap)
+    db.flush()
+    lanes = sequence([i.effort.value for i in items], capacity=body.capacity_per_lane_weeks)
+    positions = dict.fromkeys(LANES, 0)
+    for item, lane in zip(items, lanes, strict=True):
+        opportunity = prioritisation.opportunity_for(db, ws, item)
+        db.add(
+            RoadmapItem(
+                workspace_id=ws,
+                roadmap_id=roadmap.id,
+                opportunity_id=opportunity.id,
+                lane=lane,
+                position=positions[lane],
+            )
+        )
+        positions[lane] += 1
+    db.flush()
+    record(
+        db,
+        action="roadmap.proposed",
+        workspace_id=ws,
+        actor_user_id=ctx.principal.user_id,
+        target_type="roadmap",
+        target_id=roadmap.id,
+        ip=ctx.principal.ip,
+    )
+    return _out(db, ws, roadmap)
+
+
+def list_roadmaps(db: Session, ctx: WorkspaceContext) -> list[RoadmapSummaryOut]:
+    r, ri = Roadmap, RoadmapItem
+    rows = db.execute(
+        select(r, func.count(ri.id))
+        .outerjoin(ri, (ri.workspace_id == r.workspace_id) & (ri.roadmap_id == r.id))
+        .where(r.workspace_id == ctx.workspace_id)
+        .group_by(r.id)
+        .order_by(r.created_at.desc(), r.id)
+    ).all()
+    return [
+        RoadmapSummaryOut(id=m.id, name=m.name, created_at=m.created_at, item_count=int(n))
+        for m, n in rows
+    ]
+
+
+def _roadmap(db: Session, ws: uuid.UUID, roadmap_id: uuid.UUID, *, lock: bool = False) -> Roadmap:
+    query = select(Roadmap).where(Roadmap.workspace_id == ws, Roadmap.id == roadmap_id)
+    roadmap = db.execute(query.with_for_update() if lock else query).scalar_one_or_none()
+    if roadmap is None:
+        raise NotFoundError("The roadmap was not found.")
+    return roadmap
+
+
+def roadmap_detail(db: Session, ctx: WorkspaceContext, roadmap_id: uuid.UUID) -> RoadmapOut:
+    return _out(db, ctx.workspace_id, _roadmap(db, ctx.workspace_id, roadmap_id))
+
+
+def _items(db: Session, ws: uuid.UUID, roadmap_id: uuid.UUID) -> list[RoadmapItem]:
+    ri = RoadmapItem
+    return list(
+        db.execute(
+            select(ri)
+            .where(ri.workspace_id == ws, ri.roadmap_id == roadmap_id)
+            .order_by(ri.position, ri.created_at, ri.id)
+        ).scalars()
+    )
+
+
+def move_item(
+    db: Session, ctx: WorkspaceContext, roadmap_id: uuid.UUID, item_id: uuid.UUID, move: MoveIn
+) -> RoadmapOut:
+    """Place one item at a lane position; the lanes it left and joined are renumbered."""
+    ws = ctx.workspace_id
+    roadmap = _roadmap(db, ws, roadmap_id, lock=True)  # one move at a time per roadmap
+    items = _items(db, ws, roadmap_id)
+    moved = next((i for i in items if i.id == item_id), None)
+    if moved is None:
+        raise NotFoundError("The roadmap item was not found.")
+    lanes: dict[str, list[RoadmapItem]] = {lane: [] for lane in LANES}
+    for item in items:
+        if item is not moved:
+            lanes[item.lane].append(item)
+    target = lanes[move.lane]
+    target.insert(min(move.position, len(target)), moved)
+    moved.lane = move.lane
+    moved.manual_position = True
+    for lane_items in lanes.values():
+        for position, item in enumerate(lane_items):
+            item.position = position
+    db.flush()
+    record(
+        db,
+        action="roadmap.item_moved",
+        workspace_id=ws,
+        actor_user_id=ctx.principal.user_id,
+        target_type="roadmap_item",
+        target_id=item_id,
+        ip=ctx.principal.ip,
+    )
+    return _out(db, ws, roadmap)
+
+
+def _prds(db: Session, ws: uuid.UUID, opportunity_ids: list[uuid.UUID]) -> dict[uuid.UUID, Any]:
+    """The newest PRD per opportunity, preferring one that was written over a failed one."""
+    d = Document
+    rows = db.execute(
+        select(d.opportunity_id, d.id, d.status)
+        .where(d.workspace_id == ws, d.doc_type == "prd", d.opportunity_id.in_(opportunity_ids))
+        .order_by((d.status == "generation_failed").asc(), d.created_at.desc())
+    ).all()
+    out: dict[uuid.UUID, Any] = {}
+    for opportunity_id, doc_id, status in rows:
+        if opportunity_id is not None:
+            out.setdefault(opportunity_id, PrdLinkOut(id=doc_id, status=status))
+    return out
+
+
+def _out(db: Session, ws: uuid.UUID, roadmap: Roadmap) -> RoadmapOut:
+    items = _items(db, ws, roadmap.id)
+    o = Opportunity
+    opportunities = {
+        row.id: row
+        for row in db.execute(
+            select(o).where(o.workspace_id == ws, o.id.in_([i.opportunity_id for i in items]))
+        ).scalars()
+    }
+    current: dict[tuple[str, uuid.UUID], PriorityOut] = {
+        (p.kind, p.id): p for p in prioritisation.ranking(db, ws).items
+    }
+    efforts = prioritisation._efforts(db, ws)
+    prds = _prds(db, ws, list(opportunities))
+    lanes: dict[Lane, list[RoadmapItemOut]] = {lane: [] for lane in LANES}
+    for item in items:
+        opp = opportunities[item.opportunity_id]
+        # The one_source check guarantees exactly one of the two.
+        source_id = opp.theme_id or opp.request_id or opp.id
+        live = current.get((opp.source_kind, source_id))
+        if live is not None:
+            effort, origin = live.effort.value, live.effort.origin
+        elif source_id in efforts:
+            effort, origin = efforts[source_id][0], "person"
+        else:
+            effort, origin = scoring.DEFAULT_EFFORT_WEEKS, "default"
+        lanes[item.lane].append(  # type: ignore[index]
+            RoadmapItemOut(
+                item_id=item.id,
+                opportunity_id=opp.id,
+                kind=opp.source_kind,  # type: ignore[arg-type]
+                source_id=source_id,
+                title=live.title if live else opp.title,
+                position=item.position,
+                in_current_run=live is not None,
+                score=live.score if live else None,
+                rank=live.rank if live else None,
+                record_count=live.record_count if live else None,
+                effort_weeks=effort,
+                effort_origin=origin,  # type: ignore[arg-type]
+                manual_position=item.manual_position,
+                prd=prds.get(opp.id),
+            )
+        )
+    return RoadmapOut(
+        id=roadmap.id,
+        name=roadmap.name,
+        status=roadmap.status,
+        capacity_per_lane_weeks=roadmap.capacity_per_lane_weeks,
+        created_at=roadmap.created_at,
+        lanes=lanes,
+        lane_weeks={lane: sum(i.effort_weeks for i in lanes[lane]) for lane in LANES},
+    )
