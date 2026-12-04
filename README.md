@@ -88,12 +88,15 @@ flowchart LR
 | | Evidence drawer: every quote opens its record (labels, theme, file and row) | ✅ Available |
 | Prioritisation | Pain points and request groups ranked by RICE, each input with its origin, reasons and evidence | ✅ Available |
 | | Effort estimates by Editors (person-weeks), with history; moved items shown after a change | ✅ Available |
+| Documents | PRD drafts from a pain point or request group, written by the local model from masked text | ✅ Available |
+| | Every problem and evidence statement cites real records; unknown or missing citations are refused or flagged | ✅ Available |
+| | Edit as new versions, export as Markdown | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |
 | | Audit log of sign-ins, membership, workspace, import and analysis events (no screen yet) | ✅ Available |
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
 | Planned | ICE scoring, AI-suggested impact and effort, decisions | 🗺️ Planned |
-| | PRDs and user stories with claim verification | 🗺️ Planned |
+| | User stories, acceptance criteria, approvals and executive summaries | 🗺️ Planned |
 | | Roadmaps from scores and effort | 🗺️ Planned |
 | | Assistant: questions answered from workspace data, with citations | 🗺️ Planned |
 | | Spam detection, language detection and non-English feedback | 🗺️ Planned |
