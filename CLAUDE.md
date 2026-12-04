@@ -46,22 +46,23 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 
 ## Layout
 
-- `backend/src/elucis/`: `core/`, `db/` (models, engines, RLS), `ai/` (Ollama and Gemini clients, versioned prompts), `api/v1/`, `workers/` (queue, runtime, handlers), `modules/`: `identity`, `ingestion` (reading, mapping, validation), `imports` (API-14 to 18, ingest job), `preprocessing` (clean, noise, standardise, PII, duplicates), `analysis` (run API, orchestrator `STEPS`: embed, classify, cluster, stats, name, requests), `insights` (SQL statistics, trends, dashboard API), `evaluation` (metrics, split, sweep, synthetic plan), `prioritisation` (RICE rules, ranking, effort), `documents` (CP-06 PRD job, citation checks, edit, export), `audit`. Error envelope `{error: {code, message, details, request_id}}`; routes under `/api/v1`.
+- `backend/src/elucis/`: `core/`, `db/` (models, engines, RLS), `ai/` (Ollama and Gemini clients, versioned prompts), `api/v1/`, `workers/` (queue, runtime, handlers), `modules/`: `identity`, `ingestion` (reading, mapping, validation), `imports` (API-14 to 18, ingest job), `preprocessing` (clean, noise, standardise, PII, duplicates), `analysis` (run API, orchestrator `STEPS`: embed, classify, cluster, stats, name, requests), `insights` (SQL statistics, trends, dashboard API), `evaluation` (metrics, split, sweep, synthetic plan), `prioritisation` (RICE rules, ranking, effort), `documents` (CP-06 PRD job, citation checks, edit, export), `roadmap` (lanes, moves), `audit`. Error envelope `{error: {code, message, details, request_id}}`; routes under `/api/v1`.
 - `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`. Migrations 0001–0007 in `backend/migrations/`.
-- `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `dashboard`, `system`.
+- `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `roadmap` (/roadmap), `dashboard`, `system`.
 - `docs/evaluation/` (benchmark, accuracy, tuning, labelling), `docs/learning/CODE_WALKTHROUGH.md`. `database/`, `scripts/windows/`.
 
 ## Status (4 Dec 2026)
 
-Verified on 4 Dec 2026 from `C:\dev\elucis-ai`: 547 backend tests, 89 frontend tests, `pnpm verify` and `90-verify.ps1` passing. Milestone 2 (28 Nov) built accounts and workspaces, stored imports, preprocessing with PII masking, analysis runs (embeddings, CP-02, HDBSCAN themes, CP-03 names with checked citations, CP-04 request groups, statistics, trends), the Insights dashboard, the model benchmark, Zenodo accuracy (issue F1 0.89, request F1 0.86), the optional Gemini backup and the EXP-06 tuning tools.
+Verified on 4 Dec 2026 from `C:\dev\elucis-ai`: 559 backend tests, 94 frontend tests, `pnpm verify` and `90-verify.ps1` passing. Milestone 2 (28 Nov) built accounts and workspaces, stored imports, preprocessing with PII masking, analysis runs (embeddings, CP-02, HDBSCAN themes, CP-03 names with checked citations, CP-04 request groups, statistics, trends), the Insights dashboard, the model benchmark, Zenodo accuracy (issue F1 0.89, request F1 0.86), the optional Gemini backup and the EXP-06 tuning tools.
 
 Added since (owner's phased brief, 4 Dec):
 - **Phase 0, data and speed.** JSON Lines import (IMP-47). Synthetic Brindlewick dataset, 10,000 + 600 records with exact ground truth, labelled synthetic everywhere (IMP-48; SYNTHETIC_ACCURACY.md). Concurrent model calls `ANALYSIS_CONCURRENCY` (IMP-49, **default 1 until the owner approves**). At 4: 10,000 records take 54.9 min instead of 154.8, and Evaluation takes 8.4 min instead of 16-20; Zenodo F1 is unchanged (PERFORMANCE.md). Compact CP-02 output was tried and dropped; flash attention was not measured.
 - **Phase 1, Priorities (IMP-50).** RICE scores for pain-point themes and request groups, computed from the current run, with every input's value, origin and reasons. Effort is an editable person-weeks estimate (default 2) kept as `score_inputs` history and audited. `GET /priorities` and `PUT …/effort`; Priorities page. No migration.
 - **Phase 2, PRDs (IMP-51).** CP-06 1.0.0 through the `generate_document` job. The model gets masked evidence only (E1…E10) and a facts block; uncited statements, unknown markers and numbers missing from the facts are rejected and retried. Saved drafts flag bad citations. Edits create new versions (with `base_version`); Markdown export. PRDs pages, and Generate PRD on Priorities and Insights. PRD_QUALITY.md: 3 of 3 drafts written in 13-17 s, all 42 markers valid.
+- **Phase 3, Roadmap (IMP-52).** `POST /roadmaps` places the top 12 priorities in Now, Next and Later by rank and lane capacity (6 person-weeks); `PATCH …/items/{id}` moves an item, kept and marked manual. Scores and efforts are read live. The board supports drag and drop, arrows and a lane menu, and links each card to its dossier (`/priorities?item=`) and PRD. Not built: dependencies, approval, export, roadmap-only effort, `base_version`.
 - Navigation: "Opportunities" is now Priorities (`/priorities`), "Documents" is now PRDs (`/prds`).
 
-Decisions (details in FOUNDATION_NOTES; **proposed** = needs design sign-off). Since Milestone 2: IMP-44 theme segmentation switch (off), IMP-45 Evidence Room design, IMP-46 cited phrases (CP-03 1.1.0), IMP-47 to IMP-51 above, all **proposed**. Milestone 2:
+Decisions (details in FOUNDATION_NOTES; **proposed** = needs design sign-off). Since Milestone 2: IMP-44 theme segmentation switch (off), IMP-45 Evidence Room design, IMP-46 cited phrases (CP-03 1.1.0), IMP-47 to IMP-52 above, all **proposed**. Milestone 2:
 - IMP-30 stored imports: files under `data/uploads/<ws>/<uuid>`, DR-10 as a warning, file-check endpoint (**proposed**), metrics import refused for now.
 - IMP-31 preprocessing stored in final state; Presidio + spaCy with own phone/PAN/name-cue recognisers; fail closed.
 - IMP-32 analysis runs as a fixed list of restartable steps; `/analysis` status endpoint (**proposed**).
@@ -83,17 +84,16 @@ Open findings:
 - F-14 masking removes the product's own name ("[NAME] crashes…") → proposed allow-list, needs owner approval.
 - Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
 
-Not built yet: CP-01, CP-05 and CP-07 to CP-10 (spam, summaries, assistant), the roadmap board, and their screens. Deferred: spam, sarcasm, language detection, metric imports, a second local fallback model.
+Not built yet: CP-01, CP-05 and CP-07 to CP-10 (spam, summaries, assistant) and their screens; roadmap dependencies, approval and export. Deferred: spam, sarcasm, language detection, metric imports, a second local fallback model.
 
 This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until the owner confirms); PostgreSQL 18.7 + pgvector 0.8.7 in WSL Ubuntu 24.04 (`dev-db.ps1 start`), `elucis_dev` at migration 0007, `elucis_test`; Ollama 0.40.4 with `qwen3:4b`, `qwen3:4b-instruct`, `qwen3-embedding:0.6b`; Node 22.23.5; power mode Best performance; user env `OLLAMA_NUM_PARALLEL=4`. `GEMINI_API_KEY` not set yet.
 
 ## Next tasks, in order
 
-1. Owner decisions: sign off IMP-44 to IMP-51; whether `ANALYSIS_CONCURRENCY` defaults to 4; F-14 (allow the workspace's product name through masking); whether an effort estimate carries over to the same theme in a later run (today it does not, because themes are new per run).
-2. Phase 3: roadmap board (Now/Next/Later, drag to reorder, saved per workspace in the existing `roadmaps`/`roadmap_items` tables, linking PRDs).
-3. Team labelling with `docs/evaluation/LABELLING_GUIDE.md`, then `scripts/tune_clustering.py` (IMP-40); change the job only after the owner approves.
-4. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
-5. The deferred stages (spam, language detection).
+1. Owner decisions: sign off IMP-44 to IMP-52; whether `ANALYSIS_CONCURRENCY` defaults to 4; F-14 (allow the workspace's product name through masking); whether an effort estimate carries over to the same theme in a later run (today it does not, because themes are new per run).
+2. Team labelling with `docs/evaluation/LABELLING_GUIDE.md`, then `scripts/tune_clustering.py` (IMP-40); change the job only after the owner approves.
+3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
+4. The deferred stages (spam, language detection); roadmap dependencies (API-71) if wanted.
 
 Decided follow-ups: when building SVC-14, measure keyword-search latency on realistic volume; if it misses the NFR target, add a SECURITY DEFINER search function with leak tests (F-06). Before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
 
