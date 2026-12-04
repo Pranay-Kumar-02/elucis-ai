@@ -20,7 +20,11 @@ import type {
   PrioritiesOut,
   PriorityKind,
   PriorityOut,
+  ProposeRoadmapIn,
   RecordDetailOut,
+  RoadmapLane,
+  RoadmapOut,
+  RoadmapSummaryOut,
   RequestOut,
   Role,
   SourceFileOut,
@@ -221,6 +225,34 @@ export const api = {
     }),
   /** A plain link: the browser downloads the Markdown with the session cookie. */
   documentExportUrl: (ws: string, id: string) => apiUrl(`/workspaces/${ws}/documents/${id}/export`),
+
+  // ---- roadmap (IMP-52)
+  roadmaps: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<RoadmapSummaryOut>>(`/workspaces/${ws}/roadmaps`, {
+      ...(signal && { signal }),
+    }),
+  roadmap: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<RoadmapOut>(`/workspaces/${ws}/roadmaps/${id}`, {
+      ...(signal && { signal }),
+      timeoutMs: 60_000,
+    }),
+  proposeRoadmap: (ws: string, body: ProposeRoadmapIn) =>
+    apiRequest<RoadmapOut>(`/workspaces/${ws}/roadmaps`, {
+      method: "POST",
+      body,
+      timeoutMs: 60_000,
+    }),
+  moveRoadmapItem: (
+    ws: string,
+    id: string,
+    itemId: string,
+    body: { lane: RoadmapLane; position: number },
+  ) =>
+    apiRequest<RoadmapOut>(`/workspaces/${ws}/roadmaps/${id}/items/${itemId}`, {
+      method: "PATCH",
+      body,
+      timeoutMs: 60_000,
+    }),
 
   // ---- feedback records (API-27)
   recordDetail: (ws: string, id: string, signal?: AbortSignal) =>

@@ -488,3 +488,48 @@ export interface DocumentEditIn {
   title: string;
   sections: { key: string; markdown: string }[];
 }
+
+// ---- Roadmap (IMP-52, proposed)
+export type RoadmapLane = "now" | "next" | "later" | "unscheduled";
+
+export interface RoadmapItemOut {
+  item_id: string;
+  opportunity_id: string;
+  kind: PriorityKind;
+  /** The theme or request group ID. */
+  source_id: string;
+  title: string;
+  position: number;
+  /** False when a later analysis replaced the item; score and rank are then null. */
+  in_current_run: boolean;
+  score: number | null;
+  rank: number | null;
+  record_count: number | null;
+  effort_weeks: number;
+  effort_origin: "person" | "default";
+  manual_position: boolean;
+  prd: { id: string; status: DocStatus } | null;
+}
+
+export interface RoadmapOut {
+  id: string;
+  name: string;
+  status: string;
+  capacity_per_lane_weeks: number;
+  created_at: string;
+  lanes: Record<RoadmapLane, RoadmapItemOut[]>;
+  lane_weeks: Record<RoadmapLane, number>;
+}
+
+export interface RoadmapSummaryOut {
+  id: string;
+  name: string;
+  created_at: string;
+  item_count: number;
+}
+
+export interface ProposeRoadmapIn {
+  name?: string;
+  capacity_per_lane_weeks?: number;
+  limit?: number;
+}

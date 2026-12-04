@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { EmptyState } from "@/components/layout/EmptyState";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
@@ -87,7 +87,9 @@ function PrioritiesView({
   data: PrioritiesOut;
   canEdit: boolean;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  // ?item=<id> opens that item's dossier (links from the roadmap).
+  const [selectedId, setSelectedId] = useState<string | null>(() => params.get("item"));
   const [all, setAll] = useState(false);
   const [openRecord, setOpenRecord] = useState<string | null>(null);
   const [moves, setMoves] = useState<Record<string, number>>({});
