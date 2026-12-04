@@ -1,0 +1,348 @@
+"""Priorities: every pain point and request group of the current run, scored with RICE and
+ranked (SVC-15; IMP-50, proposed). Reach, Impact and Confidence are computed when read from
+the stored run, the same way Insights figures are (IMP-35); only a person's Effort is stored,
+as a ``score_inputs`` row with origin ``person`` on the item's ``opportunities`` row, which is
+created the first time someone sets it. Changes never overwrite: the previous row is marked
+not current, so the history is kept (D07 §3.6).
+
+Call chain::
+
+    priorities(db, ctx)                    -> PrioritiesOut, ranked
+      stats.theme_stats / request_stats    -> counts, categories, sentiment (insights)
+      _sources / _efforts / ...            -> the remaining inputs
+      _item(...)                           -> one PriorityOut with every reason
+    set_effort(db, ctx, kind, id, weeks)   -> the rescored item
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import and_, func, select, update
+from sqlalchemy.orm import Session
+
+from elucis.core.errors import NotFoundError
+from elucis.db.models import (
+    AggregatedRequest,
+    FeedbackRecord,
+    Opportunity,
+    RecordClassification,
+    RequestMembership,
+    ScoreInput,
+    Theme,
+    ThemeMembership,
+    ThemeRunStats,
+)
+from elucis.modules.audit.recorder import record
+from elucis.modules.identity.context import WorkspaceContext
+from elucis.modules.insights import service as insights
+from elucis.modules.insights import stats
+from elucis.modules.insights.stats import GroupStats
+from elucis.modules.prioritisation import scoring
+from elucis.modules.prioritisation.schemas import (
+    EffortOut,
+    Kind,
+    PrioritiesOut,
+    PriorityOut,
+    ScoreInputOut,
+)
+from elucis.modules.prioritisation.scoring import DIVIDED_BY, TIMES, number, pct, weeks
+
+
+def _sources(
+    db: Session, ws: uuid.UUID, run_id: uuid.UUID, membership: Any, column: Any
+) -> dict[uuid.UUID, dict[str, int]]:
+    """Classified records per source type for every group of a membership table."""
+    fr, rc = FeedbackRecord, RecordClassification
+    rows = db.execute(
+        select(column, fr.source_type, func.count())
+        .select_from(membership)
+        .join(fr, and_(fr.workspace_id == membership.workspace_id, fr.id == membership.record_id))
+        .join(
+            rc,
+            and_(
+                rc.workspace_id == membership.workspace_id,
+                rc.analysis_run_id == membership.analysis_run_id,
+                rc.record_id == membership.record_id,
+            ),
+        )
+        .where(
+            membership.workspace_id == ws,
+            membership.analysis_run_id == run_id,
+            rc.status == "classified",
+        )
+        .group_by(column, fr.source_type)
+    ).all()
+    out: dict[uuid.UUID, dict[str, int]] = {}
+    for gid, source, n in rows:
+        out.setdefault(gid, {})[source] = int(n)
+    return out
+
+
+def _workspace_sources(db: Session, ws: uuid.UUID, run_id: uuid.UUID) -> int:
+    fr, rc = FeedbackRecord, RecordClassification
+    return int(
+        db.execute(
+            select(func.count(func.distinct(fr.source_type)))
+            .select_from(rc)
+            .join(fr, and_(fr.workspace_id == rc.workspace_id, fr.id == rc.record_id))
+            .where(rc.workspace_id == ws, rc.analysis_run_id == run_id, rc.status == "classified")
+        ).scalar_one()
+    )
+
+
+def _efforts(db: Session, ws: uuid.UUID) -> dict[uuid.UUID, tuple[float, datetime]]:
+    """Current person-set Effort per theme or request ID."""
+    o, si = Opportunity, ScoreInput
+    rows = db.execute(
+        select(func.coalesce(o.theme_id, o.request_id), si.value, si.created_at)
+        .join(si, and_(si.workspace_id == o.workspace_id, si.opportunity_id == o.id))
+        .where(
+            o.workspace_id == ws,
+            si.input_name == "effort",
+            si.framework.is_(None),
+            si.is_current,
+        )
+    ).all()
+    return {gid: (float(v), at) for gid, v, at in rows}
+
+
+def _item(
+    kind: Kind,
+    gid: uuid.UUID,
+    title: str,
+    s: GroupStats,
+    sources: dict[str, int],
+    *,
+    workspace_sources: int,
+    small: bool,
+    cited: int | None,
+    fallback_share: float | None,
+    effort: tuple[float, datetime] | None,
+) -> PriorityOut:
+    n = s.record_count
+    records = f"{n:,} record{'' if n == 1 else 's'}"
+    by_source = ", ".join(f"{k.replace('_', ' ')} {v:,}" for k, v in sorted(sources.items()))
+    identity = (
+        f"{s.known_customers:,} known customers; {s.unknown_identity_records:,} records "
+        "without a customer ID."
+        if s.known_customers
+        else "No customer IDs in this data, so records are counted."
+    )
+    reach = ScoreInputOut(
+        value=n,
+        label=records,
+        origin="data",
+        reasons=[f"{records} across {len(sources)} source types ({by_source}).", identity],
+    )
+    imp = scoring.impact(s.categories, s.sentiment)
+    conf = scoring.confidence(
+        records=n,
+        small=small,
+        top_label_share=max(s.categories.values(), default=0) / n if n else 0.0,
+        cited=cited,
+        fallback_share=fallback_share,
+        sources=len(sources),
+        workspace_sources=workspace_sources,
+    )
+    if effort:
+        effort_value, set_at = effort
+        effort_out = EffortOut(
+            value=effort_value,
+            label=weeks(effort_value),
+            origin="person",
+            reasons=["Estimated by a person, in person-weeks."],
+            set_at=set_at,
+        )
+    else:
+        effort_value = scoring.DEFAULT_EFFORT_WEEKS
+        effort_out = EffortOut(
+            value=effort_value,
+            label=weeks(effort_value),
+            origin="default",
+            reasons=[f"Default of {weeks(effort_value)} until someone estimates it."],
+            set_at=None,
+        )
+    score = scoring.rice(n, imp.value, conf.value, effort_value)
+    return PriorityOut(
+        kind=kind,
+        id=gid,
+        title=title,
+        rank=0,
+        score=score,
+        formula=(
+            f"{records} {TIMES} {number(imp.value)} ({imp.label}) {TIMES} {pct(conf.value)} "
+            f"{DIVIDED_BY} {weeks(effort_value)} = {number(score)}"
+        ),
+        record_count=n,
+        known_customers=s.known_customers,
+        sources=sources,
+        trend=s.trend,  # type: ignore[arg-type]
+        reach=reach,
+        impact=ScoreInputOut(
+            value=imp.value, label=imp.label, origin="data", reasons=list(imp.reasons)
+        ),
+        confidence=ScoreInputOut(
+            value=conf.value, label=conf.label, origin="data", reasons=list(conf.reasons)
+        ),
+        effort=effort_out,
+    )
+
+
+def priorities(db: Session, ctx: WorkspaceContext) -> PrioritiesOut:
+    ws = ctx.workspace_id
+    run = insights._run(db, ws, None)
+    if run is None:
+        return PrioritiesOut(
+            run_id=None,
+            run_finished_at=None,
+            default_effort_weeks=scoring.DEFAULT_EFFORT_WEEKS,
+            items=[],
+        )
+    tm, rm = ThemeMembership, RequestMembership
+    workspace_sources = _workspace_sources(db, ws, run.id)
+    efforts = _efforts(db, ws)
+    items: list[PriorityOut] = []
+
+    theme_stats = stats.theme_stats(db, ws, run.id)
+    theme_sources = _sources(db, ws, run.id, tm, tm.theme_id)
+    for theme, cited in db.execute(
+        select(Theme, ThemeRunStats.cited_record_ids)
+        .outerjoin(
+            ThemeRunStats,
+            and_(
+                ThemeRunStats.workspace_id == Theme.workspace_id,
+                ThemeRunStats.theme_id == Theme.id,
+                ThemeRunStats.analysis_run_id == run.id,
+            ),
+        )
+        .where(Theme.workspace_id == ws, Theme.first_run_id == run.id)
+    ).all():
+        s = theme_stats.get(theme.id)
+        if s is None or not s.pain_point:
+            continue
+        items.append(
+            _item(
+                "theme",
+                theme.id,
+                theme.name,
+                s,
+                theme_sources.get(theme.id, {}),
+                workspace_sources=workspace_sources,
+                small=theme.size_class == "small",
+                cited=len(cited or []),
+                fallback_share=None,
+                effort=efforts.get(theme.id),
+            )
+        )
+
+    request_stats = stats.request_stats(db, ws, run.id)
+    request_sources = _sources(db, ws, run.id, rm, rm.request_id)
+    fallback = {
+        gid: (int(low), int(total))
+        for gid, low, total in db.execute(
+            select(rm.request_id, func.count().filter(rm.low_confidence), func.count())
+            .where(rm.workspace_id == ws, rm.analysis_run_id == run.id)
+            .group_by(rm.request_id)
+        ).all()
+    }
+    for request in db.execute(
+        select(AggregatedRequest).where(
+            AggregatedRequest.workspace_id == ws, AggregatedRequest.first_run_id == run.id
+        )
+    ).scalars():
+        s = request_stats.get(request.id)
+        if s is None or not s.record_count:
+            continue
+        low, total = fallback.get(request.id, (0, 0))
+        items.append(
+            _item(
+                "request",
+                request.id,
+                request.title,
+                s,
+                request_sources.get(request.id, {}),
+                workspace_sources=workspace_sources,
+                small=False,
+                cited=None,
+                fallback_share=low / total if total else 0.0,
+                effort=efforts.get(request.id),
+            )
+        )
+
+    items.sort(key=lambda i: (-i.score, i.effort.value, -i.record_count, i.title, str(i.id)))
+    for rank, item in enumerate(items, start=1):
+        item.rank = rank
+    return PrioritiesOut(
+        run_id=run.id,
+        run_finished_at=run.finished_at,
+        default_effort_weeks=scoring.DEFAULT_EFFORT_WEEKS,
+        items=items,
+    )
+
+
+def _find(out: PrioritiesOut, kind: Kind, item_id: uuid.UUID) -> PriorityOut:
+    found = next((i for i in out.items if i.kind == kind and i.id == item_id), None)
+    if found is None:
+        raise NotFoundError("The item was not found among the current priorities.")
+    return found
+
+
+def set_effort(
+    db: Session, ctx: WorkspaceContext, kind: Kind, item_id: uuid.UUID, value: float | None
+) -> PriorityOut:
+    """Set (or clear, with None) a person's Effort estimate; returns the rescored item."""
+    ws = ctx.workspace_id
+    current = _find(priorities(db, ctx), kind, item_id)
+    column = Opportunity.theme_id if kind == "theme" else Opportunity.request_id
+    opportunity = db.execute(
+        select(Opportunity).where(Opportunity.workspace_id == ws, column == item_id)
+    ).scalar_one_or_none()
+    if opportunity is None:
+        opportunity = Opportunity(
+            workspace_id=ws,
+            source_kind=kind,
+            theme_id=item_id if kind == "theme" else None,
+            request_id=item_id if kind == "request" else None,
+            title=current.title,
+        )
+        db.add(opportunity)
+        db.flush()
+    si = ScoreInput
+    db.execute(
+        update(si)
+        .where(
+            si.workspace_id == ws,
+            si.opportunity_id == opportunity.id,
+            si.input_name == "effort",
+            si.framework.is_(None),
+            si.is_current,
+        )
+        .values(is_current=False, superseded_at=func.now())
+    )
+    if value is not None:
+        db.add(
+            ScoreInput(
+                workspace_id=ws,
+                opportunity_id=opportunity.id,
+                framework=None,
+                input_name="effort",
+                value=Decimal(str(value)),
+                origin="person",
+                set_by=ctx.principal.user_id,
+            )
+        )
+    db.flush()
+    record(
+        db,
+        action="opportunity.effort_set" if value is not None else "opportunity.effort_cleared",
+        workspace_id=ws,
+        actor_user_id=ctx.principal.user_id,
+        target_type="opportunity",
+        target_id=opportunity.id,
+        ip=ctx.principal.ip,
+    )
+    return _find(priorities(db, ctx), kind, item_id)

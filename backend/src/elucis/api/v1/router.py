@@ -15,6 +15,7 @@ from elucis.modules.identity import router as identity
 from elucis.modules.imports import router as imports
 from elucis.modules.ingestion import router as ingestion_dev
 from elucis.modules.insights import router as insights
+from elucis.modules.prioritisation import router as prioritisation
 
 API_PREFIX = "/api/v1"
 
@@ -27,6 +28,7 @@ def build_router(settings: Settings) -> APIRouter:
     router.include_router(imports.router)
     router.include_router(analysis.router)
     router.include_router(insights.router)
+    router.include_router(prioritisation.router)
     router.include_router(feedback.router)
     if settings.enable_dev_endpoints and not settings.is_production:
         # Development-only, but still behind sign-in (FR-AUTH-02, IMP-28).
