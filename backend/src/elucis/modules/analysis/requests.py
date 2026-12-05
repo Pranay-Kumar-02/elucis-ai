@@ -34,7 +34,7 @@ from elucis.db.models import (
 )
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.context import RunContext
-from elucis.modules.analysis.embedding import embed_texts
+from elucis.modules.analysis.embedding import embed_with_retries
 from elucis.modules.analysis.tasks import (
     OutputRuleError,
     TaskContext,
@@ -167,7 +167,7 @@ def requests_step(ctx: JobContext, run: RunContext) -> None:
             [
                 v
                 for start in range(0, len(asks), 64)
-                for v in embed_texts(run.gateway, asks[start : start + 64], log)
+                for v in embed_with_retries(run.gateway, asks[start : start + 64], log)
             ]
         )
         labels = group_asks(vectors)

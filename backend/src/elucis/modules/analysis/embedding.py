@@ -152,15 +152,28 @@ def embed_step(ctx: JobContext, run: RunContext) -> None:
             queue.checkpoint(ctx.job, {"step": "embed"}, {"step": "embed", "embedded": done})
 
 
-def _embed_with_fallback(
-    gateway: ModelGateway, texts: list[str], log: Any
-) -> list[list[float] | None]:
-    for attempt in range(1, EMBED_RETRIES + 2):  # first try plus two retries
+def embed_with_retries(gateway: ModelGateway, texts: list[str], log: Any) -> list[list[float]]:
+    """``embed_texts`` with the first try plus two retries (DR-38); every attempt is logged.
+    The last error is raised if all fail. Used for record batches and for request asks, where
+    the local runner can drop a call (an "unexpected EOF" seen on a 10,000-record run)."""
+    for attempt in range(1, EMBED_RETRIES + 2):
         try:
-            return list(embed_texts(gateway, texts, log, attempt))
+            return embed_texts(gateway, texts, log, attempt)
         except EmbedErrors as exc:
             log(texts, _outcome(exc), attempt)
             logger.warning("embedding batch failed", extra={"attempt": attempt})
+            if attempt == EMBED_RETRIES + 1:
+                raise
+    raise AssertionError("unreachable")
+
+
+def _embed_with_fallback(
+    gateway: ModelGateway, texts: list[str], log: Any
+) -> list[list[float] | None]:
+    try:
+        return list(embed_with_retries(gateway, texts, log))
+    except EmbedErrors:
+        pass
     out: list[list[float] | None] = []
     unavailable = 0
     for text in texts:  # one by one, so one bad record cannot sink the batch

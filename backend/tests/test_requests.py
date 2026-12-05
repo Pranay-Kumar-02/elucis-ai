@@ -10,8 +10,10 @@ import numpy as np
 import pytest
 from sqlalchemy import Engine
 
+from elucis.ai.ollama import InvalidModelOutputError
 from elucis.ai.prompts import Cp04Out
 from elucis.core.config import Settings
+from elucis.modules.analysis.embedding import embed_with_retries
 from elucis.modules.analysis.requests import ask_rules, cut_words, group_asks, is_candidate
 from elucis.modules.analysis.tasks import OutputRuleError
 from tests.fakes import FakeGateway, fake_vector
@@ -113,3 +115,64 @@ def test_without_a_valid_ask_the_text_is_used_and_marked_low_confidence(
     assert len(rows) == 12 and all(r.low_confidence for r in rows)
     assert all(r.canonical_ask.startswith("Please add dark mode") for r in rows)
     assert all(len(r.canonical_ask.split()) <= 12 for r in rows)
+
+
+class DroppingAskEmbeds(FakeGateway):
+    """Drops the first ``drops`` embedding calls made after CP-04, i.e. the request asks', as
+    the local runner did once on a 10,000-record run ("unexpected EOF")."""
+
+    def __init__(self, drops: int) -> None:
+        super().__init__()
+        self.drops = drops
+
+    def embed(self, texts: list[str], **kwargs: Any) -> Any:
+        if "Cp04Out" in self.chat_calls and self.drops > 0:
+            self.drops -= 1
+            raise InvalidModelOutputError("HTTP 400: error reading embed response: unexpected EOF")
+        return super().embed(texts, **kwargs)
+
+
+@pytest.mark.db
+def test_a_dropped_ask_embedding_is_retried_twice_before_the_step_fails(
+    analysed: dict[str, Any],  # noqa: F811
+    worker_engine: Engine,
+    owner_engine: Engine,
+    api_settings: Settings,
+) -> None:
+    """DR-38 for request asks: two failures are retried and the run still succeeds, with every
+    attempt recorded; a third failure is not hidden (the step fails and the job retries)."""
+    owner, ws = analysed["owner"], analysed["ws"]
+    run_id = _run(owner, ws)
+    gateway = DroppingAskEmbeds(drops=2)
+    _work(worker_engine, api_settings, gateway)
+    assert gateway.drops == 0
+    run = owner.call("GET", f"/workspaces/{ws}/analysis-runs/{run_id}").json()
+    assert run["status"] == "succeeded"
+    members = _rows(
+        owner_engine,
+        ws,
+        "SELECT count(*) AS n FROM request_memberships WHERE analysis_run_id = :r",
+        r=uuid.UUID(run_id),
+    )
+    assert members[0].n == 12
+    attempts = _rows(
+        owner_engine,
+        ws,
+        "SELECT attempt, outcome FROM llm_call_records WHERE call_id = 'EMBED'"
+        " AND outcome <> 'ok' ORDER BY attempt",
+    )
+    assert [(a.attempt, a.outcome) for a in attempts] == [
+        (1, "invalid_output"),
+        (2, "invalid_output"),
+    ]
+
+
+def test_embed_with_retries_raises_after_the_first_try_and_two_retries() -> None:
+    gateway = FakeGateway(bad=frozenset({"bad"}))
+    logged: list[tuple[str, int]] = []
+    with pytest.raises(InvalidModelOutputError):
+        embed_with_retries(
+            gateway, ["bad"], lambda _t, outcome, attempt, *_: logged.append((outcome, attempt))
+        )
+    assert gateway.calls == 3
+    assert logged == [("invalid_output", 1), ("invalid_output", 2), ("invalid_output", 3)]
