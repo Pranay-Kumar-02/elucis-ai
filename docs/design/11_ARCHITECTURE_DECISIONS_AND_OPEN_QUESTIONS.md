@@ -717,7 +717,7 @@ B-01 to B-06 are carried over from the SRS (§14.1) and Mentor Summary; AR-01 an
 | AR-06 | Is a classification cascade (trained classifier plus LLM) acceptable, or must every label come from the LLM? | Cascade, if EXP-09 shows no quality loss |
 | AR-07 | Is citing a single critical report as "an individual report" acceptable (CR-03)? | Yes |
 | AR-08 | What evaluation targets do you expect after the Milestone 2 baseline? | Baseline plus an improvement goal agreed then (SRS §11.3) |
-| AR-09 | Is the compact UI scope in doc 12 (12 screens, one shared evidence viewer) appropriate for the internship? | Yes |
+| AR-09 | Is the compact UI scope in doc 12 (12 screens, one shared evidence viewer) appropriate for the first release? | Yes |
 | AR-10 | Is the RICE Confidence rubric (standard levels, project-specific suggestion rubric, PM override) acceptable? | Yes (ADR-18) |
 
 ## 10. Alternatives considered and rejected (summary)

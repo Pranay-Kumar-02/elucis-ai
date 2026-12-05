@@ -7,6 +7,7 @@ Elucis AI (**E**vidence-**L**ed **U**nified **C**ustomer **I**ntelligence **S**y
 - Requirements: `docs/requirements/SRS_v1.0.md` (IDs like FR-ING-01, DR-07, NFR-07, A-05).
 - Design: `docs/design/00`–`12` (D01–D12). D07 = database schema, D09 = API contracts, D12 = UI.
 - Implementation decisions and open findings: `docs/architecture/FOUNDATION_NOTES.md` (IMP-01…IMP-40, F-01…F-12). Record every new decision the design does not make here, and mark additions to the design as **proposed**.
+- The SRS and design files are public copies with programme, codes and team names removed; the originals are in `docs/private/` (git-ignored, never commit). Earlier commits still hold the originals; history is not rewritten.
 - Pinned versions: `docs/VERSIONS.md`. Windows setup: `docs/setup/WINDOWS_SETUP.md`.
 
 Follow the SRS and design. Do not silently change a design decision or the stack; explain the trade-off and ask first.
@@ -92,10 +93,9 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 
 ## Next tasks, in order
 
-1. Owner decision: the SRS and design documents under `docs/` still carry the original programme and team names; decide whether to redact them. Author names in existing git history cannot be changed (no history rewrites).
-2. Team labelling with `docs/evaluation/LABELLING_GUIDE.md`, then `scripts/tune_clustering.py` (IMP-40); change the job only after the owner approves.
-3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
-4. The deferred stages (spam, language detection); roadmap dependencies (API-71) if wanted.
+1. Team labelling with `docs/evaluation/LABELLING_GUIDE.md`, then `scripts/tune_clustering.py` (IMP-40); change the job only after the owner approves.
+2. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
+3. The deferred stages (spam, language detection); roadmap dependencies (API-71) if wanted.
 
 Decided follow-ups: when building SVC-14, measure keyword-search latency on realistic volume; if it misses the NFR target, add a SECURITY DEFINER search function with leak tests (F-06). Before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
 

@@ -1,6 +1,6 @@
 # AI Product Manager Copilot · System Design Package
 
-Infosys Springboard Virtual Internship 7.0 · Batch 5 · Project #Z-5-1 · Group 2 (Varshini, Lalitha, Monika, Pranay, Prasunabhika)
+Public copy: programme, project codes and team names removed on 5 Dec 2026.
 Version 1.2 · 23 November 2026 (submission pass, doc 11 §11) · **Design for mentor review. Not implemented, not tested, not mentor-approved.**
 
 This package describes how the system in the Final SRS v1.0 will be built. It contains no production code, migrations or deployment. The canonical processing order is defined once, in doc 06 §1.

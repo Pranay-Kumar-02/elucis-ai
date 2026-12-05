@@ -236,7 +236,7 @@ Reference laptop: Intel i7-13700HX, RTX 4060 Laptop GPU with 8 GB VRAM, 16 GB RA
 
 ## 10. Team ownership and implementation sequence
 
-Ownership below is a **proposal** for the five members (Varshini, Lalitha, Monika, Pranay, Prasunabhika) to assign among themselves; it follows module boundaries so each person can work and test independently.
+Ownership below is a **proposal** for the five team members to assign among themselves; it follows module boundaries so each person can work and test independently.
 
 | Area | Proposed owner | Modules and services |
 |---|---|---|

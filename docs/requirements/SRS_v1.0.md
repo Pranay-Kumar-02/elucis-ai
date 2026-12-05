@@ -4,8 +4,8 @@
 | Item | Detail |
 |---|---|
 | Project | AI Product Manager Copilot: AI-driven product assistant based on customer feedback, with a planning and requirements generation workspace |
-| Programme | Infosys Springboard Virtual Internship |
-| Team | Group 2, as assigned in the mentor session (Varshini, Lalitha, Monika, Pranay, Prasunabhika; spellings taken from an auto-generated transcript, to be confirmed) |
+| Team | The project team of five |
+| Public copy | Programme, project codes and team names removed on 5 Dec 2026 |
 | Document | Final SRS, version 1.0 (supersedes draft 0.1) |
 | Date | 20 November 2026 |
 | Status | Ready for mentor review. **Not approved by the mentor.** |
@@ -63,7 +63,7 @@ PMs receive a constant flood of reviews, tickets, feature requests, analytics, s
 
 | Audience | Use of this document |
 |---|---|
-| Mentor (Infosys) | Review, challenge and approve the requirements |
+| Mentor | Review, challenge and approve the requirements |
 | Project team | Basis for design, implementation, testing and the demo |
 | Evaluators | Check completeness against the brief |
 
@@ -97,7 +97,7 @@ PMs receive a constant flood of reviews, tickets, feature requests, analytics, s
 
 | ID | Source | What it contributes |
 |---|---|---|
-| SRC-1 | Infosys project brief, "AI Product Manager Copilot: Project Brief for Student Teams" | Product purpose, the ten modules, quality expectations, seven design questions, success and evaluation criteria, milestones |
+| SRC-1 | Project brief, "AI Product Manager Copilot: Project Brief" | Product purpose, the ten modules, quality expectations, seven design questions, success and evaluation criteria, milestones |
 | SRC-2 | Mentor meeting transcript (auto-generated; some passages are garbled and are not used) | SRS as first deliverable in Markdown; requirement analysis before design; entry point and flow; LLM calls and post-call handling; database schema; data pipeline (import, cleaning, noise filtering, preprocessing, normalisation, categorisation); AI agent architecture; MCP with Jira for user stories; group working; Milestone 1 ends on Friday |
 | SRC-3 | Team constraints stated by the team lead in planning discussions | Local-first execution on the reference laptop; no mandatory paid AI services or API keys; preference for no LLM orchestration framework, which the team reports was advised by the mentor verbally. This advice does not appear in SRC-2, so it is listed for confirmation (B-04) |
 
@@ -136,7 +136,7 @@ PMs receive a constant flood of reviews, tickets, feature requests, analytics, s
 | Must | Part of the minimum end-to-end product that satisfies SC-01 to SC-06. Built first. |
 | Should | Adds the depth that evaluation rewards (accuracy, explanation, robustness). Built after the Must items of the same module. |
 | Could | Valuable if time remains. |
-| Future | Recorded so it is not lost; not planned for the internship. |
+| Future | Recorded so it is not lost; not planned for the first release. |
 
 Every one of the ten modules has Must requirements, so all ten appear in the final product, at different depths, as the brief advises (SRC-1 §8). Priorities are team proposals for mentor approval (B-02).
 

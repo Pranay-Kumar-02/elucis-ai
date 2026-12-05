@@ -1,6 +1,6 @@
 # 00 · Design Overview
 
-AI Product Manager Copilot · Infosys Springboard Virtual Internship 7.0 · Batch 5 · Project #Z-5-1 · Group 2
+AI Product Manager Copilot (working title) · public copy, programme and team details removed
 Version 1.2 · 23 November 2026 (submission pass; change log in doc 11 §11) · **Design for mentor review. Not implemented, not tested, not mentor-approved.**
 
 ## 1. Purpose and scope
