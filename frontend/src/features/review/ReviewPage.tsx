@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { categoryLabels } from "@/features/analysis/queries";
 import { formatDay } from "@/features/imports/labels";
 import {
+  DISAGREES,
   formatAgreement,
   useReviewItem,
   useReviewQueue,
@@ -62,11 +63,16 @@ function Kbd({ children }: { children: string }) {
   );
 }
 
+function disagrees(model: ModelLabelOut): boolean {
+  return model.disagreement !== null && model.disagreement > DISAGREES;
+}
+
 export function ReviewPage() {
   const { active } = useActiveWorkspace();
   const [filters, setFilters] = useState<ReviewFilters>({
     category: "",
     method: "",
+    disagreement: "",
     status: "open",
   });
   const [selected, setSelected] = useState<string | null>(null);
@@ -80,7 +86,7 @@ export function ReviewPage() {
   const header = (
     <PageHeader
       title="Review"
-      description="Check the labels the analysis gave, least certain first. Your labels are kept apart from the model's, and no new analysis overwrites them."
+      description="Check the labels the analysis gave: first where the fast classifier disagrees on issue or request, then the least certain. Your labels are kept apart from the model's, and no new analysis overwrites them."
       meta={
         first?.run_id
           ? `${first.reviewed.toLocaleString()} of ${first.total.toLocaleString()} reviewed`
@@ -208,6 +214,23 @@ export function ReviewPage() {
             <option value="classifier">Fast classifier</option>
           </NativeSelect>
         </div>
+        <div className="w-56">
+          <Label htmlFor="review-disagreement">Disagreement</Label>
+          <NativeSelect
+            id="review-disagreement"
+            value={filters.disagreement}
+            onChange={(e) => {
+              setFilters({
+                ...filters,
+                disagreement: e.target.value as ReviewFilters["disagreement"],
+              });
+            }}
+          >
+            <option value="">Any</option>
+            <option value="issue_request">On issue or request</option>
+            <option value="sentiment">On sentiment only</option>
+          </NativeSelect>
+        </div>
         <div className="w-44">
           <Label htmlFor="review-status">Show</Label>
           <NativeSelect
@@ -246,7 +269,7 @@ export function ReviewPage() {
             }
             description={
               first.total === 0
-                ? "Choose another category or method."
+                ? "Choose another category, method or disagreement."
                 : "Change what the queue shows to see other records."
             }
           />
@@ -277,6 +300,9 @@ export function ReviewPage() {
                           ? `${formatAgreement(item.model.agreement) ?? ""} confident`
                           : "No score"}
                       </span>
+                      {disagrees(item.model) && (
+                        <Badge variant="warning">Classifier disagrees</Badge>
+                      )}
                       {item.human && (
                         <Badge variant="success">
                           <UserCheck aria-hidden /> Reviewed by a person
@@ -482,12 +508,20 @@ function ReviewDetail({
             {formatAgreement(model.agreement) ? (
               <>
                 <strong>{formatAgreement(model.agreement)}</strong>, how sure the calibrated
-                classifier is of this label. Low means it would have chosen differently.
+                classifier is of this category. Low means it would have chosen differently.
               </>
             ) : (
               "not measured for this analysis."
             )}
           </li>
+          {disagrees(model) && (
+            <li>
+              <strong>The fast classifier disagrees on issue or request.</strong>{" "}
+              {why.classifier_issue !== null && why.classifier_request !== null
+                ? `It gives ${formatAgreement(why.classifier_issue) ?? ""} that this is an issue and ${formatAgreement(why.classifier_request) ?? ""} that it is a feature request.`
+                : "Check those two first."}
+            </li>
+          )}
           {classifier && (
             <li>
               The classifier&apos;s top choices:{" "}

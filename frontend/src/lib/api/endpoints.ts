@@ -290,6 +290,7 @@ export function reviewQuery(filters: ReviewFilters, offset: number): string {
   });
   if (filters.category) params.set("category", filters.category);
   if (filters.method) params.set("method", filters.method);
+  if (filters.disagreement) params.set("disagreement", filters.disagreement);
   return params.toString();
 }
 

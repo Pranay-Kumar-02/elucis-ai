@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { formatAgreement } from "@/features/review/queries";
 import type { ReviewDetailOut, ReviewItemOut, ReviewQueueOut } from "@/lib/api/types";
 import {
   healthyResponse,
@@ -26,6 +27,8 @@ function item(n: number, over: Partial<ReviewItemOut> = {}): ReviewItemOut {
       sentiment: "negative",
       method: "llm",
       agreement: 0.2 * n,
+      disagreement: 0.1,
+      sentiment_agreement: 0.8,
       is_issue: true,
       is_request: false,
     },
@@ -60,6 +63,8 @@ function detail(source: ReviewItemOut): ReviewDetailOut {
         ],
         sentiment: [{ value: "negative", probability: 0.9 }],
       },
+      classifier_issue: 0.93,
+      classifier_request: 0.02,
     },
     history: source.human ? [source.human] : [],
   };
@@ -96,7 +101,7 @@ function handlers(saved: unknown[] = []) {
 }
 
 describe("Review (IMP-59)", () => {
-  it("lists the least certain labels first and explains how each was labelled", async () => {
+  it("lists the queue in the server's order and explains how each was labelled", async () => {
     mockFetch(handlers());
     await renderSignedIn("/review");
     expect(await screen.findByText("1 of 3 reviewed")).toBeVisible();
@@ -168,6 +173,42 @@ describe("Review (IMP-59)", () => {
         true,
       );
     });
+  });
+
+  it("flags classifier disagreements and filters on them", async () => {
+    const disagreeing = item(1, {
+      model: { ...item(1).model, agreement: 0.0004, disagreement: 0.91 },
+    });
+    const fetch = mockFetch({
+      ...handlers(),
+      [`${WS}/review`]: () => json({ ...queue, items: [disagreeing, item(2)] }),
+      [`${WS}/review/r1`]: () => json(detail(disagreeing)),
+    });
+    await renderSignedIn("/review");
+    const list = await screen.findByRole("region", { name: "Records to review" });
+    const [first, second] = within(list).getAllByRole("button");
+    if (!first || !second) throw new Error("expected two queue rows");
+    expect(within(first).getByText("Classifier disagrees")).toBeVisible();
+    expect(within(first).getByText("<1% confident")).toBeVisible();
+    expect(within(second).queryByText("Classifier disagrees")).toBeNull();
+    const panel = await screen.findByRole("region", { name: "Record under review" });
+    expect(
+      await within(panel).findByText(/93% that this is an issue and 2% that it is a feature/),
+    ).toBeVisible();
+    await userEvent.selectOptions(screen.getByLabelText("Disagreement"), "sentiment");
+    await waitFor(() => {
+      const urls = fetch.mock.calls.map(([input]) =>
+        typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+      );
+      expect(urls.some((u) => u.includes("disagreement=sentiment"))).toBe(true);
+    });
+  });
+
+  it("never rounds a small probability down to 0%", () => {
+    expect(formatAgreement(0.0004)).toBe("<1%");
+    expect(formatAgreement(0)).toBe("0%");
+    expect(formatAgreement(0.006)).toBe("1%");
+    expect(formatAgreement(null)).toBeNull();
   });
 
   it("lets Viewers read the queue but not save labels", async () => {

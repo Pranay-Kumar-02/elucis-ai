@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import numpy as np
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, case, exists, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -48,6 +48,7 @@ from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.review.schemas import (
     Alternative,
+    Disagreement,
     HumanLabelOut,
     LabelIn,
     Method,
@@ -81,7 +82,16 @@ def _newest_labels(ws: uuid.UUID) -> Any:
     )
 
 
-def _base(ws: uuid.UUID, run_id: uuid.UUID, category: str | None, method: Method | None) -> Any:
+DISAGREES = 0.5  # above this the classifier and the label disagree on issue or request
+
+
+def _base(
+    ws: uuid.UUID,
+    run_id: uuid.UUID,
+    category: str | None,
+    method: Method | None,
+    disagreement: Disagreement | None = None,
+) -> Any:
     rc, fr = RecordClassification, FeedbackRecord
     in_request = exists().where(
         RequestMembership.workspace_id == ws,
@@ -97,7 +107,24 @@ def _base(ws: uuid.UUID, run_id: uuid.UUID, category: str | None, method: Method
         query = query.where(rc.category == category)
     if method:
         query = query.where(rc.method == method)
+    if disagreement == "issue_request":
+        query = query.where(rc.classifier_disagreement > DISAGREES)
+    elif disagreement == "sentiment":  # issue and request agree; only the sentiment differs
+        query = query.where(
+            rc.classifier_disagreement <= DISAGREES, rc.classifier_sentiment_agreement < 0.5
+        )
     return query
+
+
+def _order(rc: type[RecordClassification]) -> tuple[Any, ...]:
+    """Issue or request disagreements first, strongest first; then the rest by the
+    classifier's probability for the category, lowest first. Sentiment never orders."""
+    strong = case((rc.classifier_disagreement > DISAGREES, rc.classifier_disagreement))
+    return (
+        strong.desc().nulls_last(),
+        rc.classifier_agreement.asc().nulls_last(),
+        rc.record_id,
+    )
 
 
 def _model(rc: RecordClassification, in_request: bool) -> ModelLabelOut:
@@ -106,6 +133,8 @@ def _model(rc: RecordClassification, in_request: bool) -> ModelLabelOut:
         sentiment=rc.sentiment,
         method=rc.method,
         agreement=rc.classifier_agreement,
+        disagreement=rc.classifier_disagreement,
+        sentiment_agreement=rc.classifier_sentiment_agreement,
         is_issue=rc.category in ISSUE_CATEGORIES,
         is_request=bool(in_request),
     )
@@ -117,23 +146,24 @@ def queue(
     *,
     category: str | None = None,
     method: Method | None = None,
+    disagreement: Disagreement | None = None,
     status: Status = "open",
     limit: int = 25,
     offset: int = 0,
 ) -> ReviewQueueOut:
-    """Classified records of the current run, lowest classifier agreement first."""
+    """Classified records of the current run, in review order (``_order``)."""
     ws = ctx.workspace_id
     run_id = _current_run(db, ws)
     if run_id is None:
         return ReviewQueueOut(run_id=None, items=[], total=0, reviewed=0, next_offset=None)
-    base = _base(ws, run_id, category, method).subquery()
+    base = _base(ws, run_id, category, method, disagreement).subquery()
     labels = _newest_labels(ws)
     counts = db.execute(
         select(func.count(), func.count(labels.c.version))
         .select_from(base)
         .outerjoin(labels, labels.c.record_id == base.c.record_id)
     ).one()
-    query = _base(ws, run_id, category, method).add_columns(
+    query = _base(ws, run_id, category, method, disagreement).add_columns(
         labels.c.version,
         labels.c.category.label("h_category"),
         labels.c.sentiment.label("h_sentiment"),
@@ -150,9 +180,7 @@ def queue(
         query = query.where(labels.c.version.is_not(None))
     rc = RecordClassification
     rows = db.execute(
-        query.order_by(rc.classifier_agreement.asc().nulls_last(), rc.record_id)
-        .limit(min(limit, PAGE_MAX) + 1)
-        .offset(offset)
+        query.order_by(*_order(rc)).limit(min(limit, PAGE_MAX) + 1).offset(offset)
     ).all()
     page = rows[: min(limit, PAGE_MAX)]
     return ReviewQueueOut(
@@ -288,12 +316,18 @@ def _why(db: Session, ws: uuid.UUID, run_id: uuid.UUID, rc: RecordClassification
     ).scalar_one_or_none()
     scorer = shipped()
     classifier = None
+    p_issue = p_request = None
     if vector is not None and scorer.embedding_model == CURRENT_EMBEDDING_MODEL:
-        top = scorer.top(np.asarray(vector, dtype=np.float32))
+        x = np.asarray(vector, dtype=np.float32)
+        top = scorer.top(x)
         classifier = {
             name: [Alternative(value=v, probability=round(p, 4)) for v, p in pairs]
             for name, pairs in top.items()
         }
+        scores = scorer.review_scores(
+            x[None, :], [(rc.category or "other", rc.sentiment or "neutral")]
+        )[0]
+        p_issue, p_request = round(scores.issue, 4), round(scores.request, 4)
     return WhyOut(
         method=rc.method,
         model=model,
@@ -303,6 +337,8 @@ def _why(db: Session, ws: uuid.UUID, run_id: uuid.UUID, rc: RecordClassification
         theme_name=theme,
         request_title=request,
         classifier=classifier,
+        classifier_issue=p_issue,
+        classifier_request=p_request,
     )
 
 

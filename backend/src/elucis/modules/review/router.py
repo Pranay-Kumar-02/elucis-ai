@@ -10,6 +10,7 @@ from elucis.ai.prompts import Category
 from elucis.api.auth import DbDep, EditorDep, ViewerDep
 from elucis.modules.review import service
 from elucis.modules.review.schemas import (
+    Disagreement,
     LabelIn,
     Method,
     ReviewDetailOut,
@@ -20,19 +21,31 @@ from elucis.modules.review.schemas import (
 router = APIRouter(prefix="/workspaces/{ws}", tags=["review"])
 
 
-@router.get("/review", summary="Labels of the latest analysis, least certain first")
+@router.get(
+    "/review",
+    summary="Labels of the latest analysis: issue or request disagreements first, then the "
+    "least certain",
+)
 def review_queue(
     *,
     ctx: ViewerDep,
     db: DbDep,
     category: Category | None = None,
     method: Method | None = None,
+    disagreement: Disagreement | None = None,
     status: Status = "open",
     limit: int = Query(default=25, ge=1, le=service.PAGE_MAX),
     offset: int = Query(default=0, ge=0),
 ) -> ReviewQueueOut:
     return service.queue(
-        db, ctx, category=category, method=method, status=status, limit=limit, offset=offset
+        db,
+        ctx,
+        category=category,
+        method=method,
+        disagreement=disagreement,
+        status=status,
+        limit=limit,
+        offset=offset,
     )
 
 

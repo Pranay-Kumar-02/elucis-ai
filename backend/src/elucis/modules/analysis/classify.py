@@ -10,9 +10,11 @@ with ``method='classifier'``, its confidence and ``calibrated=true``; the rest g
 A batch whose reply is invalid after retries is classified record by record; a record that
 still fails is ``unclassified``.
 
-Every classified row also gets ``classifier_agreement`` (IMP-59): the shipped calibrated
-classifier's probability for the row's category and sentiment, whatever labelled it. The
-review queue shows the least certain labels first; the score never changes a label.
+Every classified row also gets review scores (IMP-59) from the shipped calibrated classifier,
+whatever labelled it: its probability for the row's category (``classifier_agreement``), how
+strongly it contradicts the row on issue or request (``classifier_disagreement``) and its
+probability for the sentiment (``classifier_sentiment_agreement``). They order the review
+queue; they never change a label.
 """
 
 from __future__ import annotations
@@ -118,20 +120,23 @@ def _fast_labels(
     return {rid: label for rid, label in zip(ids, labels, strict=True) if label}
 
 
-def _agreements(rows: list[dict[str, Any]], vectors: dict[uuid.UUID, np.ndarray]) -> None:
-    """``classifier_agreement`` for every classified row (IMP-59): how sure the shipped,
-    calibrated classifier is of the row's label. It orders the review queue; it never
-    changes a label."""
+def _review_scores(rows: list[dict[str, Any]], vectors: dict[uuid.UUID, np.ndarray]) -> None:
+    """The review scores of every classified row (IMP-59), from the shipped calibrated
+    classifier: they order the review queue and never change a label."""
     scorer = shipped()
     if scorer.embedding_model != CURRENT_EMBEDDING_MODEL:
         return
     scored = [r for r in rows if r["status"] == "classified" and r["record_id"] in vectors]
-    values = scorer.agreement(
+    values = scorer.review_scores(
         np.array([vectors[r["record_id"]] for r in scored]),
         [(r["category"], r["sentiment"]) for r in scored],
     )
     for row, value in zip(scored, values, strict=True):
-        row["classifier_agreement"] = round(value, 4)
+        row.update(
+            classifier_agreement=min(max(value.category, 0.0), 1.0),
+            classifier_disagreement=min(max(value.disagreement, 0.0), 1.0),
+            classifier_sentiment_agreement=min(max(value.sentiment, 0.0), 1.0),
+        )
 
 
 def classify_step(ctx: JobContext, run: RunContext) -> None:
@@ -198,6 +203,8 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
                 "confidence": None,
                 "calibrated": False,
                 "classifier_agreement": None,
+                "classifier_disagreement": None,
+                "classifier_sentiment_agreement": None,
             }
             sure = fast.get(record.id)
             label = llm.get(record.id)
@@ -213,7 +220,7 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
             elif label is not None:
                 row.update(status="classified", category=label[0], sentiment=label[1], method="llm")
             rows.append(row)
-        _agreements(rows, vectors)
+        _review_scores(rows, vectors)
         with ctx.step() as (db, queue):
             db.execute(pg_insert(RecordClassification).values(rows).on_conflict_do_nothing())
             for tc in contexts:

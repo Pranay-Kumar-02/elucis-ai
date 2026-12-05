@@ -152,6 +152,12 @@ class RecordClassification(StdColumns, Base):
         check_in(RC, "method", "classifier", "llm", "human"),
         check(RC, "confidence", "confidence BETWEEN 0 AND 1"),
         check(RC, "classifier_agreement", "classifier_agreement BETWEEN 0 AND 1"),  # 0010
+        check(RC, "classifier_disagreement", "classifier_disagreement BETWEEN 0 AND 1"),  # 0011
+        check(
+            RC,
+            "classifier_sentiment_agreement",
+            "classifier_sentiment_agreement BETWEEN 0 AND 1",
+        ),  # 0011
         check(
             RC,
             "classified_fields",
@@ -187,8 +193,12 @@ class RecordClassification(StdColumns, Base):
     confidence: Mapped[float | None] = mapped_column(REAL)
     calibrated: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     llm_call_id: Mapped[int | None] = mapped_column(BigInteger)
-    # Migration 0010 (IMP-59): the calibrated classifier's probability for this label.
+    # Review scores (IMP-59) from the calibrated classifier: the probability for this
+    # category (0010), how strongly it contradicts the label on issue or request, and the
+    # probability for this sentiment (0011).
     classifier_agreement: Mapped[float | None] = mapped_column(REAL)
+    classifier_disagreement: Mapped[float | None] = mapped_column(REAL)
+    classifier_sentiment_agreement: Mapped[float | None] = mapped_column(REAL)
 
 
 class RecordEmbedding(Base):

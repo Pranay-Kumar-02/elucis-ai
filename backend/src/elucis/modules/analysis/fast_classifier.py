@@ -23,6 +23,8 @@ from typing import Any
 
 import numpy as np
 
+from elucis.ai.prompts import ISSUE_CATEGORIES
+
 ARTIFACT = Path(__file__).with_name("fast_classifier.npz")
 CARD = Path(__file__).with_name("fast_classifier.json")
 
@@ -85,6 +87,15 @@ class FastLabel:
 
 
 @dataclass(frozen=True, slots=True)
+class ReviewScores:
+    category: float  # probability for the label's category
+    sentiment: float  # probability for the label's sentiment
+    issue: float  # probability that the record is an issue (bug, usability, performance)
+    request: float  # probability that it is a feature request
+    disagreement: float  # the larger gap between those two and what the label says
+
+
+@dataclass(frozen=True, slots=True)
 class FastClassifier:
     version: str
     embedding_model: str
@@ -110,26 +121,39 @@ class FastClassifier:
             )
         return out
 
-    def agreement(self, vectors: np.ndarray, labels: list[tuple[str, str]]) -> list[float]:
-        """How sure the classifier is of each given (category, sentiment): the smaller of its
-        two calibrated probabilities, 0 for a value it has no class for (IMP-59)."""
+    def review_scores(
+        self, vectors: np.ndarray, labels: list[tuple[str, str]]
+    ) -> list[ReviewScores]:
+        """How the classifier sees each given (category, sentiment) (IMP-59): its probability
+        for that category, how strongly it contradicts the label on issue or request, and
+        its probability for that sentiment (0 for a value it has no class for)."""
         if len(vectors) == 0:
             return []
         pc = self.category.proba(vectors)
         ps = self.sentiment.proba(vectors)
+        classes = self.category.classes
+        issue = [i for i, c in enumerate(classes) if c in ISSUE_CATEGORIES]
+        request = classes.index("feature_request") if "feature_request" in classes else None
         out = []
         for c_row, s_row, (category, sentiment) in zip(pc, ps, labels, strict=True):
-            p_cat = (
-                c_row[self.category.classes.index(category)]
-                if category in self.category.classes
-                else 0.0
+            p_issue = float(c_row[issue].sum())
+            p_request = float(c_row[request]) if request is not None else 0.0
+            out.append(
+                ReviewScores(
+                    category=float(c_row[classes.index(category)]) if category in classes else 0.0,
+                    sentiment=(
+                        float(s_row[self.sentiment.classes.index(sentiment)])
+                        if sentiment in self.sentiment.classes
+                        else 0.0
+                    ),
+                    issue=p_issue,
+                    request=p_request,
+                    disagreement=max(
+                        abs(p_issue - float(category in ISSUE_CATEGORIES)),
+                        abs(p_request - float(category == "feature_request")),
+                    ),
+                )
             )
-            p_sent = (
-                s_row[self.sentiment.classes.index(sentiment)]
-                if sentiment in self.sentiment.classes
-                else 0.0
-            )
-            out.append(float(min(p_cat, p_sent)))
         return out
 
     def top(self, vector: np.ndarray, n: int = 3) -> dict[str, list[tuple[str, float]]]:

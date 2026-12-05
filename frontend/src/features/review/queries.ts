@@ -10,7 +10,8 @@ export const reviewKeys = {
   item: (ws: string, id: string) => ["review", ws, "item", id] as const,
 };
 
-/** The queue, least certain label first, 50 records at a time. */
+/** The queue, 50 records at a time: issue or request disagreements first, then the least
+ * certain categories (IMP-59). */
 export function useReviewQueue(ws: string | undefined, filters: ReviewFilters) {
   return useInfiniteQuery({
     queryKey: reviewKeys.queue(ws ?? "none", filters),
@@ -43,8 +44,13 @@ export function useSaveLabel(ws: string) {
   });
 }
 
-/** "41%" for a probability, or null when the score was not measured. */
+/** Above this the fast classifier and the label disagree on issue or request (IMP-59). */
+export const DISAGREES = 0.5;
+
+/** "41%" for a probability, "<1%" when it would round to a misleading 0%, or null when the
+ * score was not measured. */
 export function formatAgreement(value: number | null): string | null {
   if (value === null) return null;
+  if (value > 0 && value < 0.005) return "<1%";
   return `${String(Math.round(value * 100))}%`;
 }

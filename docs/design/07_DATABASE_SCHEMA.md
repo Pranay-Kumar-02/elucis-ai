@@ -363,7 +363,7 @@ Index (workspace_id, status, kind).
 | model_label | jsonb | Yes | | The model's labels when reviewed (run, category, sentiment, method, agreement) |
 | created_by | uuid | No | | → users |
 
-Insert-only (the app roles have SELECT and INSERT): each save is a new version and the newest is the record's label. No analysis run reads or writes it. **record_classifications** gains `classifier_agreement real` (0–1, nullable; proposed, same migration): the calibrated classifier's probability for the row's category and sentiment, the smaller of the two.
+Insert-only (the app roles have SELECT and INSERT): each save is a new version and the newest is the record's label. No analysis run reads or writes it. **record_classifications** gains three nullable `real` columns (0–1, **proposed**): `classifier_agreement` (migration 0010), the calibrated classifier's probability for the row's category; `classifier_disagreement` (0011), how strongly it contradicts the row on issue or request; and `classifier_sentiment_agreement` (0011), its probability for the row's sentiment. They order and filter the review queue and never change a label.
 
 ### 3.5 Product analytics
 

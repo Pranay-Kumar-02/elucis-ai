@@ -12,6 +12,7 @@ from elucis.ai.prompts import Category, Sentiment
 
 Method = Literal["llm", "classifier"]
 Status = Literal["open", "reviewed", "all"]
+Disagreement = Literal["issue_request", "sentiment"]
 
 
 class ModelLabelOut(BaseModel):
@@ -21,8 +22,18 @@ class ModelLabelOut(BaseModel):
     sentiment: str | None
     method: str | None = Field(description="llm (CP-02) or classifier (fast classifier)")
     agreement: float | None = Field(
-        description="The calibrated classifier's probability for this label (0-1), the "
-        "smaller of category and sentiment; null when not measured (older runs)."
+        description="The calibrated classifier's probability for this category (0-1); null "
+        "when not measured (runs before migration 0010)."
+    )
+    disagreement: float | None = Field(
+        default=None,
+        description="How strongly the classifier contradicts this label on issue or feature "
+        "request (0-1); above 0.5 they disagree. Null when not measured.",
+    )
+    sentiment_agreement: float | None = Field(
+        default=None,
+        description="The classifier's probability for this sentiment; that model has only "
+        "seen generated text, so it filters but never orders.",
     )
     is_issue: bool
     is_request: bool = Field(description="The record is in one of the run's request groups.")
@@ -73,6 +84,12 @@ class WhyOut(BaseModel):
     request_title: str | None
     classifier: dict[str, list[Alternative]] | None = Field(
         description="The calibrated classifier's most likely categories and sentiments."
+    )
+    classifier_issue: float | None = Field(
+        default=None, description="The classifier's probability that the record is an issue."
+    )
+    classifier_request: float | None = Field(
+        default=None, description="The classifier's probability that it is a feature request."
     )
 
 

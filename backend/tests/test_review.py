@@ -1,4 +1,5 @@
-"""Review queue and human labels (IMP-59): least certain labels first, a person's label kept as
+"""Review queue and human labels (IMP-59): issue or request disagreements first, then the least
+certain labels, a person's label kept as
 a versioned, audited row apart from model output, surviving new analysis runs, and exported
 in the row format the evaluation and fast-classifier scripts read."""
 
@@ -15,6 +16,7 @@ import numpy as np
 import pytest
 from sqlalchemy import Engine, text
 
+from elucis.ai.prompts import ISSUE_CATEGORIES
 from elucis.core.config import Settings
 from elucis.modules.analysis.fast_classifier import shipped
 from tests.conftest import BACKEND_ROOT, ApiClient
@@ -25,23 +27,33 @@ from tests.test_themes import _rows, _run, _work, analysed  # noqa: F401 - share
 Browser = Callable[[], ApiClient]
 
 
-# ---------------------------------------------------------------- the agreement score
-def test_agreement_is_the_classifiers_probability_for_the_given_label() -> None:
+# ---------------------------------------------------------------- the review scores
+def test_review_scores_measure_the_label_against_the_classifier() -> None:
     fast = shipped()
     rng = np.random.default_rng(7)
     vectors = rng.normal(size=(5, 1024)).astype(np.float32)
     vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
     pc, ps = fast.category.proba(vectors), fast.sentiment.proba(vectors)
-    best = [
-        (fast.category.classes[int(c.argmax())], fast.sentiment.classes[int(s.argmax())])
-        for c, s in zip(pc, ps, strict=True)
-    ]
-    expected = [float(min(c.max(), s.max())) for c, s in zip(pc, ps, strict=True)]
-    assert fast.agreement(vectors, best) == pytest.approx(expected)
-    # "mixed" is not a class the classifier knows, so it can never vouch for it
-    assert fast.agreement(vectors[:1], [(best[0][0], "mixed")]) == [0.0]
+    classes = fast.category.classes
+    issue = [classes.index(c) for c in ISSUE_CATEGORIES if c in classes]
+    request = classes.index("feature_request")
+    labels = [("bug_report", "negative"), ("feature_request", "positive"), ("praise", "mixed")]
+    labels += [("question", "neutral"), ("performance_issue", "negative")]
+    scores = fast.review_scores(vectors, labels)
+    for got, c, s, (category, sentiment) in zip(scores, pc, ps, labels, strict=True):
+        assert got.category == pytest.approx(c[classes.index(category)])  # unrounded
+        p_issue, p_request = float(c[issue].sum()), float(c[request])
+        assert (got.issue, got.request) == pytest.approx((p_issue, p_request))
+        said_issue, said_request = category in ISSUE_CATEGORIES, category == "feature_request"
+        assert got.disagreement == pytest.approx(
+            max(abs(p_issue - said_issue), abs(p_request - said_request))
+        )
+        if sentiment == "mixed":  # not a class the classifier knows, so it never vouches
+            assert got.sentiment == 0.0
+        else:
+            assert got.sentiment == pytest.approx(s[fast.sentiment.classes.index(sentiment)])
     top = fast.top(vectors[0])
-    assert top["category"][0][0] == best[0][0] and len(top["category"]) == 3
+    assert top["category"][0][0] == classes[int(pc[0].argmax())] and len(top["category"]) == 3
 
 
 # ---------------------------------------------------------------- API
@@ -75,7 +87,7 @@ def _label(item: dict[str, Any], **over: Any) -> dict[str, Any]:
 
 
 @pytest.mark.db
-def test_the_queue_lists_the_least_certain_labels_first(
+def test_the_queue_pages_and_filters_every_scored_label(
     run: dict[str, Any], owner_engine: Engine
 ) -> None:
     everything = _queue(run, limit=100)
@@ -85,8 +97,9 @@ def test_the_queue_lists_the_least_certain_labels_first(
         "SELECT count(*) FROM record_classifications WHERE status = 'classified'",
     )[0][0]
     assert (everything["total"], everything["reviewed"]) == (classified, 0)
-    scores = [i["model"]["agreement"] for i in everything["items"]]
-    assert None not in scores and scores == sorted(scores)  # every label is scored
+    models = [i["model"] for i in everything["items"]]
+    assert all(m["agreement"] is not None and m["disagreement"] is not None for m in models)
+    assert all(m["sentiment_agreement"] is not None for m in models)  # every label is scored
     assert len(everything["items"]) == classified and everything["next_offset"] is None
 
     page = _queue(run, limit=5)
@@ -100,6 +113,58 @@ def test_the_queue_lists_the_least_certain_labels_first(
     assert {i["model"]["method"] for i in _queue(run, method="llm", limit=100)["items"]} == {"llm"}
     assert _queue(run, method="classifier")["total"] == 0  # the fast classifier is off
     assert _queue(run, status="reviewed")["items"] == []
+
+
+def _set_scores(
+    owner_engine: Engine, ws: str, scores: dict[str, tuple[float, float, float]]
+) -> None:
+    with owner_engine.begin() as conn:
+        bind(conn, uuid.UUID(ws))
+        conn.execute(
+            text(
+                "UPDATE record_classifications SET classifier_agreement = 0.9,"
+                " classifier_disagreement = 0.1, classifier_sentiment_agreement = 0.9"
+            )
+        )
+        for rid, (agreement, disagreement, sentiment) in scores.items():
+            conn.execute(
+                text(
+                    "UPDATE record_classifications SET classifier_agreement = :a,"
+                    " classifier_disagreement = :d, classifier_sentiment_agreement = :s"
+                    " WHERE record_id = :r"
+                ),
+                {"a": agreement, "d": disagreement, "s": sentiment, "r": rid},
+            )
+
+
+@pytest.mark.db
+def test_issue_or_request_disagreements_come_first_and_sentiment_never_orders(
+    run: dict[str, Any], owner_engine: Engine
+) -> None:
+    ids = [i["record_id"] for i in _queue(run, limit=100)["items"]]
+    assert len(ids) >= 6
+    a, b, c, d, e, f = ids[:6]
+    _set_scores(
+        owner_engine,
+        run["ws"],
+        {
+            a: (0.80, 0.60, 0.90),  # disagrees on issue or request
+            b: (0.95, 0.97, 0.90),  # disagrees most strongly, although its category is sure
+            c: (0.001, 0.20, 0.90),  # agrees; the least certain category
+            d: (0.004, 0.30, 0.01),  # agrees; sentiment disagrees, which must not lift it
+            e: (0.30, 0.50, 0.90),  # exactly 0.5 is not a disagreement
+            f: (0.20, 0.10, 0.20),  # sentiment-only as well
+        },
+    )
+    order = [i["record_id"] for i in _queue(run, limit=100)["items"]]
+    assert order[:6] == [b, a, c, d, f, e]
+    assert _queue(run, limit=100)["items"][2]["model"]["agreement"] == pytest.approx(0.001)
+    first = _queue(run, disagreement="issue_request", limit=100)
+    assert [i["record_id"] for i in first["items"]] == [b, a] and first["total"] == 2
+    sentiment = _queue(run, disagreement="sentiment", limit=100)
+    assert [i["record_id"] for i in sentiment["items"]] == [d, f]
+    bad = run["owner"].call("GET", f"/workspaces/{run['ws']}/review?disagreement=other")
+    assert bad.status_code == 422
 
 
 @pytest.mark.db
@@ -143,6 +208,8 @@ def test_a_review_is_versioned_audited_and_leaves_model_output_alone(
     assert [h["version"] for h in detail["history"]] == [2, 1]
     assert detail["model"] == item["model"]  # the model's labels are shown unchanged
     assert detail["why"]["method"] == "llm" and detail["why"]["classifier"]["category"]
+    assert 0 <= detail["why"]["classifier_issue"] <= 1
+    assert 0 <= detail["why"]["classifier_request"] <= 1
     assert _rows(owner_engine, ws, model_sql, r=rid) == before  # and stored unchanged
 
     queue = _queue(run)

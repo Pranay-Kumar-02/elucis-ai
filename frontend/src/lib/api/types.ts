@@ -565,13 +565,18 @@ export interface ProposeRoadmapIn {
 // ---- review queue (IMP-59)
 export type ReviewMethod = "llm" | "classifier";
 export type ReviewStatus = "open" | "reviewed" | "all";
+export type ReviewDisagreement = "issue_request" | "sentiment";
 
 export interface ModelLabelOut {
   category: string | null;
   sentiment: string | null;
   method: string | null;
-  /** The calibrated classifier's probability for this label (0-1); null on older runs. */
+  /** The calibrated classifier's probability for this category (0-1); null on older runs. */
   agreement: number | null;
+  /** How strongly the classifier contradicts the label on issue or request; above 0.5 they disagree. */
+  disagreement: number | null;
+  /** The classifier's probability for this sentiment; filters only, never orders. */
+  sentiment_agreement: number | null;
   is_issue: boolean;
   is_request: boolean;
 }
@@ -619,6 +624,8 @@ export interface ReviewDetailOut extends ReviewItemOut {
     theme_name: string | null;
     request_title: string | null;
     classifier: Record<"category" | "sentiment", ReviewAlternative[]> | null;
+    classifier_issue: number | null;
+    classifier_request: number | null;
   };
   history: HumanLabelOut[];
 }
@@ -634,5 +641,6 @@ export interface LabelIn {
 export interface ReviewFilters {
   category: string;
   method: "" | ReviewMethod;
+  disagreement: "" | ReviewDisagreement;
   status: ReviewStatus;
 }
