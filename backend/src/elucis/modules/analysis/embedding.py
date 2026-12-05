@@ -13,7 +13,7 @@ import math
 import uuid
 from typing import Any
 
-from sqlalchemy import and_, exists, select
+from sqlalchemy import and_, exists, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from elucis.ai.ollama import InvalidModelOutputError
@@ -23,6 +23,7 @@ from elucis.db.models._common import CURRENT_EMBEDDING_MODEL, EMBEDDING_DIMENSIO
 from elucis.modules.analysis.config import EMBED_BATCH_SIZE, EMBED_RETRIES
 from elucis.modules.analysis.context import RunContext
 from elucis.modules.analysis.gateway import ModelGateway, log_call
+from elucis.modules.analysis.progress import StepClock, count_rows
 from elucis.modules.analysis.tasks import run_concurrently
 from elucis.workers.runtime import JobContext
 
@@ -82,7 +83,15 @@ def embed_step(ctx: JobContext, run: RunContext) -> None:
     ``run.concurrency`` batches at once (no transaction open) -> write the vectors, failures,
     call records and checkpoint together. Concurrency 1 is one batch per round (IMP-49)."""
     run_id, gateway, ws = run.run_id, run.gateway, ctx.job.workspace_id
-    done = 0
+    with ctx.step() as (db, queue):
+        analysable = db.execute(
+            select(func.count()).where(
+                FeedbackRecord.workspace_id == ws, FeedbackRecord.analysable.is_(True)
+            )
+        ).scalar_one()
+        clock = StepClock("embed", analysable, analysable - count_rows(db, _pending(ctx, run_id)))
+        queue.checkpoint(ctx.job, {"step": "embed"}, clock.at())
+    done = clock.base
     while True:
         with ctx.step() as (db, _queue):
             batch = db.execute(_pending(ctx, run_id, EMBED_BATCH_SIZE * run.concurrency)).all()
@@ -149,7 +158,7 @@ def embed_step(ctx: JobContext, run: RunContext) -> None:
             for entry in calls:
                 log_call(db, **entry)
             done += len(batch)
-            queue.checkpoint(ctx.job, {"step": "embed"}, {"step": "embed", "embedded": done})
+            queue.checkpoint(ctx.job, {"step": "embed"}, clock.at(done))
 
 
 def embed_with_retries(gateway: ModelGateway, texts: list[str], log: Any) -> list[list[float]]:

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   categoryLabels,
+  formatRemaining,
   isActive,
   stepLabels,
   stepOrder,
@@ -17,20 +18,30 @@ import { formatWhen } from "@/features/imports/labels";
 import type { MembershipOut, RunOut } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-function progressText(run: RunOut): string {
-  const step = run.step ? (stepLabels[run.step] ?? run.step) : "Waiting for the worker to start";
-  const p = run.progress ?? {};
-  const done = Object.entries(p).find(([k, v]) => k !== "step" && typeof v === "number");
-  return done ? `${step} (${String(done[1])} done)` : step;
-}
+/** What a counted step counts. */
+const stepUnits: Record<string, string> = {
+  embed: "records",
+  classify: "records",
+  name: "themes",
+  requests: "feature requests",
+};
 
-/** Which of the fixed analysis steps is running, as a determinate indicator (IMP-32). */
+/** Which of the fixed analysis steps is running (IMP-32), how far it is, and, once the rate
+ * so far can be trusted, the time it has left. Polled every 2 s while a run is active. */
 function StepProgress({ run }: { run: RunOut }) {
   const index = run.step ? (stepOrder as readonly string[]).indexOf(run.step) : -1;
+  const label = run.step ? (stepLabels[run.step] ?? run.step) : "Waiting for the worker to start";
+  const { done, total } = run.progress ?? {};
+  const counted = typeof done === "number" && typeof total === "number" && total > 0;
+  const share = counted ? Math.min(1, done / total) : 0;
+  const unit = (run.step && stepUnits[run.step]) ?? "items";
+  const remaining = run.remaining_seconds;
   return (
-    <div className="space-y-2" role="status">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-small">
-        <span className="font-medium">{progressText(run)}</span>
+        <span className="font-medium" role="status">
+          {label}
+        </span>
         {index >= 0 && (
           <span className="tabular text-muted-foreground">
             Step {index + 1} of {stepOrder.length}
@@ -38,17 +49,44 @@ function StepProgress({ run }: { run: RunOut }) {
         )}
       </div>
       <div className="flex gap-1" aria-hidden>
-        {stepOrder.map((step, i) => (
-          <span
-            key={step}
-            className={cn(
-              "h-1 flex-1 rounded-full bg-muted transition-colors duration-300",
-              i < index && "bg-primary",
-              i === index && "animate-pulse bg-primary/60",
-            )}
-          />
-        ))}
+        {stepOrder.map((step, i) =>
+          i === index && counted ? (
+            <span key={step} className="relative h-1 flex-1 overflow-hidden rounded-full bg-muted">
+              <span
+                className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500"
+                style={{ width: `${String(share * 100)}%` }}
+              />
+            </span>
+          ) : (
+            <span
+              key={step}
+              className={cn(
+                "h-1 flex-1 rounded-full bg-muted transition-colors duration-300",
+                i < index && "bg-primary",
+                i === index && "animate-pulse bg-primary/60",
+              )}
+            />
+          ),
+        )}
       </div>
+      {counted && (
+        <p className="tabular text-small text-muted-foreground">
+          <span
+            role="progressbar"
+            aria-label={`${label}: ${unit} done`}
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={done}
+          >
+            {done.toLocaleString()} of {total.toLocaleString()} {unit}
+          </span>
+          {done >= total ? (
+            <> · finishing this step</>
+          ) : (
+            typeof remaining === "number" && <> · {formatRemaining(remaining)}</>
+          )}
+        </p>
+      )}
     </div>
   );
 }

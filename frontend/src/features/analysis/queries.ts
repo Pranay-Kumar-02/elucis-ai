@@ -51,3 +51,13 @@ export const categoryLabels: Record<string, string> = {
   question: "Questions",
   other: "Other",
 };
+
+/** The server's estimate for the current step, in words (shown only once it is given). */
+export function formatRemaining(seconds: number): string {
+  if (seconds < 60) return "less than a minute left in this step";
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return `about ${String(minutes)} min left in this step`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return `about ${String(hours)} h${rest ? ` ${String(rest)} min` : ""} left in this step`;
+}

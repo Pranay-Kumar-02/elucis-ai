@@ -47,6 +47,7 @@ from elucis.modules.analysis.context import RunContext
 from elucis.modules.analysis.embedding import embed_step
 from elucis.modules.analysis.fast_classifier import FastClassifier, shipped
 from elucis.modules.analysis.gateway import ChatGateway, ModelGateway
+from elucis.modules.analysis.progress import StepClock
 from elucis.modules.analysis.requests import archive_earlier_requests, requests_step
 from elucis.modules.analysis.themes import (
     archive_earlier_themes,
@@ -116,7 +117,7 @@ def run_analysis(
             step(ctx, run)
             following = names[index + 1] if index + 1 < len(names) else "activate"
             with ctx.step() as (_db, queue):  # where a retry resumes
-                queue.checkpoint(ctx.job, {"step": following}, {"step": following})
+                queue.checkpoint(ctx.job, {"step": following}, StepClock(following).at())
         activate(ctx, run_id)
         return "succeeded"
     except Exception as exc:

@@ -20,6 +20,7 @@ from elucis.core.errors import (
 from elucis.db.models import AnalysisRun, FeedbackRecord, Job, RecordClassification, Workspace
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.config import config_hash, run_config
+from elucis.modules.analysis.progress import remaining_seconds
 from elucis.modules.analysis.schemas import AnalysisStatusOut, RunOut
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
@@ -155,6 +156,7 @@ def _out(row: Any, current: uuid.UUID | None) -> RunOut:
         job_id=run.job_id,
         step=(cursor or {}).get("step") if active else None,
         progress=progress if active and progress else None,
+        remaining_seconds=remaining_seconds(progress) if active else None,
         config=run.config,
         report=run.report,
         error=failure or (error if run.status == "failed" else None),

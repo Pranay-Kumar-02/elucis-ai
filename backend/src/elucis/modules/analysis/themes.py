@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 from sklearn.cluster import HDBSCAN
 from sklearn.decomposition import PCA
-from sqlalchemy import and_, delete, select, update
+from sqlalchemy import and_, delete, func, select, update
 
 from elucis.ai.prompts import CP03, ISSUE_CATEGORIES, Cp03Out, render_records
 from elucis.db.models import (
@@ -38,6 +38,7 @@ from elucis.db.models import (
 )
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.context import RunContext
+from elucis.modules.analysis.progress import StepClock
 from elucis.modules.analysis.tasks import (
     OutputRuleError,
     TaskContext,
@@ -416,8 +417,17 @@ def name_step(ctx: JobContext, run: RunContext) -> None:
     """Per theme: read its evidence (short transaction) -> CP-03 (no transaction open) ->
     write the name, the citations and the call records together."""
     ws, run_id = ctx.job.workspace_id, run.run_id
-    with ctx.step() as (db, _queue):
+    with ctx.step() as (db, queue):
         prompt_ids = register_prompts(db, CP03)
+        named = Theme.description.is_not(None)
+        total, base = db.execute(
+            select(func.count(), func.count().filter(named)).where(
+                Theme.workspace_id == ws, Theme.first_run_id == run_id
+            )
+        ).one()
+        clock = StepClock("name", total, base)
+        queue.checkpoint(ctx.job, {"step": "name"}, clock.at())
+    done = clock.base
     while True:
         with ctx.step() as (db, _queue):
             theme = db.execute(
@@ -494,7 +504,8 @@ def name_step(ctx: JobContext, run: RunContext) -> None:
                 .values(cited_record_ids=cited, cited_phrases=phrases)
             )
             flush_calls(db, tc)
-            queue.checkpoint(ctx.job, {"step": "name"}, {"step": "name"})
+            done += 1
+            queue.checkpoint(ctx.job, {"step": "name"}, clock.at(done))
 
 
 def stats_step(ctx: JobContext, run: RunContext) -> None:

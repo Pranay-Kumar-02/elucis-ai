@@ -2,6 +2,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { formatRemaining } from "@/features/analysis/queries";
+
 import {
   apiError,
   healthyResponse,
@@ -81,7 +83,8 @@ describe("analysis panel (UI-05)", () => {
                 status: "running",
                 is_current: false,
                 step: "embed",
-                progress: { step: "embed", embedded: 64 },
+                progress: { step: "embed", done: 64, total: 120, base: 0 },
+                remaining_seconds: null,
                 report: null,
                 finished_at: null,
               }
@@ -98,9 +101,10 @@ describe("analysis panel (UI-05)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("No analysis has run yet in this workspace.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Run analysis" }));
-    expect(
-      await screen.findByText("Reading the meaning of each record (64 done)"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Reading the meaning of each record")).toBeInTheDocument();
+    expect(screen.getByText("64 of 120 records")).toBeInTheDocument();
+    // Too early to estimate: no time is shown until the server gives one.
+    expect(screen.queryByText(/left in this step/)).toBeNull();
     expect(screen.getByRole("button", { name: "Analysis running…" })).toBeDisabled();
     const post = fetchMock.mock.calls.find(
       ([u, init]) => requestPath(u) === RUNS && init?.method === "POST",
@@ -183,5 +187,70 @@ describe("analysis panel (UI-05)", () => {
     await renderSignedIn("/");
     expect(await screen.findByText(/3 analysable records/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run analysis" })).toBeNull();
+  });
+
+  it("shows live counts and the time left once the server estimates it", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [STATUS]: () =>
+        json({
+          analysable_records: 1585,
+          records_since_last_run: 0,
+          current_run: run,
+          latest_run: {
+            ...run,
+            id: "run-2",
+            status: "running",
+            is_current: false,
+            step: "classify",
+            progress: { step: "classify", done: 640, total: 1585, base: 0 },
+            remaining_seconds: 200,
+            report: null,
+            finished_at: null,
+          },
+        }),
+    });
+    await renderSignedIn("/");
+    expect(await screen.findByText("Labelling issues, requests and sentiment")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 6")).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar");
+    expect(bar).toHaveTextContent("640 of 1,585 records");
+    expect(bar).toHaveAttribute("aria-valuenow", "640");
+    expect(bar).toHaveAttribute("aria-valuemax", "1585");
+    expect(screen.getByText(/about 4 min left in this step/)).toBeInTheDocument();
+  });
+
+  it("says the step is finishing once every item is done", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [STATUS]: () =>
+        json({
+          analysable_records: 1585,
+          records_since_last_run: 0,
+          current_run: run,
+          latest_run: {
+            ...run,
+            id: "run-2",
+            status: "running",
+            is_current: false,
+            step: "requests",
+            progress: { step: "requests", done: 400, total: 400, base: 0 },
+            remaining_seconds: null,
+            report: null,
+            finished_at: null,
+          },
+        }),
+    });
+    await renderSignedIn("/");
+    expect(await screen.findByText(/400 of 400 feature requests/)).toBeInTheDocument();
+    expect(screen.getByText(/finishing this step/)).toBeInTheDocument();
+  });
+
+  it("puts the estimate in plain words", () => {
+    expect(formatRemaining(0)).toBe("less than a minute left in this step");
+    expect(formatRemaining(59)).toBe("less than a minute left in this step");
+    expect(formatRemaining(61)).toBe("about 2 min left in this step");
+    expect(formatRemaining(3600)).toBe("about 1 h left in this step");
+    expect(formatRemaining(5400)).toBe("about 1 h 30 min left in this step");
   });
 });

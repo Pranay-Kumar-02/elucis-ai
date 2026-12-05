@@ -291,10 +291,22 @@ export interface RunOut {
   finished_at: string | null;
   job_id: string | null;
   step: string | null;
-  progress: Record<string, unknown> | null;
+  progress: RunProgress | null;
+  /** Estimated seconds left in the current step; null until the rate can be trusted. */
+  remaining_seconds?: number | null;
   config: Record<string, unknown>;
   report: RunReport | null;
   error: string | null;
+}
+
+/** A running step's progress; counted steps also report `done` of `total`. */
+export interface RunProgress {
+  step?: string;
+  started_at?: string;
+  done?: number;
+  total?: number;
+  base?: number;
+  at?: string;
 }
 
 export interface AnalysisStatusOut {

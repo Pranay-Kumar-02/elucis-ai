@@ -17,7 +17,7 @@ import uuid
 from typing import Any
 
 import numpy as np
-from sqlalchemy import and_, exists, select
+from sqlalchemy import and_, exists, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,7 @@ from elucis.db.models import FeedbackRecord, RecordClassification, RecordEmbeddi
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.context import RunContext
 from elucis.modules.analysis.fast_classifier import FastClassifier, FastLabel
+from elucis.modules.analysis.progress import StepClock, count_rows
 from elucis.modules.analysis.tasks import (
     TaskContext,
     flush_calls,
@@ -113,9 +114,19 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
     at once (no transaction open) -> write the labels, the call records and the checkpoint
     together. With concurrency 1 a round is one batch, as before IMP-49."""
     ws, run_id = ctx.job.workspace_id, run.run_id
-    with ctx.step() as (db, _queue):
+    with ctx.step() as (db, queue):
         prompt_ids = register_prompts(db, CP02)
-    done = 0
+        rc = RecordClassification
+        base = db.execute(
+            select(func.count()).where(
+                rc.workspace_id == ws,
+                rc.analysis_run_id == run_id,
+                rc.status != "embedding_failed",
+            )
+        ).scalar_one()
+        clock = StepClock("classify", base + count_rows(db, _pending(ws, run_id)), base)
+        queue.checkpoint(ctx.job, {"step": "classify"}, clock.at())
+    done = clock.base
     window = BATCH * run.concurrency * (WINDOW if run.fast else 1)
     while True:
         with ctx.step() as (db, _queue):
@@ -183,6 +194,4 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
             for tc in contexts:
                 flush_calls(db, tc)
             done += len(batch)
-            queue.checkpoint(
-                ctx.job, {"step": "classify"}, {"step": "classify", "classified": done}
-            )
+            queue.checkpoint(ctx.job, {"step": "classify"}, clock.at(done))

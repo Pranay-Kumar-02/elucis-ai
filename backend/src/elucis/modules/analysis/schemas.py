@@ -24,7 +24,14 @@ class RunOut(BaseModel):
     finished_at: datetime | None
     job_id: uuid.UUID | None
     step: str | None = Field(description="The step running now, while the run is in progress")
-    progress: dict[str, Any] | None
+    progress: dict[str, Any] | None = Field(
+        description="While in progress: the step, and for counted steps `done` of `total`"
+    )
+    remaining_seconds: int | None = Field(
+        default=None,
+        description="Estimated seconds left in the current step; null until the rate so far "
+        "can be trusted",
+    )
     config: dict[str, Any]
     report: dict[str, Any] | None
     error: str | None

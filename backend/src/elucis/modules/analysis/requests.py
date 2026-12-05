@@ -35,6 +35,7 @@ from elucis.db.models import (
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.context import RunContext
 from elucis.modules.analysis.embedding import embed_with_retries
+from elucis.modules.analysis.progress import StepClock
 from elucis.modules.analysis.tasks import (
     OutputRuleError,
     TaskContext,
@@ -131,16 +132,29 @@ def requests_step(ctx: JobContext, run: RunContext) -> None:
     asks: list[str] = []
     low: list[bool] = []
     groups: list[tuple[str, list[int]]] = []
+    clock = StepClock("requests", len(candidates))
+    with ctx.step() as (_db, queue):
+        queue.checkpoint(ctx.job, {"step": "requests"}, clock.at())
     if candidates:
         chunks = [
             [t for _, t in candidates[start : start + BATCH]]
             for start in range(0, len(candidates), BATCH)
         ]
         contexts = [replace(tc, pending=[]) for _ in chunks]
+        asked = 0
+
+        def report(index: int) -> None:
+            """Progress only; the step's results are still written together at the end."""
+            nonlocal asked
+            asked += len(chunks[index])
+            with ctx.step() as (_db, queue):
+                queue.checkpoint(ctx.job, {"step": "requests"}, clock.at(asked))
+
         results = run_concurrently(
             lambda pair: canonical_asks(*pair),
             list(zip(contexts, chunks, strict=True)),
             run.concurrency,
+            on_done=report,
         )
         for chunk_tc in contexts:
             tc.pending.extend(chunk_tc.pending)
@@ -212,9 +226,7 @@ def requests_step(ctx: JobContext, run: RunContext) -> None:
                 for i in indexes
             )
         flush_calls(db, tc)
-        queue.checkpoint(
-            ctx.job, {"step": "requests"}, {"step": "requests", "candidates": len(candidates)}
-        )
+        queue.checkpoint(ctx.job, {"step": "requests"}, clock.at(len(candidates)))
 
 
 def archive_earlier_requests(db: Any, ws: uuid.UUID, run_id: uuid.UUID) -> None:

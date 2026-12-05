@@ -19,7 +19,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -101,15 +101,31 @@ def prompt_version_id(db: Session, spec: PromptSpec) -> uuid.UUID:
     return uuid.UUID(str(row.id))
 
 
-def run_concurrently[I, R](fn: Callable[[I], R], items: Sequence[I], concurrency: int) -> list[R]:
+def run_concurrently[I, R](
+    fn: Callable[[I], R],
+    items: Sequence[I],
+    concurrency: int,
+    on_done: Callable[[int], None] | None = None,
+) -> list[R]:
     """``[fn(item) for item in items]``, with up to ``concurrency`` calls in flight at once
     (IMP-49). Results keep the input order, and an error in any call reaches the caller, as
     in the sequential loop. Callers hold no database transaction while this runs (IMP-37);
-    every model call keeps its own ``TaskContext``."""
+    every model call keeps its own ``TaskContext``. ``on_done(index)`` runs in the caller's
+    thread as each item finishes (for progress reports)."""
     if concurrency <= 1 or len(items) <= 1:
-        return [fn(item) for item in items]
+        results = []
+        for index, item in enumerate(items):
+            results.append(fn(item))
+            if on_done is not None:
+                on_done(index)
+        return results
     with ThreadPoolExecutor(max_workers=min(concurrency, len(items))) as pool:
-        return list(pool.map(fn, items))
+        futures = [pool.submit(fn, item) for item in items]
+        if on_done is not None:
+            index_of = {future: i for i, future in enumerate(futures)}
+            for future in as_completed(futures):
+                on_done(index_of[future])
+        return [future.result() for future in futures]
 
 
 def run_task[T: BaseModel](
