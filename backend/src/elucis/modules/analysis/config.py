@@ -23,7 +23,7 @@ def run_config(settings: Settings, *, backup: bool = False) -> dict[str, Any]:
         "theme_segmentation": settings.theme_segmentation,
         # IMP-49 (proposed): model calls in flight at once.
         "analysis_concurrency": settings.analysis_concurrency,
-        # IMP-55 (proposed): the fast classifier's version and threshold, or None when off.
+        # IMP-55: the fast classifier's version and threshold, or None when off.
         "fast_classifier": _fast_classifier() if settings.fast_classifier else None,
         # Optional backup for chat calls (IMP-38), as it was when the run started.
         "fallback": f"gemini:{settings.gemini_model}"

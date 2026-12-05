@@ -94,7 +94,7 @@ class Settings(BaseSettings):
     # Ollama (results are the same either way). 1 = one at a time, as D04 assumed.
     analysis_concurrency: int = Field(default=4, ge=1, le=8)
 
-    # ---- fast classifier before CP-02 (SVC-09 Stage A, IMP-55, proposed; off by default) ----
+    # ---- fast classifier before CP-02 (SVC-09 Stage A, IMP-55, accepted; off by default) ----
     # Confident records are labelled from their embeddings (method 'classifier'); the rest
     # still go to CP-02.
     fast_classifier: bool = False

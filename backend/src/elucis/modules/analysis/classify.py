@@ -4,7 +4,7 @@ answers one "<category> <sentiment>" value per key, from a schema that lists eve
 every allowed value, so a reply cannot drop a key or invent a label (IMP-56).
 
 By default (cold start, IMP-33) every label comes from CP-02 with ``method='llm'`` and no
-confidence. With the fast classifier switched on for the run (Stage A, IMP-55, proposed), a
+confidence. With the fast classifier switched on for the run (Stage A, IMP-55), a
 record both of its calibrated models are sure about is labelled from its embedding instead,
 with ``method='classifier'``, its confidence and ``calibrated=true``; the rest go to CP-02.
 A batch whose reply is invalid after retries is classified record by record; a record that

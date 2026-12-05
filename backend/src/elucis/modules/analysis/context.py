@@ -20,4 +20,4 @@ class RunContext:
     fallback_model: str | None = None
     segment_themes: bool = False  # IMP-44 (proposed), from the run's config snapshot
     concurrency: int = 1  # model calls in flight at once (IMP-49, proposed)
-    fast: FastClassifier | None = None  # SVC-09 Stage A (IMP-55, proposed), from the snapshot
+    fast: FastClassifier | None = None  # SVC-09 Stage A (IMP-55), from the snapshot

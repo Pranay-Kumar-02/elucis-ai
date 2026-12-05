@@ -1,4 +1,4 @@
-"""The fast classifier: SVC-09 Stage A in front of CP-02 (IMP-55, proposed).
+"""The fast classifier: SVC-09 Stage A in front of CP-02 (IMP-55).
 
 Two calibrated multinomial logistic regressions on the record embeddings, one for the category
 and one for the sentiment (D03 SVC-09: "separate models for category and sentiment"). A record
