@@ -28,7 +28,12 @@ from elucis.modules.analysis.orchestrator import run_analysis
 from elucis.modules.analysis.tasks import OutputRuleError
 from elucis.modules.analysis.themes import cluster_vectors, exact_phrases, naming_rules
 from elucis.modules.imports.pipeline import run_ingest
-from elucis.modules.insights.stats import trend_direction, weekly_series
+from elucis.modules.insights.stats import (
+    GroupStats,
+    shown_trend,
+    trend_direction,
+    weekly_series,
+)
 from elucis.workers.runtime import Worker
 from tests.conftest import ApiClient
 from tests.fakes import FakeGateway, fake_vector
@@ -181,6 +186,13 @@ def test_trend_direction(counts: list[int], trend: str) -> None:
     series = weekly_series(_days(start, counts))
     end = start + timedelta(weeks=len(counts) - 1)
     assert trend_direction(series, end) == trend
+
+
+def test_records_without_dates_have_no_trend_rather_than_a_steady_one() -> None:
+    undated = GroupStats(uuid.uuid4(), record_count=5, undated=5)
+    assert shown_trend(undated) == "undated"
+    dated = GroupStats(uuid.uuid4(), weekly=weekly_series(_days(date(2026, 8, 3), [3, 3])))
+    assert shown_trend(dated) == "flat"
 
 
 # ---------------------------------------------------------------- database: the whole run

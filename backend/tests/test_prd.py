@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from elucis.ai.prompts import Cp06Out
 from elucis.core.config import Settings
@@ -19,6 +19,7 @@ from elucis.modules.analysis.tasks import OutputRuleError
 from elucis.modules.documents import prd
 from elucis.modules.documents.job import run_generate_document
 from elucis.modules.imports.pipeline import run_ingest
+from elucis.modules.prioritisation.schemas import PriorityOut
 from elucis.workers.runtime import Worker
 from tests.conftest import ApiClient
 from tests.fakes import FakeGateway
@@ -178,6 +179,7 @@ def test_a_prd_is_generated_with_checked_citations_then_edited_and_exported(
     assert doc["status"] == "draft" and doc["current_version"] == 1
     assert doc["title"] == "Make the reported flow reliable"
     assert doc["source_title"] == run["item"]["title"]
+    assert doc["source_in_current_run"] is True
     assert [s["key"] for s in doc["sections"]] == list(prd.SECTION_KEYS)
     assert doc["issues_list"] == [] and doc["issues"] == 0
     assert doc["prompt_version"] == "1.0.0" and doc["facts"]
@@ -212,6 +214,14 @@ def test_a_prd_is_generated_with_checked_citations_then_edited_and_exported(
     assert 'filename="checkout-prd.md"' in export.headers["content-disposition"]
     assert export.text.startswith("# Checkout PRD") and "## Citation flags" in export.text
 
+    # When its pain point is no longer in the latest analysis, the PRD says so (and stays).
+    with owner_engine.begin() as conn:
+        conn.execute(
+            text("UPDATE workspaces SET current_analysis_run_id = NULL WHERE id = :ws"), {"ws": ws}
+        )
+    listed = owner.call("GET", f"/workspaces/{ws}/documents").json()["items"]
+    assert [(d["id"], d["source_in_current_run"]) for d in listed] == [(doc_id, False)]
+
 
 @pytest.mark.db
 def test_a_draft_that_keeps_citing_unknown_records_is_not_saved(
@@ -227,3 +237,24 @@ def test_a_draft_that_keeps_citing_unknown_records_is_not_saved(
     assert [c[0] for c in calls] == ["invalid_output"] * 3  # two retries, then refused
     export = run["owner"].call("GET", f"/workspaces/{run['ws']}/documents/{doc_id}/export")
     assert export.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("trend", "line"),
+    [
+        ("undated", "Trend over recent weeks: not known, the records carry no dates"),
+        ("flat", "Trend over recent weeks: steady"),
+        ("up", "Trend over recent weeks: rising"),
+    ],
+)
+def test_the_facts_never_call_undated_records_steady(trend: str, line: str) -> None:
+    item = PriorityOut.model_construct(
+        sources={"review": 3},
+        impact=SimpleNamespace(reasons=[]),
+        record_count=3,
+        known_customers=0,
+        trend=trend,
+        rank=1,
+        score=4.5,
+    )
+    assert line in prd.facts(item, 10)

@@ -117,7 +117,7 @@ describe("Roadmap (IMP-52)", () => {
     const old = screen.getByRole("listitem", { name: "Item 4" });
     expect(within(old).getByText(/No longer present in the latest analysis/)).toBeVisible();
     const carried = within(next).getByRole("listitem", { name: "Item 3" });
-    expect(within(carried).getByText("· Carried over from previous run")).toBeVisible();
+    expect(within(carried).getByText("Carried over from previous run")).toBeVisible();
     expect(within(first).queryByText(/Carried over/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Unscheduled" })).toBeNull();
   });

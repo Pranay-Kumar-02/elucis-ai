@@ -142,8 +142,16 @@ function Card({
               </span>
             )}
             {item.rank !== null && <span>Rank {item.rank}</span>}
-            {item.manual_position && <span>· Placed by hand</span>}
-            {item.carried_over && <span>· Carried over from previous run</span>}
+            {item.manual_position && (
+              <span className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3">
+                Placed by hand
+              </span>
+            )}
+            {item.carried_over && (
+              <span className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3">
+                Carried over from previous run
+              </span>
+            )}
           </p>
           <h3 className="text-body font-semibold text-ink">{item.title}</h3>
           <p className="text-small text-ink-2">

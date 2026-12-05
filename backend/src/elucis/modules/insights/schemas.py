@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Trend = Literal["up", "flat", "down"]
+Trend = Literal["up", "flat", "down", "undated"]  # undated: no record has a date
 
 
 class WeekOut(BaseModel):

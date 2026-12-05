@@ -45,7 +45,7 @@ from elucis.modules.insights.schemas import (
     ThemeOut,
     WeekOut,
 )
-from elucis.modules.insights.stats import Filters, GroupStats
+from elucis.modules.insights.stats import Filters, GroupStats, shown_trend
 
 LIST_EVIDENCE = 3
 DETAIL_EVIDENCE = 10
@@ -80,7 +80,7 @@ def _stats_out(s: GroupStats) -> dict[str, Any]:
         sentiment=s.sentiment,
         weekly=[WeekOut(**w) for w in s.weekly],
         undated=s.undated,
-        trend=s.trend,  # type: ignore[arg-type]
+        trend=shown_trend(s),  # type: ignore[arg-type]
     ).model_dump()
 
 

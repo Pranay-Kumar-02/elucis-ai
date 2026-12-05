@@ -40,7 +40,7 @@ from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.insights import service as insights
 from elucis.modules.insights import stats
-from elucis.modules.insights.stats import GroupStats
+from elucis.modules.insights.stats import GroupStats, shown_trend
 from elucis.modules.prioritisation import scoring
 from elucis.modules.prioritisation.schemas import (
     EffortOut,
@@ -197,7 +197,7 @@ def _item(
         record_count=n,
         known_customers=s.known_customers,
         sources=sources,
-        trend=s.trend,  # type: ignore[arg-type]
+        trend=shown_trend(s),  # type: ignore[arg-type]
         reach=reach,
         impact=ScoreInputOut(
             value=imp.value, label=imp.label, origin="data", reasons=list(imp.reasons)

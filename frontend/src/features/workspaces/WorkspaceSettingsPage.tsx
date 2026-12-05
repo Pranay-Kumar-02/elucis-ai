@@ -86,7 +86,7 @@ function GeneralForm({ workspace }: { workspace: WorkspaceOut }) {
         <CardTitle>General</CardTitle>
         <CardDescription>
           {canEdit
-            ? "The product profile and glossary help the assistant and documents use your terms."
+            ? "The product profile gives the local model context when it names themes, words feature requests and drafts PRDs."
             : `Only Owners can change these settings. Your role: ${roleLabels[workspace.role]}.`}
         </CardDescription>
       </CardHeader>
@@ -105,6 +105,9 @@ function GeneralForm({ workspace }: { workspace: WorkspaceOut }) {
           {field("target_users", "Target users", 500, true)}
           <fieldset className="space-y-2" disabled={!canEdit}>
             <legend className="text-small font-medium">Glossary</legend>
+            <p className="text-small text-muted-foreground">
+              Saved for the assistant, which is coming next; analysis and PRDs do not use it yet.
+            </p>
             {glossary.length === 0 && (
               <p className="text-small text-muted-foreground">No terms yet.</p>
             )}

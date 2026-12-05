@@ -103,6 +103,12 @@ def weekly_series(dates: list[datetime]) -> list[dict[str, Any]]:
     return series
 
 
+def shown_trend(s: GroupStats) -> str:
+    """The trend as the API reports it: ``undated`` when no record has a date, because then
+    there is no direction to tell (stored statistics keep ``flat``, D07)."""
+    return s.trend if s.weekly else "undated"
+
+
 def trend_direction(series: list[dict[str, Any]], window_end: date | None) -> str:
     if not series or window_end is None:
         return "flat"

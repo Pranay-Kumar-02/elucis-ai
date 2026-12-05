@@ -17,6 +17,10 @@ class DocumentOut(BaseModel):
     status: DocStatus
     source_kind: Literal["theme", "request"]
     source_title: str = Field(description="The pain point or request group it was written from")
+    source_in_current_run: bool = Field(
+        description="False when that pain point or request group is not in the latest analysis "
+        "(the PRD and its evidence are unchanged)"
+    )
     current_version: int
     issues: int = Field(description="Citation flags in the current version")
     created_at: datetime

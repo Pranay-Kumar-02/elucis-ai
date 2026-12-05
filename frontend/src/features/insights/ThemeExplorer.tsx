@@ -1,4 +1,4 @@
-import { Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { CalendarOff, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import {
@@ -25,6 +25,7 @@ const trendMeta: Record<Trend, { icon: typeof Minus; label: string }> = {
   up: { icon: TrendingUp, label: "Rising" },
   down: { icon: TrendingDown, label: "Falling" },
   flat: { icon: Minus, label: "Steady" },
+  undated: { icon: CalendarOff, label: "No dates" },
 };
 
 export function TrendLabel({ trend, attention = false }: { trend: Trend; attention?: boolean }) {
@@ -303,7 +304,9 @@ function ThemeDossier({
       <div className="space-y-4">
         <Card
           title="Over time"
-          aside={<TrendLabel trend={theme.trend} attention={theme.pain_point} />}
+          aside={
+            dated ? <TrendLabel trend={theme.trend} attention={theme.pain_point} /> : undefined
+          }
         >
           {dated ? (
             <>

@@ -93,7 +93,9 @@ def facts(item: PriorityOut, total_items: int) -> list[str]:
             if item.known_customers
             else "Known customers: not recorded in this data"
         ),
-        f"Trend over recent weeks: {TREND_WORDS.get(item.trend, 'steady')}",
+        "Trend over recent weeks: not known, the records carry no dates"
+        if item.trend == "undated"
+        else f"Trend over recent weeks: {TREND_WORDS.get(item.trend, 'steady')}",
         f"Priority: rank {item.rank} of {total_items} by RICE score {item.score:g}",
     ]
     if negative:

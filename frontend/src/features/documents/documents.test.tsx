@@ -21,6 +21,7 @@ const doc: DocumentDetailOut = {
   status: "draft",
   source_kind: "theme",
   source_title: "Checkout freezes during payment",
+  source_in_current_run: true,
   current_version: 1,
   issues: 1,
   created_at: "2026-12-04T10:00:00Z",
@@ -58,7 +59,17 @@ describe("PRDs (IMP-51)", () => {
       "/api/v1/health": () => json(healthyResponse),
       [`${WS}/documents`]: () =>
         json({
-          items: [doc, { ...doc, id: "d2", title: "Dark mode", status: "generating", issues: 0 }],
+          items: [
+            doc,
+            {
+              ...doc,
+              id: "d2",
+              title: "Dark mode",
+              status: "generating",
+              issues: 0,
+              source_in_current_run: false,
+            },
+          ],
           next_cursor: null,
         }),
     });
@@ -66,9 +77,11 @@ describe("PRDs (IMP-51)", () => {
     const first = await screen.findByRole("link", { name: /Reliable checkout/ });
     expect(first).toHaveAttribute("href", `/prds/${DOC}`);
     expect(within(first).getByText("1 citation flag")).toBeVisible();
-    expect(
-      within(screen.getByRole("link", { name: /Dark mode/ })).getByText("Writing…"),
-    ).toBeVisible();
+    expect(within(first).queryByText("Not in the latest analysis")).toBeNull();
+    const second = screen.getByRole("link", { name: /Dark mode/ });
+    expect(within(second).getByText("Writing…")).toBeVisible();
+    // Its pain point left the latest analysis: said plainly, the PRD stays.
+    expect(within(second).getByText("Not in the latest analysis")).toBeVisible();
   });
 
   it("shows the draft with evidence chips, flags unknown markers and exports Markdown", async () => {

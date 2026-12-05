@@ -399,10 +399,22 @@ describe("insights page (UI-11, UI-06)", () => {
     mockFetch({
       "/api/v1/health": () => json(healthyResponse),
       [`${WS}/analysis`]: () => json(status),
-      [`${WS}/insights`]: () => json({ ...insights, date_range: { from: null, to: null } }),
+      [`${WS}/insights`]: () =>
+        json({
+          ...insights,
+          date_range: { from: null, to: null },
+          themes: insights.themes.map((t) => ({ ...t, weekly: [], trend: "undated" })),
+          requests: insights.requests.map((r) => ({ ...r, weekly: [], trend: "undated" })),
+        }),
     });
     await renderSignedIn("/insights");
     await screen.findByRole("tab", { name: /Checkout freezes during payment/ });
+    // Without dates there is no trend: never "Steady", and the empty chart says why.
+    expect(
+      screen.getByText("These records carry no dates, so there is no trend to draw."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No dates")).toBeInTheDocument(); // the request row
+    expect(screen.queryByText("Steady")).toBeNull();
     expect(screen.queryByLabelText("From")).toBeNull();
     expect(screen.queryByLabelText("To")).toBeNull();
     expect(screen.getByLabelText("Source")).toBeInTheDocument();
@@ -485,7 +497,12 @@ describe("insights page (UI-11, UI-06)", () => {
     expect(within(pipeline).getByText("2 themes")).toBeInTheDocument();
     expect(within(pipeline).getByText("1 pain point · 1 request group")).toBeInTheDocument();
     expect(within(pipeline).queryByText("40")).toBeNull(); // records analysed is not repeated
-    expect(within(pipeline).getByText("Coming next")).toBeInTheDocument();
+    // Decide: the ranked priorities (1 pain point + 1 request group), linked to Priorities.
+    expect(within(pipeline).getByText("2 priorities")).toBeInTheDocument();
+    expect(
+      within(pipeline).getByRole("link", { name: "Ranked by RICE, with PRDs and a roadmap" }),
+    ).toHaveAttribute("href", "/priorities");
+    expect(within(pipeline).queryByText("Coming next")).toBeNull();
     const pains = screen.getByRole("region", { name: "Top pain points" });
     expect(within(pains).getByText(/Checkout spins forever/)).toBeInTheDocument();
     expect(within(pains).getByText(/This is the only pain point/)).toBeInTheDocument();

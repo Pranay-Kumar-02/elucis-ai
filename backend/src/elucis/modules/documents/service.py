@@ -14,12 +14,19 @@ import re
 import uuid
 from typing import Any
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from elucis.core.config import Settings
 from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedError
-from elucis.db.models import Document, DocumentVersion, Opportunity
+from elucis.db.models import (
+    AggregatedRequest,
+    Document,
+    DocumentVersion,
+    Opportunity,
+    Theme,
+    Workspace,
+)
 from elucis.modules.analysis import service as analysis
 from elucis.modules.audit.recorder import record
 from elucis.modules.documents import prd
@@ -92,10 +99,16 @@ def start_prd(
 
 
 def _rows(db: Session, ws: uuid.UUID, doc_id: uuid.UUID | None = None) -> list[Any]:
-    d, v, o = Document, DocumentVersion, Opportunity
+    d, v, o, t, r = Document, DocumentVersion, Opportunity, Theme, AggregatedRequest
+    # Themes and request groups belong to the run that made them (IMP-33, IMP-54), so the
+    # source is in the latest analysis exactly when its group was made by the current run.
+    current = select(Workspace.current_analysis_run_id).where(Workspace.id == ws).scalar_subquery()
+    in_current = func.coalesce(or_(t.first_run_id == current, r.first_run_id == current), False)
     query = (
-        select(d, o.source_kind, o.title.label("source_title"), v)
+        select(d, o.source_kind, o.title.label("source_title"), in_current.label("live"), v)
         .join(o, and_(o.workspace_id == d.workspace_id, o.id == d.opportunity_id))
+        .outerjoin(t, and_(t.workspace_id == o.workspace_id, t.id == o.theme_id))
+        .outerjoin(r, and_(r.workspace_id == o.workspace_id, r.id == o.request_id))
         .outerjoin(
             v,
             and_(
@@ -113,13 +126,14 @@ def _rows(db: Session, ws: uuid.UUID, doc_id: uuid.UUID | None = None) -> list[A
 
 
 def _summary(row: Any) -> DocumentOut:
-    doc, kind, source_title, version = row
+    doc, kind, source_title, live, version = row
     return DocumentOut(
         id=doc.id,
         title=doc.title,
         status=doc.status,
         source_kind=kind,
         source_title=source_title,
+        source_in_current_run=bool(live),
         current_version=doc.current_version,
         issues=len(version.content.get("issues", [])) if version else 0,
         created_at=doc.created_at,
@@ -140,7 +154,7 @@ def _one(db: Session, ws: uuid.UUID, doc_id: uuid.UUID) -> Any:
 
 def document_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> DocumentDetailOut:
     row = _one(db, ctx.workspace_id, doc_id)
-    version = row[3]
+    version = row[4]
     content = version.content if version else {}
     return DocumentDetailOut(
         **_summary(row).model_dump(),
@@ -163,7 +177,7 @@ def save_edit(
     """Save an Editor's text as the next version (FR-DOC-10); the citations are checked
     again against the same evidence pack."""
     ws = ctx.workspace_id
-    doc, _kind, _title, version = _one(db, ws, doc_id)
+    doc, _kind, _title, _live, version = _one(db, ws, doc_id)
     if doc.status != "draft" or version is None:
         raise ConflictError("Only a finished draft can be edited.", code="not_editable")
     if edit.base_version != doc.current_version:

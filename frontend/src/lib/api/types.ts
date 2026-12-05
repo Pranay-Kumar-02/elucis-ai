@@ -317,7 +317,8 @@ export interface AnalysisStatusOut {
 }
 
 // ---- insights (API-33, API-34, API-37, API-38, IMP-35)
-export type Trend = "up" | "flat" | "down";
+/** `undated`: no record has a date, so there is no direction to tell. */
+export type Trend = "up" | "flat" | "down" | "undated";
 
 export interface WeekOut {
   week: string;
@@ -467,6 +468,8 @@ export interface DocumentOut {
   status: DocStatus;
   source_kind: PriorityKind;
   source_title: string;
+  /** False when that pain point or request group is not in the latest analysis. */
+  source_in_current_run: boolean;
   current_version: number;
   /** Citation flags in the current version. */
   issues: number;

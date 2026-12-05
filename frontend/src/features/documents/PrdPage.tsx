@@ -243,6 +243,14 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             {doc.source_kind === "theme" ? <PainBadge /> : <span>Feature request</span>}
             From “{doc.source_title}” · Version {doc.current_version}
             {doc.updated_at && <> · saved {formatWhen(doc.updated_at)}</>}
+            {!doc.source_in_current_run && (
+              <span
+                className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3"
+                title="The pain point or request group this PRD was written from is not in the latest analysis. The PRD and its evidence are unchanged."
+              >
+                Not in the latest analysis
+              </span>
+            )}
           </p>
           <h1 id="prd-heading" className="text-page font-semibold tracking-[-0.02em]">
             {doc.title}

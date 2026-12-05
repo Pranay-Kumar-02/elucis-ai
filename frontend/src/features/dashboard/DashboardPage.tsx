@@ -175,6 +175,7 @@ function Pipeline({ imports, data }: { imports: ImportOut[]; data: InsightsOut |
         : "no analysis yet",
     },
   ];
+  const ranked = data ? data.pain_points + data.requests.length : 0;
   return (
     <section aria-labelledby="pipeline-heading" className="space-y-4">
       <h2 id="pipeline-heading" className="text-section font-semibold">
@@ -193,17 +194,27 @@ function Pipeline({ imports, data }: { imports: ImportOut[]; data: InsightsOut |
             <p className="mt-1 text-small text-ink-3">{s.note}</p>
           </li>
         ))}
-        <li className="bg-mist/60 p-5">
-          <p className="flex items-center gap-2 text-small font-medium text-ink-3">
-            <span className="flex size-5 items-center justify-center rounded-full border border-dashed border-input text-caption">
+        <li className="p-5">
+          <p className="flex items-center gap-2 text-small font-medium text-ink-2">
+            <span className="flex size-5 items-center justify-center rounded-full bg-lagoon-tint text-caption text-lagoon">
               4
             </span>
             Decide
           </p>
-          <p className="mt-3 text-heading font-semibold text-ink-3">Coming next</p>
-          <p className="mt-1 text-small text-ink-3">
-            Prioritised opportunities, PRDs and a roadmap, each linked to its evidence.
+          <p className="mt-3 text-title font-semibold tracking-[-0.015em] text-ink">
+            {data ? `${ranked.toLocaleString()} ${ranked === 1 ? "priority" : "priorities"}` : "–"}
           </p>
+          {data ? (
+            <Link
+              to="/priorities"
+              className="mt-1 inline-flex items-center gap-1 text-small font-medium text-lagoon underline-offset-4 hover:underline"
+            >
+              Ranked by RICE, with PRDs and a roadmap
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          ) : (
+            <p className="mt-1 text-small text-ink-3">after the first analysis</p>
+          )}
         </li>
       </ol>
     </section>

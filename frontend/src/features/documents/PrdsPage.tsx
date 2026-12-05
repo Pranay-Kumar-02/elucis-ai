@@ -54,6 +54,14 @@ function Row({ doc }: { doc: DocumentOut }) {
               </span>
             )}
             From “{doc.source_title}”
+            {!doc.source_in_current_run && (
+              <span
+                className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3"
+                title="The pain point or request group this PRD was written from is not in the latest analysis. The PRD and its evidence are unchanged."
+              >
+                Not in the latest analysis
+              </span>
+            )}
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 sm:justify-end">
