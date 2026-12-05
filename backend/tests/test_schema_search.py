@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 
 import pytest
@@ -48,6 +49,12 @@ def _plan(conn: Connection, sql: str, *disabled: str, **params: object) -> str:
     return "\n".join(rows)
 
 
+def _direction(i: int) -> str:
+    """A unit-ish vector at angle 0.07 * i in the first two dimensions."""
+    angle = 0.07 * i
+    return "[" + f"{math.cos(angle)},{math.sin(angle)}," + ",".join(["0.01"] * 1022) + "]"
+
+
 def test_embeddings_must_have_1024_dimensions(conn: tuple[Connection, Tenant]) -> None:
     c, t = conn
     params = {"ws": t.workspace_id, "r": t.record_id, "m": "qwen3-embedding:0.6b"}
@@ -60,18 +67,21 @@ def test_cosine_search_uses_the_hnsw_index_for_the_current_model(
     conn: tuple[Connection, Tenant],
 ) -> None:
     c, t = conn
+    # Well-spread directions: twenty near-copies of one direction can be unreachable in an
+    # HNSW graph crowded with identical vectors from other workspaces (F-17), which made the
+    # row count depend on what earlier tests in the session had stored.
     for i in range(20):
         record = add_record(c, t.workspace_id, t.import_job_id, 100 + i, f"Feedback {i}")
         c.execute(
             text(EMBED),
-            {"ws": t.workspace_id, "r": record, "m": "qwen3-embedding:0.6b", "v": vector(i / 20)},
+            {"ws": t.workspace_id, "r": record, "m": "qwen3-embedding:0.6b", "v": _direction(i)},
         )
     query = (
         "SELECT record_id FROM record_embeddings WHERE model_id = 'qwen3-embedding:0.6b'"
         " ORDER BY embedding <=> CAST(:q AS vector) LIMIT 5"
     )
-    assert "ix_record_embeddings_embedding_hnsw" in _plan(c, query, "enable_sort", q=vector(0.5))
-    nearest = c.execute(text(query), {"q": vector(0.5)}).scalars().all()
+    assert "ix_record_embeddings_embedding_hnsw" in _plan(c, query, "enable_sort", q=_direction(10))
+    nearest = c.execute(text(query), {"q": _direction(10)}).scalars().all()
     assert len(nearest) == 5
 
 
