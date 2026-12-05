@@ -120,8 +120,8 @@ requests.
 - **Compact CP-02 output (short codes):** saved only about 6% of tokens on a 50-record
   sample, and agreed with the current output on 42 of 50 records. Dropped; CP-02 stays at
   1.0.0.
-- **Flash attention** (`OLLAMA_FLASH_ATTENTION=1`): not measured yet. Generation, not prompt
-  reading, dominates each call, so a large gain is not expected.
+- **Flash attention** and **embedding batch size**: measured on 5 Dec 2026, not adopted (next
+  section).
 - **Classifier-first routing** (D04) would cut CP-02 calls the most, but it needs the team's
   labels (IMP-40).
 
@@ -129,3 +129,63 @@ A 10,000-record analysis now finishes in under an hour on this laptop. Getting n
 would need fewer model calls (classifier-first routing) rather than more parallelism. With 4
 calls at once, the total call time is already about 1.4 times the sequential total, so the GPU
 is close to full. More than 4 was not measured.
+
+## Flash attention and embedding batch size (5 Dec 2026)
+
+Measured at concurrency 4, with the same laptop, models and prompts, on code at `4211ca3`. The
+rule was to adopt a change only if it makes analysis faster and Zenodo F1 stays within 0.02.
+**Neither change was adopted.** Ollama stays on its default (flash attention off) and the embed
+step keeps batches of 64.
+
+### Flash attention (`OLLAMA_FLASH_ATTENTION=1`)
+
+| Records | Data set | Off | On |
+|---|---|---|---|
+| 1,585 (~2k) | Evaluation (Zenodo reviews), re-run | 8.4 min | 8.0 min |
+| 10,000 | Synthetic Brindlewick feedback (generated), first run | 54.9 min | 54.8 min |
+
+| 10,000 records, per stage | Off | On |
+|---|---|---|
+| Embed | 1,657 records/min (5.9 min) | 2,847 records/min (3.4 min) |
+| Classify (CP-02) | 252 records/min | 247 records/min |
+| Themes | 6,661 records/min | 4,342 records/min |
+| Requests (CP-04) | 305 asks/min | 279 asks/min |
+| Model time (sum of call durations) | 195 min | 182 min |
+
+| Accuracy (Zenodo, 2k run) | Off | On |
+|---|---|---|
+| Issue F1 | 0.88 (P 0.84, R 0.92) | 0.88 (P 0.85, R 0.92) |
+| Feature-request F1 | 0.86 (P 0.97, R 0.77) | 0.86 (P 0.97, R 0.78) |
+
+Accuracy holds, but wall time does not improve. Calls take about 7% less model time, while
+classification, the stage that dominates, ran at the same rate (within run-to-run noise). The
+saving on embeddings is lost again in the other stages. The 2k difference (0.4 min) is smaller
+than the spread between repeat runs; a second "off" run that shared the GPU with other work took
+9.1 min and is not counted. The 2k "off" figure is the 4 Dec run (`b584dc4b`), the "on" figure
+is run `51a0d7e2`; the 10,000 runs are `5689b11c` (off) and `f0af1a6b` (on).
+
+### Embedding batch size
+
+Two runs on 2,000 masked synthetic texts (mean 110 characters), 4 calls in flight as in the
+embed step, after one warm-up batch:
+
+| Batch size | Records/min |
+|---|---|
+| 16 | 2,428-2,467 |
+| 32 | 2,443-2,468 |
+| 64 (current) | 2,406-2,444 |
+| 128 | 1,521-2,448, then the embedding runner crashed |
+
+Sizes 16 to 64 are the same within noise, and 128 or more crashes the runner (F-15), so the
+batch size stays at 64. Embedding is 6-11% of a 10,000-record run either way.
+
+### What failed along the way (F-15)
+
+- Stopping `ollama.exe` alone leaves its `llama-server` runners running, holding GPU memory. The
+  restarted server then shared the GPU with them, and calls took 30 s instead of 8 s. Stop the
+  runners too (all `llama-server` processes) before restarting Ollama.
+- The embedding runner sometimes drops a call ("error reading embed response: unexpected EOF"):
+  on batches of 128 or more, and once on the first call after a model swap. One 10,000-record
+  run failed this way in the request-ask embeddings, which had no retry. They now retry twice
+  like record batches (DR-38, `4211ca3`), and the clean re-run above succeeded with no
+  embedding failures.
