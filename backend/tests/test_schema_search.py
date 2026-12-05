@@ -75,6 +75,38 @@ def test_cosine_search_uses_the_hnsw_index_for_the_current_model(
     assert len(nearest) == 5
 
 
+def test_other_workspaces_nearer_vectors_do_not_starve_the_index_scan(
+    conn: tuple[Connection, Tenant],
+) -> None:
+    """F-16: the index hands RLS its 40 nearest candidates; when all belong to another
+    workspace, a plain scan returns nothing. The engines' iterative scan keeps reading."""
+    c, t = conn
+    other = new_tenant(c, "Other")
+    for i in range(200):  # distinct, so they fill the candidate list (equal vectors share one)
+        record = add_record(c, other.workspace_id, other.import_job_id, 100 + i, f"Other {i}")
+        c.execute(
+            text(EMBED),
+            {"ws": other.workspace_id, "r": record, "m": "qwen3-embedding:0.6b",
+             "v": vector(0.5 + i / 100_000)},
+        )  # fmt: skip
+    bind(c, t.workspace_id)
+    for i in range(20):
+        record = add_record(c, t.workspace_id, t.import_job_id, 100 + i, f"Feedback {i}")
+        c.execute(
+            text(EMBED),
+            {"ws": t.workspace_id, "r": record, "m": "qwen3-embedding:0.6b", "v": vector(i / 20)},
+        )
+    query = (
+        "SELECT record_id FROM record_embeddings WHERE model_id = 'qwen3-embedding:0.6b'"
+        " ORDER BY embedding <=> CAST(:q AS vector) LIMIT 5"
+    )
+    assert "hnsw" in _plan(c, query, "enable_sort", q=vector(0.5))
+    assert c.execute(text("SHOW hnsw.iterative_scan")).scalar_one() == "strict_order"
+    assert len(c.execute(text(query), {"q": vector(0.5)}).all()) == 5
+    c.execute(text("SET LOCAL hnsw.iterative_scan = off"))
+    assert c.execute(text(query), {"q": vector(0.5)}).all() == []  # the failure it prevents
+
+
 def test_keyword_search_under_rls_is_correct_but_cannot_use_the_gin_index(
     conn: tuple[Connection, Tenant],
 ) -> None:

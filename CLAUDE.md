@@ -86,6 +86,7 @@ Open findings:
 - F-13 WSL can hang after the laptop sleeps: keep it awake during long jobs (fix steps in WINDOWS_SETUP §6).
 - F-14 (resolved by IMP-53) masking removed the product's own name.
 - F-15 Ollama runners: stopping `ollama.exe` leaves `llama-server` holding the GPU (stop them too, WINDOWS_SETUP §6); the embedding runner can drop a call, now retried (DR-38).
+- F-16 (resolved) an HNSW scan under RLS could return fewer rows than its LIMIT when other workspaces' vectors were nearer: engines set `hnsw.iterative_scan=strict_order`.
 - Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
 
 Not built yet: CP-01, CP-05 and CP-07 to CP-10 (spam, summaries, assistant) and their screens; roadmap dependencies, approval and export. Deferred: spam, sarcasm, language detection, metric imports, a second local fallback model.

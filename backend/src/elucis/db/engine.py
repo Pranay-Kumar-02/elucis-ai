@@ -27,6 +27,13 @@ _engines: dict[str, Engine] = {}
 _factories: dict[str, sessionmaker[Session]] = {}
 _lock = threading.Lock()
 
+# An HNSW index scan reads ``hnsw.ef_search`` candidates (40) and only then applies the
+# row-level security filter and the query's own conditions, so a nearest-neighbour query
+# could return fewer rows than its LIMIT, even none, when other workspaces' vectors are
+# nearer (F-16). Iterative scans keep reading the index until the LIMIT is met; strict
+# order keeps results in exact distance order.
+VECTOR_SEARCH_OPTION = "-c hnsw.iterative_scan=strict_order"
+
 
 def normalise_url(raw: str) -> str:
     """Accept ``postgresql://`` or ``postgres://`` and force the psycopg 3 driver."""
@@ -59,6 +66,7 @@ def build_engine(
     options = (
         f"-c statement_timeout={settings.database_statement_timeout_ms}"
         " -c idle_in_transaction_session_timeout=60000"
+        f" {VECTOR_SEARCH_OPTION}"
     )
     existing = url.query.get("options")
     if existing:
