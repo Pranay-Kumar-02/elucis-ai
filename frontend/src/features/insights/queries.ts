@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/endpoints";
 import type { InsightsFilters } from "@/lib/api/types";
@@ -10,7 +10,39 @@ export const insightsKeys = {
   request: (ws: string, id: string, filters: InsightsFilters) =>
     ["insights", ws, "request", id, filters] as const,
   record: (ws: string, id: string) => ["insights", ws, "record", id] as const,
+  themes: (ws: string) => ["insights", ws, "themes"] as const,
+  requests: (ws: string) => ["insights", ws, "requests"] as const,
+  records: (ws: string, group: Record<string, string>) =>
+    ["insights", ws, "records", group] as const,
 };
+
+/** Every theme of the current run (API-33), for the Themes page. */
+export function useThemes(ws: string | undefined) {
+  return useQuery({
+    queryKey: insightsKeys.themes(ws ?? "none"),
+    queryFn: ({ signal }) => api.themes(ws ?? "", signal),
+    enabled: Boolean(ws),
+  });
+}
+
+/** Every request group of the current run (API-37), for the Requests page. */
+export function useRequests(ws: string | undefined) {
+  return useQuery({
+    queryKey: insightsKeys.requests(ws ?? "none"),
+    queryFn: ({ signal }) => api.requests(ws ?? "", signal),
+    enabled: Boolean(ws),
+  });
+}
+
+/** A theme's or request group's records (API-26), 25 at a time, newest first. */
+export function useGroupRecords(ws: string, group: { theme_id: string } | { request_id: string }) {
+  return useInfiniteQuery({
+    queryKey: insightsKeys.records(ws, group),
+    queryFn: ({ pageParam, signal }) => api.groupRecords(ws, group, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+  });
+}
 
 /** Dashboard data; the previous result stays on screen while a new filter loads. */
 export function useInsights(ws: string | undefined, filters: InsightsFilters, enabled = true) {

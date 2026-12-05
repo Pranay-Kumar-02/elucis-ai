@@ -12,8 +12,14 @@ from fastapi import APIRouter, Query
 from elucis.api.auth import DbDep, ViewerDep
 from elucis.api.pagination import Page
 from elucis.core.errors import ValidationFailedError
-from elucis.modules.insights import service
-from elucis.modules.insights.schemas import InsightsOut, RequestOut, ThemeDetailOut, ThemeOut
+from elucis.modules.insights import links, service
+from elucis.modules.insights.schemas import (
+    InsightsOut,
+    RequestDetailOut,
+    RequestOut,
+    ThemeDetailOut,
+    ThemeOut,
+)
 from elucis.modules.insights.stats import Filters
 
 router = APIRouter(prefix="/workspaces/{ws}", tags=["insights"])
@@ -73,7 +79,9 @@ def list_themes(
     return Page(items=items, next_cursor=None)
 
 
-@router.get("/themes/{theme_id}", summary="API-34 Theme detail and evidence")
+@router.get(
+    "/themes/{theme_id}", summary="API-34 Theme detail, evidence, and its priority, PRDs and lane"
+)
 def theme_detail(
     *,
     theme_id: uuid.UUID,
@@ -84,9 +92,11 @@ def theme_detail(
     source_type: SourceQuery = None,
     run_id: RunQuery = None,
 ) -> ThemeDetailOut:
-    return service.theme_detail(
+    found = service.theme_detail(
         db, ctx, theme_id, _filters(date_from, date_to, source_type), run_id
     )
+    found.links = links.item_links(db, ctx.workspace_id, "theme", theme_id)
+    return found
 
 
 @router.get("/requests", summary="API-37 Feature-request groups")
@@ -110,7 +120,10 @@ def list_requests(
     return Page(items=items, next_cursor=None)
 
 
-@router.get("/requests/{request_id}", summary="API-38 Request group detail and evidence")
+@router.get(
+    "/requests/{request_id}",
+    summary="API-38 Request group detail, evidence, and its priority, PRDs and lane",
+)
 def request_detail(
     *,
     request_id: uuid.UUID,
@@ -120,7 +133,10 @@ def request_detail(
     date_to: ToQuery = None,
     source_type: SourceQuery = None,
     run_id: RunQuery = None,
-) -> RequestOut:
-    return service.request_detail(
+) -> RequestDetailOut:
+    found = service.request_detail(
         db, ctx, request_id, _filters(date_from, date_to, source_type), run_id
+    )
+    return RequestDetailOut(
+        **found.model_dump(), links=links.item_links(db, ctx.workspace_id, "request", request_id)
     )

@@ -24,7 +24,7 @@ from elucis.db.models import (
     Theme,
     ThemeMembership,
 )
-from elucis.modules.feedback.schemas import RecordDetailOut
+from elucis.modules.feedback.schemas import RecordDetailOut, RecordOut
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.insights.service import _run
 from elucis.modules.review.service import newest_label
@@ -126,3 +126,69 @@ def record_detail(
         raw_text=record.raw_text if ctx.allows("owner") else None,
         human_label=newest_label(db, ws, record.id),
     )
+
+
+PAGE_MAX = 100
+
+
+def record_list(
+    db: Session,
+    ctx: WorkspaceContext,
+    *,
+    theme_id: uuid.UUID | None,
+    request_id: uuid.UUID | None,
+    run_id: uuid.UUID | None,
+    limit: int,
+    offset: int,
+) -> tuple[list[RecordOut], int | None]:
+    """Records of a theme or request group in the run (API-26, the theme and request filters
+    only for now), newest first. Masked text only; a record whose masking failed is left out."""
+    ws = ctx.workspace_id
+    run = _run(db, ws, run_id)
+    if run is None:
+        return [], None
+    fr, rc = FeedbackRecord, RecordClassification
+    query = (
+        select(fr.id, fr.processed_text, fr.source_type, fr.occurred_at, fr.rating,
+               rc.category, rc.sentiment)
+        .outerjoin(
+            rc,
+            and_(rc.workspace_id == fr.workspace_id, rc.record_id == fr.id,
+                 rc.analysis_run_id == run.id),
+        )
+        .where(fr.workspace_id == ws, fr.processed_text.is_not(None))
+    )  # fmt: skip
+    for membership, column, value in (
+        (ThemeMembership, ThemeMembership.theme_id, theme_id),
+        (RequestMembership, RequestMembership.request_id, request_id),
+    ):
+        if value is not None:
+            query = query.where(
+                select(membership.record_id)
+                .where(
+                    membership.workspace_id == ws,
+                    membership.analysis_run_id == run.id,
+                    column == value,
+                    membership.record_id == fr.id,
+                )
+                .exists()
+            )
+    rows = db.execute(
+        query.order_by(fr.occurred_at.desc().nulls_last(), fr.id)
+        .limit(min(limit, PAGE_MAX) + 1)
+        .offset(offset)
+    ).all()
+    page = rows[: min(limit, PAGE_MAX)]
+    items = [
+        RecordOut(
+            id=r.id,
+            text=r.processed_text or "",
+            source_type=r.source_type,
+            occurred_at=r.occurred_at,
+            rating=r.rating,
+            category=r.category,
+            sentiment=r.sentiment,
+        )
+        for r in page
+    ]
+    return items, offset + len(page) if len(rows) > len(page) else None

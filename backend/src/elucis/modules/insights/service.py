@@ -78,6 +78,7 @@ def _stats_out(s: GroupStats) -> dict[str, Any]:
         identity_coverage=round(s.identity_coverage, 4),
         share=round(s.share, 4),
         sentiment=s.sentiment,
+        sources=s.sources,
         weekly=[WeekOut(**w) for w in s.weekly],
         undated=s.undated,
         trend=shown_trend(s),  # type: ignore[arg-type]
@@ -193,6 +194,7 @@ def theme_list(
                 name=theme.name,
                 description=theme.description or None,
                 pain_point=s.pain_point,
+                pain_share=round(s.pain_share, 4),
                 vocal_flag=vocal if filters == Filters() else s.vocal_flag,
                 categories=s.categories,
                 evidence=_evidence(

@@ -23,6 +23,8 @@ import type {
   PriorityOut,
   ProposeRoadmapIn,
   RecordDetailOut,
+  RecordOut,
+  RequestDetailOut,
   RoadmapLane,
   RoadmapOut,
   LabelIn,
@@ -37,6 +39,7 @@ import type {
   SourceInfoOut,
   SourceType,
   StoredRowErrorOut,
+  ThemeDetailOut,
   ThemeOut,
   UserOut,
   ValidationReportOut,
@@ -190,12 +193,34 @@ export const api = {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
+  themes: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<ThemeOut>>(`/workspaces/${ws}/themes`, {
+      ...(signal && { signal }),
+      timeoutMs: 60_000,
+    }),
+  requests: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<RequestOut>>(`/workspaces/${ws}/requests`, {
+      ...(signal && { signal }),
+      timeoutMs: 60_000,
+    }),
+  groupRecords: (
+    ws: string,
+    group: { theme_id: string } | { request_id: string },
+    cursor: string | null,
+    signal?: AbortSignal,
+  ) => {
+    const query = new URLSearchParams({ ...group, limit: "25" });
+    if (cursor) query.set("cursor", cursor);
+    return apiRequest<Page<RecordOut>>(`/workspaces/${ws}/feedback?${query.toString()}`, {
+      ...(signal && { signal }),
+    });
+  },
   themeDetail: (ws: string, id: string, filters: InsightsFilters, signal?: AbortSignal) =>
-    apiRequest<ThemeOut>(`/workspaces/${ws}/themes/${id}?${insightsQuery(filters)}`, {
+    apiRequest<ThemeDetailOut>(`/workspaces/${ws}/themes/${id}?${insightsQuery(filters)}`, {
       ...(signal && { signal }),
     }),
   requestDetail: (ws: string, id: string, filters: InsightsFilters, signal?: AbortSignal) =>
-    apiRequest<RequestOut>(`/workspaces/${ws}/requests/${id}?${insightsQuery(filters)}`, {
+    apiRequest<RequestDetailOut>(`/workspaces/${ws}/requests/${id}?${insightsQuery(filters)}`, {
       ...(signal && { signal }),
     }),
 

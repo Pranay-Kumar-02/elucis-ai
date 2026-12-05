@@ -11,6 +11,7 @@ import {
   PrioritiesPage,
   ReviewPage,
   RoadmapPage,
+  ThemesPage,
   MembersPage,
   RegisterPage,
   SignInPage,
@@ -45,6 +46,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <DashboardPage />, handle: handle("Dashboard") },
       { path: "insights", element: <InsightsPage />, handle: handle("Insights") },
+      { path: "themes", element: <ThemesPage />, handle: handle("Themes") },
       { path: "review", element: <ReviewPage />, handle: handle("Review") },
       { path: "priorities", element: <PrioritiesPage />, handle: handle("Priorities") },
       { path: "prds", element: <PrdsPage />, handle: handle("PRDs") },

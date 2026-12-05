@@ -30,7 +30,7 @@ export const mainNav: NavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, to: "/", end: true },
   { label: "Insights", icon: Lightbulb, to: "/insights" },
   { label: "Imports", icon: Inbox, to: "/imports" },
-  { label: "Themes", icon: Layers },
+  { label: "Themes", icon: Layers, to: "/themes" },
   { label: "Requests", icon: ListChecks },
   { label: "Review", icon: ClipboardCheck, to: "/review" },
   { label: "Priorities", icon: Target, to: "/priorities" },

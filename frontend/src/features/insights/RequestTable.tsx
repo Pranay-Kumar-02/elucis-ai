@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ShareBar } from "@/components/evidence/Chips";
 import { EmptyState } from "@/components/layout/EmptyState";
@@ -26,6 +26,8 @@ function RequestRow({
   filters,
   identities,
   maxShare,
+  meta,
+  extra,
 }: {
   request: RequestOut;
   rank: number;
@@ -33,6 +35,8 @@ function RequestRow({
   filters: InsightsFilters;
   identities: boolean;
   maxShare: number;
+  meta?: ReactNode;
+  extra?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const detail = useRequestDetail(ws, request.id, filters, open);
@@ -48,6 +52,7 @@ function RequestRow({
             {others.length > 0 &&
               ` · Also asked as: ${others.map((a) => `“${a.ask}” (${String(a.n)})`).join(", ")}`}
           </p>
+          {meta && <p className="mt-0.5 text-small text-ink-3">{meta}</p>}
           {request.low_confidence > 0 && (
             <p className="mt-0.5 text-small text-ink-3">
               {request.low_confidence} ask{request.low_confidence === 1 ? "" : "s"} taken from the
@@ -107,6 +112,7 @@ function RequestRow({
             ) : (
               <p className="text-small text-ink-3">No quotes in this period.</p>
             ))}
+          {extra}
         </div>
       )}
     </li>
@@ -120,26 +126,40 @@ export function RequestTable({
   ws,
   filters,
   empty,
+  heading = "Feature requests",
+  rankedBy,
+  showAll = false,
+  meta,
+  extra,
 }: {
   requests: RequestOut[];
   identities: boolean;
   ws: string;
   filters: InsightsFilters;
   empty: string;
+  heading?: string;
+  /** What the table is ordered by, when not by reach (the Requests page sorts). */
+  rankedBy?: string;
+  /** Every group at once, without "Show all" (the Requests page). */
+  showAll?: boolean;
+  /** A line under each group's title. */
+  meta?: (request: RequestOut) => ReactNode;
+  /** More sections when a group is opened. */
+  extra?: (request: RequestOut) => ReactNode;
 }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(showAll);
   const shown = all ? requests : requests.slice(0, TOP_REQUESTS);
   const maxShare = Math.max(0, ...requests.map((r) => r.share));
   return (
     <section aria-labelledby="requests-heading" className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="requests-heading" className="text-section font-semibold">
-          Feature requests
+          {heading}
         </h2>
         {requests.length > 0 && (
           <p className="text-small text-ink-3">
             {requests.length.toLocaleString()} group{requests.length === 1 ? "" : "s"}, ranked by{" "}
-            {identities ? "customers" : "asks"}
+            {rankedBy ?? (identities ? "customers" : "asks")}
           </p>
         )}
       </div>
@@ -172,12 +192,14 @@ export function RequestTable({
                     filters={filters}
                     identities={identities}
                     maxShare={maxShare}
+                    meta={meta?.(r)}
+                    extra={extra?.(r)}
                   />
                 ))}
               </ul>
             </div>
           </div>
-          {requests.length > TOP_REQUESTS && (
+          {!showAll && requests.length > TOP_REQUESTS && (
             <div className="border-t px-5 py-3">
               <Button
                 variant="ghost"

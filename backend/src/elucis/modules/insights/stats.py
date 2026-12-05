@@ -65,6 +65,7 @@ class GroupStats:
     share: float = 0.0
     sentiment: dict[str, int] = field(default_factory=dict)
     categories: dict[str, int] = field(default_factory=dict)
+    sources: dict[str, int] = field(default_factory=dict)
     weekly: list[dict[str, Any]] = field(default_factory=list)
     undated: int = 0
     trend: str = "flat"
@@ -72,12 +73,17 @@ class GroupStats:
     vocal_flag: bool | None = None
 
     @property
-    def pain_point(self) -> bool:
+    def pain_share(self) -> float:
+        """The larger of the issue share and the negative share: how painful the group is."""
         if not self.record_count:
-            return False
+            return 0.0
         issues = sum(n for c, n in self.categories.items() if c in ISSUE_CATEGORIES)
         negative = self.sentiment.get("negative", 0)
-        return max(issues, negative) / self.record_count >= PAIN_POINT_SHARE
+        return max(issues, negative) / self.record_count
+
+    @property
+    def pain_point(self) -> bool:
+        return bool(self.record_count) and self.pain_share >= PAIN_POINT_SHARE
 
 
 # ---------------------------------------------------------------- trend
@@ -178,6 +184,7 @@ def group_stats(
             fr.occurred_at,
             rc.sentiment,
             rc.category,
+            fr.source_type,
         )
         .select_from(membership)
         .join(fr, and_(fr.workspace_id == membership.workspace_id, fr.id == membership.record_id))
@@ -213,6 +220,7 @@ def group_stats(
         s.share = s.record_count / total if total else 0.0
         s.sentiment = dict(Counter(m.sentiment for m in members))
         s.categories = dict(Counter(m.category for m in members))
+        s.sources = dict(Counter(m.source_type for m in members))
         dated = [m.occurred_at for m in members if m.occurred_at is not None]
         s.weekly = weekly_series(dated)
         s.undated = s.record_count - len(dated)

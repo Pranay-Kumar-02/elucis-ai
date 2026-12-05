@@ -344,6 +344,8 @@ export interface GroupStatsOut {
   identity_coverage: number;
   share: number;
   sentiment: Record<string, number>;
+  /** Records per source type. */
+  sources: Record<string, number>;
   weekly: WeekOut[];
   undated: number;
   trend: Trend;
@@ -354,6 +356,8 @@ export interface ThemeOut extends GroupStatsOut {
   name: string;
   description: string | null;
   pain_point: boolean;
+  /** The larger of the issue share and the negative share; sorts themes by severity. */
+  pain_share: number;
   vocal_flag: boolean | null;
   categories: Record<string, number>;
   evidence: EvidenceOut[];
@@ -365,6 +369,32 @@ export interface RequestOut extends GroupStatsOut {
   asks: { ask: string; n: number }[];
   low_confidence: number;
   evidence: EvidenceOut[];
+}
+
+/** Where a theme or request group stands: its rank, PRDs and roadmap lane (IMP-61). */
+export interface ItemLinksOut {
+  priority: { rank: number; of: number; score: number } | null;
+  prds: { id: string; title: string; status: DocStatus }[];
+  roadmap: { id: string; name: string; lane: RoadmapLane } | null;
+}
+
+export interface ThemeDetailOut extends ThemeOut {
+  links: ItemLinksOut | null;
+}
+
+export interface RequestDetailOut extends RequestOut {
+  links: ItemLinksOut | null;
+}
+
+/** One record in a list (API-26). */
+export interface RecordOut {
+  id: string;
+  text: string;
+  source_type: string;
+  occurred_at: string | null;
+  rating: number | null;
+  category: string | null;
+  sentiment: string | null;
 }
 
 export interface InsightsFilters {

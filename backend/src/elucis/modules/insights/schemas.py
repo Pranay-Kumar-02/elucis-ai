@@ -25,6 +25,9 @@ class GroupStatsOut(BaseModel):
     identity_coverage: float
     share: float = Field(description="Of the classified records in the same filter")
     sentiment: dict[str, int]
+    sources: dict[str, int] = Field(
+        default_factory=dict, description="Records per source type, in the same filter"
+    )
     weekly: list[WeekOut]
     undated: int
     trend: Trend
@@ -50,13 +53,47 @@ class ThemeOut(GroupStatsOut):
     name: str
     description: str | None
     pain_point: bool
+    pain_share: float = Field(
+        default=0.0,
+        description="The larger of the issue share and the negative share (the pain-point rule's "
+        "measure); sorts themes by severity",
+    )
     vocal_flag: bool | None = Field(description="A-11; null when identity coverage < 50%")
     categories: dict[str, int]
     evidence: list[EvidenceOut] = Field(description="Up to 3 quotes: cited first, then central")
 
 
+class PriorityRefOut(BaseModel):
+    rank: int
+    of: int = Field(description="Items ranked in the current run")
+    score: float
+
+
+class PrdRefOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    status: str
+
+
+class RoadmapRefOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    lane: str
+
+
+class ItemLinksOut(BaseModel):
+    """Where a theme or request group stands in the decision flow (IMP-61, proposed)."""
+
+    priority: PriorityRefOut | None = Field(
+        description="Its place on Priorities; null when not ranked (a theme that is not a pain "
+        "point)"
+    )
+    prds: list[PrdRefOut] = Field(description="PRDs written from it, newest first")
+    roadmap: RoadmapRefOut | None = Field(description="Its lane on the newest roadmap holding it")
+
+
 class ThemeDetailOut(ThemeOut):
-    pass
+    links: ItemLinksOut | None = None
 
 
 class AskOut(BaseModel):
@@ -70,6 +107,10 @@ class RequestOut(GroupStatsOut):
     asks: list[AskOut] = Field(description="The canonical asks in the group, most common first")
     low_confidence: int = Field(description="Asks that fell back to the record's own text")
     evidence: list[EvidenceOut]
+
+
+class RequestDetailOut(RequestOut):
+    links: ItemLinksOut | None = None
 
 
 class InsightsOut(BaseModel):

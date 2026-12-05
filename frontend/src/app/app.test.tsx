@@ -81,7 +81,8 @@ describe("application shell", () => {
     expect(within(nav).getByRole("link", { name: "PRDs" })).toHaveAttribute("href", "/prds");
     expect(within(nav).getByRole("link", { name: "Roadmap" })).toHaveAttribute("href", "/roadmap");
     expect(within(nav).getByRole("link", { name: "Review" })).toHaveAttribute("href", "/review");
-    for (const planned of ["Themes", "Requests", "Assistant"]) {
+    expect(within(nav).getByRole("link", { name: "Themes" })).toHaveAttribute("href", "/themes");
+    for (const planned of ["Requests", "Assistant"]) {
       expect(within(nav).queryByRole("link", { name: planned })).toBeNull();
       expect(within(nav).getByText(planned)).toHaveAttribute("aria-disabled", "true");
     }

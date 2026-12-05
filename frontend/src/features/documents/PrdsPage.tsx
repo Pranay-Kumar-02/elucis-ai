@@ -19,7 +19,7 @@ const docStatusLabel: Record<DocStatus, string> = {
   generation_failed: "Not written",
 };
 
-function StatusChip({ status }: { status: DocStatus }) {
+export function StatusChip({ status }: { status: DocStatus }) {
   return (
     <span
       className={cn(

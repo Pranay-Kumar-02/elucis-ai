@@ -12,6 +12,18 @@ from pydantic import BaseModel, Field
 from elucis.modules.review.schemas import HumanLabelOut
 
 
+class RecordOut(BaseModel):
+    """One record in a list (API-26): masked text and its labels in the run."""
+
+    id: uuid.UUID
+    text: str = Field(description="Masked text")
+    source_type: str
+    occurred_at: datetime | None
+    rating: int | None
+    category: str | None
+    sentiment: str | None
+
+
 class RecordDetailOut(BaseModel):
     id: uuid.UUID
     source_type: str

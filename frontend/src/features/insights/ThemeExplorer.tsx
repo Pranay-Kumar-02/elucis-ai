@@ -206,6 +206,7 @@ function ThemeDossier({
   filters,
   id,
   labelledBy,
+  extra,
 }: {
   theme: ThemeOut;
   rank: number;
@@ -215,6 +216,7 @@ function ThemeDossier({
   filters: InsightsFilters;
   id: string;
   labelledBy: string;
+  extra?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const detail = useThemeDetail(ws, theme.id, filters, open);
@@ -342,6 +344,7 @@ function ThemeDossier({
             ))}
           </ol>
         </Card>
+        {extra}
       </div>
     </article>
   );
@@ -359,6 +362,8 @@ export function ThemeExplorer({
   heading,
   aside,
   defaultId,
+  rankedBy,
+  extra,
 }: {
   themes: ThemeOut[];
   identities: boolean;
@@ -368,6 +373,10 @@ export function ThemeExplorer({
   aside?: ReactNode;
   /** The theme opened first (the headline's subject); the top one when absent. */
   defaultId?: string | undefined;
+  /** What the list is ordered by, when not by reach (the Themes page sorts). */
+  rankedBy?: string;
+  /** More sections at the end of the selected theme's dossier. */
+  extra?: (theme: ThemeOut) => ReactNode;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -412,7 +421,7 @@ export function ThemeExplorer({
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="rounded-xl border bg-card p-2 lg:sticky lg:top-20">
           <div className="flex justify-between px-3 pt-2 pb-1 text-small text-ink-3">
-            <span>Ranked by {identities ? "customers" : "records"}</span>
+            <span>Ranked by {rankedBy ?? (identities ? "customers" : "records")}</span>
             <span>{identities ? "Customers" : "Records"}</span>
           </div>
           <div
@@ -455,6 +464,7 @@ export function ThemeExplorer({
             filters={filters}
             id={panelId}
             labelledBy={tabId(index)}
+            extra={extra?.(selected)}
           />
         )}
       </div>
