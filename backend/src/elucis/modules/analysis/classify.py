@@ -9,6 +9,10 @@ record both of its calibrated models are sure about is labelled from its embeddi
 with ``method='classifier'``, its confidence and ``calibrated=true``; the rest go to CP-02.
 A batch whose reply is invalid after retries is classified record by record; a record that
 still fails is ``unclassified``.
+
+Every classified row also gets ``classifier_agreement`` (IMP-59): the shipped calibrated
+classifier's probability for the row's category and sentiment, whatever labelled it. The
+review queue shows the least certain labels first; the score never changes a label.
 """
 
 from __future__ import annotations
@@ -25,7 +29,7 @@ from elucis.ai.prompts import CP02, cp02_schema, render_records
 from elucis.db.models import FeedbackRecord, RecordClassification, RecordEmbedding
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.context import RunContext
-from elucis.modules.analysis.fast_classifier import FastClassifier, FastLabel
+from elucis.modules.analysis.fast_classifier import FastClassifier, FastLabel, shipped
 from elucis.modules.analysis.progress import StepClock, count_rows
 from elucis.modules.analysis.tasks import (
     TaskContext,
@@ -90,22 +94,44 @@ def classify_batch(tc: TaskContext, texts: list[str]) -> list[tuple[str, str] | 
     return [classify_batch(tc, [t])[0] for t in texts]  # one by one (D04 CP-02 fallback)
 
 
-def _fast_labels(
-    db: Session, ws: uuid.UUID, fast: FastClassifier, ids: list[uuid.UUID]
-) -> dict[uuid.UUID, FastLabel]:
-    """The fast classifier's labels for the records it is sure about (IMP-55)."""
+def _vectors(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> dict[uuid.UUID, np.ndarray]:
+    """The records' embeddings from the current embedding model."""
     emb = RecordEmbedding
     found = db.execute(
         select(emb.record_id, emb.embedding).where(
             emb.workspace_id == ws,
-            emb.model_id == fast.embedding_model,
+            emb.model_id == CURRENT_EMBEDDING_MODEL,
             emb.record_id.in_(ids),
         )
     ).all()
-    if not found:
+    return {rid: np.asarray(v, dtype=np.float32) for rid, v in found}
+
+
+def _fast_labels(
+    fast: FastClassifier, vectors: dict[uuid.UUID, np.ndarray]
+) -> dict[uuid.UUID, FastLabel]:
+    """The fast classifier's labels for the records it is sure about (IMP-55)."""
+    if not vectors or fast.embedding_model != CURRENT_EMBEDDING_MODEL:
         return {}
-    labels = fast.label(np.array([np.asarray(v, dtype=np.float32) for _, v in found]))
-    return {rid: label for (rid, _), label in zip(found, labels, strict=True) if label}
+    ids = list(vectors)
+    labels = fast.label(np.array([vectors[i] for i in ids]))
+    return {rid: label for rid, label in zip(ids, labels, strict=True) if label}
+
+
+def _agreements(rows: list[dict[str, Any]], vectors: dict[uuid.UUID, np.ndarray]) -> None:
+    """``classifier_agreement`` for every classified row (IMP-59): how sure the shipped,
+    calibrated classifier is of the row's label. It orders the review queue; it never
+    changes a label."""
+    scorer = shipped()
+    if scorer.embedding_model != CURRENT_EMBEDDING_MODEL:
+        return
+    scored = [r for r in rows if r["status"] == "classified" and r["record_id"] in vectors]
+    values = scorer.agreement(
+        np.array([vectors[r["record_id"]] for r in scored]),
+        [(r["category"], r["sentiment"]) for r in scored],
+    )
+    for row, value in zip(scored, values, strict=True):
+        row["classifier_agreement"] = round(value, 4)
 
 
 def classify_step(ctx: JobContext, run: RunContext) -> None:
@@ -131,11 +157,8 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
     while True:
         with ctx.step() as (db, _queue):
             batch = db.execute(_pending(ws, run_id, window)).all()
-            fast = (
-                _fast_labels(db, ws, run.fast, [r.id for r in batch])
-                if run.fast is not None and batch
-                else {}
-            )
+            vectors = _vectors(db, ws, [r.id for r in batch]) if batch else {}
+            fast = _fast_labels(run.fast, vectors) if run.fast is not None else {}
         if not batch:
             return
         to_llm = [r for r in batch if r.id not in fast]
@@ -174,6 +197,7 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
                 "method": None,
                 "confidence": None,
                 "calibrated": False,
+                "classifier_agreement": None,
             }
             sure = fast.get(record.id)
             label = llm.get(record.id)
@@ -189,6 +213,7 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
             elif label is not None:
                 row.update(status="classified", category=label[0], sentiment=label[1], method="llm")
             rows.append(row)
+        _agreements(rows, vectors)
         with ctx.step() as (db, queue):
             db.execute(pg_insert(RecordClassification).values(rows).on_conflict_do_nothing())
             for tc in contexts:

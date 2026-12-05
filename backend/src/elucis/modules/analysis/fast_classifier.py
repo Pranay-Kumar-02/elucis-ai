@@ -110,6 +110,39 @@ class FastClassifier:
             )
         return out
 
+    def agreement(self, vectors: np.ndarray, labels: list[tuple[str, str]]) -> list[float]:
+        """How sure the classifier is of each given (category, sentiment): the smaller of its
+        two calibrated probabilities, 0 for a value it has no class for (IMP-59)."""
+        if len(vectors) == 0:
+            return []
+        pc = self.category.proba(vectors)
+        ps = self.sentiment.proba(vectors)
+        out = []
+        for c_row, s_row, (category, sentiment) in zip(pc, ps, labels, strict=True):
+            p_cat = (
+                c_row[self.category.classes.index(category)]
+                if category in self.category.classes
+                else 0.0
+            )
+            p_sent = (
+                s_row[self.sentiment.classes.index(sentiment)]
+                if sentiment in self.sentiment.classes
+                else 0.0
+            )
+            out.append(float(min(p_cat, p_sent)))
+        return out
+
+    def top(self, vector: np.ndarray, n: int = 3) -> dict[str, list[tuple[str, float]]]:
+        """The classifier's most likely categories and sentiments for one record."""
+        x = vector[None, :]
+        return {
+            name: sorted(
+                zip(model.classes, (float(p) for p in model.proba(x)[0]), strict=True),
+                key=lambda pair: -pair[1],
+            )[:n]
+            for name, model in (("category", self.category), ("sentiment", self.sentiment))
+        }
+
     def save(self, artifact: Path = ARTIFACT, card: Path = CARD, **details: Any) -> None:
         arrays = {**self.category.arrays("category"), **self.sentiment.arrays("sentiment")}
         np.savez_compressed(artifact, allow_pickle=False, **arrays)

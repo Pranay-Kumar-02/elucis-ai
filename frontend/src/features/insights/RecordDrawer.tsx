@@ -93,6 +93,14 @@ function RecordBody({ record }: { record: RecordDetailOut }) {
             "Confidence",
             record.confidence !== null ? `${String(Math.round(record.confidence * 100))}%` : null,
           ],
+          [
+            "Reviewed by a person",
+            record.human_label
+              ? `${categoryLabels[record.human_label.category] ?? record.human_label.category}, ${
+                  sentimentLabels[record.human_label.sentiment] ?? record.human_label.sentiment
+                } (version ${String(record.human_label.version)}, ${record.human_label.decision})`
+              : null,
+          ],
           ["Theme", record.theme_name],
           ["Request", record.request_title],
           [

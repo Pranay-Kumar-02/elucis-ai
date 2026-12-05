@@ -1,4 +1,5 @@
-"""ORM models for the 54 D07 tables, registered on ``elucis.db.base.Base.metadata``.
+"""ORM models for the 55 D07 tables (human_labels proposed, IMP-59), registered on
+``elucis.db.base.Base.metadata``.
 
 Migration 0002 is the source of the schema; these models mirror it exactly (columns,
 keys, constraints and indexes), which ``tests/test_schema_drift.py`` verifies against the
@@ -9,6 +10,7 @@ migration.
 from elucis.db.models.analysis import (
     AggregatedRequest,
     AnalysisRun,
+    HumanLabel,
     LlmCallRecord,
     PromptVersion,
     RecordClassification,
@@ -102,6 +104,7 @@ __all__ = [
     "EvaluationRun",
     "ExternalItemLink",
     "FeedbackRecord",
+    "HumanLabel",
     "ImportJob",
     "ImportRowError",
     "IntegrationAction",

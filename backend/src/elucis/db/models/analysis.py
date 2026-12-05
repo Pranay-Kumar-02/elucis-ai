@@ -151,6 +151,7 @@ class RecordClassification(StdColumns, Base):
         check_in(RC, "sentiment", "positive", "neutral", "negative", "mixed"),
         check_in(RC, "method", "classifier", "llm", "human"),
         check(RC, "confidence", "confidence BETWEEN 0 AND 1"),
+        check(RC, "classifier_agreement", "classifier_agreement BETWEEN 0 AND 1"),  # 0010
         check(
             RC,
             "classified_fields",
@@ -186,6 +187,8 @@ class RecordClassification(StdColumns, Base):
     confidence: Mapped[float | None] = mapped_column(REAL)
     calibrated: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     llm_call_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Migration 0010 (IMP-59): the calibrated classifier's probability for this label.
+    classifier_agreement: Mapped[float | None] = mapped_column(REAL)
 
 
 class RecordEmbedding(Base):
@@ -378,3 +381,43 @@ class ReviewItem(StdColumns, Base):
     resolution: Mapped[dict[str, Any] | None] = mapped_column(Json)
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     resolved_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+
+HL = "human_labels"
+
+
+class HumanLabel(StdColumns, Base):
+    """A person's label for a record (migration 0010, IMP-59): versioned, insert-only, kept
+    apart from model output so no analysis run overwrites it."""
+
+    __tablename__ = HL
+    __table_args__ = std_args(
+        HL,
+        unique(HL, "record_version", "workspace_id", "record_id", "version"),
+        check(HL, "version", "version >= 1"),
+        check_in(
+            HL,
+            "category",
+            "bug_report",
+            "feature_request",
+            "usability_issue",
+            "performance_issue",
+            "praise",
+            "question",
+            "other",
+        ),
+        check_in(HL, "sentiment", "positive", "neutral", "negative", "mixed"),
+        check_in(HL, "decision", "accepted", "corrected"),
+        tenant_fk(HL, "record_id", "feedback_records"),
+        user_fk(HL, "created_by"),
+    )
+
+    record_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    version: Mapped[int] = mapped_column(Integer)
+    category: Mapped[str] = mapped_column(Text)
+    sentiment: Mapped[str] = mapped_column(Text)
+    is_issue: Mapped[bool] = mapped_column(Boolean)
+    is_request: Mapped[bool] = mapped_column(Boolean)
+    decision: Mapped[str] = mapped_column(Text)
+    model_label: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    created_by: Mapped[uuid.UUID] = mapped_column(Uuid)

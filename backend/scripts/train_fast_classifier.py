@@ -22,6 +22,11 @@ except the artifact (``train`` step), which is a small table of numbers committe
     uv run python scripts/train_fast_classifier.py prepare  # clean, mask, embed (cached)
     uv run python scripts/train_fast_classifier.py llm      # CP-02 labels for validation
     uv run python scripts/train_fast_classifier.py train    # fit, choose the threshold
+
+Labels from the Review page (IMP-59) are read with ``prepare --reviewed <export.jsonl>``,
+which writes the ``reviewed-train``, ``reviewed-val`` and ``reviewed-test`` sets (same row
+format, same hash split). ``train`` does not use them yet: how they join the training mix
+and the threshold rule is decided once there are enough team labels (IMP-40).
 """
 
 from __future__ import annotations
@@ -54,6 +59,9 @@ SYNTHETIC = ROOT / "data" / "synthetic"
 ZENODO_CATEGORY = {"1": "bug_report", "0": "feature_request"}  # "2": no category label
 THEME = {t.id: t for t in THEMES}
 SETS = ("zenodo-val", "zenodo-train", "synthetic-train", "synthetic-val", "synthetic-test")
+# The Review page's export (IMP-59), split like the synthetic set by a hash of the ID.
+REVIEWED = ROOT / "data" / "review" / "reviewed-labels.jsonl"
+REVIEWED_SETS = ("reviewed-train", "reviewed-val", "reviewed-test")
 
 
 def synthetic_part(record_id: str) -> str:
@@ -102,7 +110,33 @@ def _synthetic(part: str) -> list[dict[str, Any]]:
     return out
 
 
-def source_rows(name: str) -> list[dict[str, Any]]:
+def reviewed_rows(path: Path, part: str) -> list[dict[str, Any]]:
+    """Labels people saved on the Review page (``GET .../review/export``), one part of them.
+    The text is already masked; ``process`` leaves the placeholders as they are."""
+    out = []
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if synthetic_part(str(row["id"])) != part:
+                continue
+            out.append(
+                {
+                    "id": str(row["id"]),
+                    "raw": row["text"],
+                    "category": row["category"],
+                    "sentiment": row["sentiment"],
+                    "is_issue": bool(row["is_issue"]),
+                    "is_request": bool(row["is_request"]),
+                }
+            )
+    return out
+
+
+def source_rows(name: str, reviewed: Path = REVIEWED) -> list[dict[str, Any]]:
+    if name in REVIEWED_SETS:
+        return reviewed_rows(reviewed, name.removeprefix("reviewed-"))
     if name == "zenodo-train":
         return _zenodo("original_12756.csv", "train")
     if name == "zenodo-val":
@@ -134,14 +168,15 @@ def load(name: str) -> tuple[list[dict[str, Any]], np.ndarray]:
     return rows, np.load(OUT / f"{name}.npy")
 
 
-def prepare(names: Iterable[str]) -> None:
+def prepare(names: Iterable[str], reviewed: Path = REVIEWED) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name in names:
-        if (OUT / f"{name}.npy").exists():
+        # Reviewed labels grow as people review, so those sets are always rebuilt.
+        if (OUT / f"{name}.npy").exists() and name not in REVIEWED_SETS:
             print(f"{name}: cached")
             continue
         start = time.perf_counter()
-        rows = source_rows(name)
+        rows = source_rows(name, reviewed)
         kept = []
         for row in rows:
             text, analysable = process(row.pop("raw"))
@@ -416,9 +451,16 @@ def train() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("step", choices=["prepare", "llm", "train"])
+    parser.add_argument(
+        "--reviewed",
+        type=Path,
+        help="prepare: also clean and embed the Review page's export (reviewed-* sets)",
+    )
     args = parser.parse_args()
     if args.step == "prepare":
         prepare(SETS)
+        if args.reviewed:
+            prepare(REVIEWED_SETS, args.reviewed)
     elif args.step == "llm":
         labeller = cp02_labeller()
         for name in VALIDATION:

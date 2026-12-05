@@ -1,8 +1,9 @@
 """Accuracy evaluation of a workspace's current analysis against human labels (step 8).
 
-Reads a labels CSV in the labelling-sheet format (docs/evaluation/LABELLING_GUIDE.md) and
-the current analysis run of one workspace, joins them on the record ID from the source file
-(``feedback_records.source_record_id``), and writes ``docs/evaluation/ACCURACY_REPORT.md``:
+Reads a labels CSV in the labelling-sheet format (docs/evaluation/LABELLING_GUIDE.md), or
+the Review page's JSON Lines export (``.jsonl``, IMP-59), and the current analysis run of one
+workspace, joins them on the record ID from the source file
+(``feedback_records.source_record_id``, else the record's own ID), and writes ``docs/evaluation/ACCURACY_REPORT.md``:
 
 * issue detection: truth ``is_issue``; predicted = CP-02 category is bug, usability or
   performance;
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import uuid
 from collections import Counter
 from datetime import UTC, datetime
@@ -93,6 +95,20 @@ def yes_no(value: str) -> bool | None:
 
 
 def load_labels(path: Path) -> list[dict[str, str]]:
+    """Labelling-sheet CSV rows, or the in-app review export (``.jsonl``, IMP-59) mapped to
+    the same columns."""
+    if path.suffix == ".jsonl":
+        with path.open(encoding="utf-8") as handle:
+            rows = [json.loads(line) for line in handle if line.strip()]
+        return [
+            {
+                "record_id": str(r["id"]),
+                "is_issue": "yes" if r["is_issue"] else "no",
+                "is_feature_request": "yes" if r["is_request"] else "no",
+                "category": r.get("category") or "",
+            }
+            for r in rows
+        ]
     with path.open(encoding="utf-8", newline="") as handle:
         return [row for row in csv.DictReader(handle) if row.get("record_id", "").strip()]
 
@@ -112,6 +128,7 @@ def load_outputs(
     fr, rc, rm, tm = FeedbackRecord, RecordClassification, RequestMembership, ThemeMembership
     rows = conn.execute(
         select(
+            fr.id,
             fr.source_record_id,
             fr.analysable,
             fr.exclusion_reason,
@@ -144,9 +161,11 @@ def load_outputs(
                 tm.analysis_run_id == ws.current_analysis_run_id,
             ),
         )
-        .where(fr.workspace_id == ws.id, fr.source_record_id.is_not(None))
+        .where(fr.workspace_id == ws.id)
     ).all()
-    return ws.id, run, {r.source_record_id: r._asdict() for r in rows}
+    # Keyed by the source's own ID; records imported without one by their record ID (the
+    # review export's ``id`` for such records).
+    return ws.id, run, {(r.source_record_id or str(r.id)): r._asdict() for r in rows}
 
 
 def fmt(x: float | None) -> str:

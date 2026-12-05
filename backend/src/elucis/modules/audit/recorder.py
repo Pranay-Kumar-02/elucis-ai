@@ -27,6 +27,8 @@ ALLOWED_DETAIL_KEYS = frozenset(
         "enabled",
         "added",
         "removed",
+        "version",  # label.reviewed (IMP-59): the version saved
+        "decision",  # label.reviewed: accepted or corrected
     }
 )
 

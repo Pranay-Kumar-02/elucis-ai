@@ -25,7 +25,7 @@ TABLES = Base.metadata.tables
 
 def test_models_define_exactly_the_d07_tables() -> None:
     assert set(TABLES) == d07_table_names()
-    assert len(TABLES) == 54
+    assert len(TABLES) == 55  # 54 in D07 plus human_labels (proposed, IMP-59)
 
 
 def test_models_match_the_migrated_schema(owner_engine: Engine) -> None:
@@ -72,7 +72,7 @@ def test_row_level_security_is_forced_on_every_tenant_table(
         ).all()
     protected = {name for name, enabled, forced in rows if enabled and forced}
     assert protected == set(TABLES) - models.UNSCOPED_TABLES
-    assert len(protected) == 48
+    assert len(protected) == 49
     assert not {name for name, enabled, _ in rows if enabled} & models.UNSCOPED_TABLES
 
 

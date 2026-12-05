@@ -27,6 +27,7 @@ from elucis.db.models import (
 from elucis.modules.feedback.schemas import RecordDetailOut
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.insights.service import _run
+from elucis.modules.review.service import newest_label
 
 
 def customer_ref(key: bytes | None) -> str | None:
@@ -123,4 +124,5 @@ def record_detail(
         source_filename=filename,
         # A-22: the unmasked original is for Owners only.
         raw_text=record.raw_text if ctx.allows("owner") else None,
+        human_label=newest_label(db, ws, record.id),
     )

@@ -24,6 +24,10 @@ import type {
   RecordDetailOut,
   RoadmapLane,
   RoadmapOut,
+  LabelIn,
+  ReviewDetailOut,
+  ReviewFilters,
+  ReviewQueueOut,
   RoadmapSummaryOut,
   RequestOut,
   Role,
@@ -254,6 +258,20 @@ export const api = {
       timeoutMs: 60_000,
     }),
 
+  // ---- review queue (IMP-59)
+  reviewQueue: (ws: string, filters: ReviewFilters, offset: number, signal?: AbortSignal) =>
+    apiRequest<ReviewQueueOut>(`/workspaces/${ws}/review?${reviewQuery(filters, offset)}`, {
+      ...(signal && { signal }),
+    }),
+  reviewItem: (ws: string, recordId: string, signal?: AbortSignal) =>
+    apiRequest<ReviewDetailOut>(`/workspaces/${ws}/review/${recordId}`, {
+      ...(signal && { signal }),
+    }),
+  saveLabel: (ws: string, recordId: string, body: LabelIn) =>
+    apiRequest<ReviewDetailOut>(`/workspaces/${ws}/review/${recordId}`, { method: "PUT", body }),
+  /** A plain link: the browser downloads the JSON Lines with the session cookie. */
+  reviewExportUrl: (ws: string) => apiUrl(`/workspaces/${ws}/review/export`),
+
   // ---- feedback records (API-27)
   recordDetail: (ws: string, id: string, signal?: AbortSignal) =>
     apiRequest<RecordDetailOut>(`/workspaces/${ws}/feedback/${id}`, {
@@ -262,6 +280,19 @@ export const api = {
 };
 
 /** Period, source and pain-point filters as query parameters (IMP-35). */
+export const REVIEW_PAGE = 50;
+
+export function reviewQuery(filters: ReviewFilters, offset: number): string {
+  const params = new URLSearchParams({
+    status: filters.status,
+    limit: String(REVIEW_PAGE),
+    offset: String(offset),
+  });
+  if (filters.category) params.set("category", filters.category);
+  if (filters.method) params.set("method", filters.method);
+  return params.toString();
+}
+
 export function insightsQuery(filters: InsightsFilters): string {
   const query = new URLSearchParams();
   if (filters.from) query.set("from", filters.from);

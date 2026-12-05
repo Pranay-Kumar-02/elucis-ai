@@ -62,8 +62,8 @@ def _version(engine: Engine, schema: str) -> str:
         )
 
 
-def test_d07_defines_54_tables() -> None:
-    assert len(d07_table_names()) == 54
+def test_d07_defines_55_tables() -> None:
+    assert len(d07_table_names()) == 55  # human_labels added (proposed, IMP-59)
 
 
 def test_upgrade_head_is_idempotent_and_creates_the_d07_tables(
@@ -72,7 +72,7 @@ def test_upgrade_head_is_idempotent_and_creates_the_d07_tables(
     schema, engine = scratch_schema
     upgrade_schema(database_url, schema)
     upgrade_schema(database_url, schema)  # second run is a no-op
-    assert _version(engine, schema) == "0009"
+    assert _version(engine, schema) == "0010"
     assert _tables(engine, schema) == d07_table_names()
     with engine.connect() as conn:
         ext = conn.execute(text("SELECT extversion FROM pg_extension WHERE extname='vector'"))
@@ -84,7 +84,7 @@ def test_upgrade_downgrade_upgrade_is_clean(
 ) -> None:
     schema, engine = scratch_schema
     upgrade_schema(database_url, schema)
-    assert len(_tables(engine, schema)) == 54
+    assert len(_tables(engine, schema)) == 55
 
     monkeypatch.setenv("DATABASE_MIGRATION_URL", schema_url(database_url, schema))
     get_settings.cache_clear()

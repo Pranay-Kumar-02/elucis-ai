@@ -404,6 +404,8 @@ export interface RecordDetailOut {
   confidence: number | null;
   /** Who set category and sentiment: "classifier" (IMP-55), "llm" or "human". */
   label_method?: string | null;
+  /** The newest label a person saved on the Review page (IMP-59); model labels stay as they are. */
+  human_label?: HumanLabelOut | null;
   theme_id: string | null;
   theme_name: string | null;
   request_id: string | null;
@@ -558,4 +560,79 @@ export interface ProposeRoadmapIn {
   name?: string;
   capacity_per_lane_weeks?: number;
   limit?: number;
+}
+
+// ---- review queue (IMP-59)
+export type ReviewMethod = "llm" | "classifier";
+export type ReviewStatus = "open" | "reviewed" | "all";
+
+export interface ModelLabelOut {
+  category: string | null;
+  sentiment: string | null;
+  method: string | null;
+  /** The calibrated classifier's probability for this label (0-1); null on older runs. */
+  agreement: number | null;
+  is_issue: boolean;
+  is_request: boolean;
+}
+
+export interface HumanLabelOut {
+  version: number;
+  category: string;
+  sentiment: string;
+  is_issue: boolean;
+  is_request: boolean;
+  decision: "accepted" | "corrected";
+  reviewed_by: string | null;
+  reviewed_at: string;
+}
+
+export interface ReviewItemOut {
+  record_id: string;
+  text: string;
+  source_type: string;
+  occurred_at: string | null;
+  model: ModelLabelOut;
+  human: HumanLabelOut | null;
+}
+
+export interface ReviewQueueOut {
+  run_id: string | null;
+  items: ReviewItemOut[];
+  total: number;
+  reviewed: number;
+  next_offset: number | null;
+}
+
+export interface ReviewAlternative {
+  value: string;
+  probability: number;
+}
+
+export interface ReviewDetailOut extends ReviewItemOut {
+  why: {
+    method: string | null;
+    model: string | null;
+    prompt_version: string | null;
+    run_id: string;
+    run_finished_at: string | null;
+    theme_name: string | null;
+    request_title: string | null;
+    classifier: Record<"category" | "sentiment", ReviewAlternative[]> | null;
+  };
+  history: HumanLabelOut[];
+}
+
+export interface LabelIn {
+  base_version: number;
+  category: string;
+  sentiment: string;
+  is_issue: boolean;
+  is_request: boolean;
+}
+
+export interface ReviewFilters {
+  category: string;
+  method: "" | ReviewMethod;
+  status: ReviewStatus;
 }

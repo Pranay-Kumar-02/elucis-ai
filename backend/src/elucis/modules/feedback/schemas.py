@@ -9,6 +9,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from elucis.modules.review.schemas import HumanLabelOut
+
 
 class RecordDetailOut(BaseModel):
     id: uuid.UUID
@@ -29,6 +31,11 @@ class RecordDetailOut(BaseModel):
         default=None,
         description="Who set category and sentiment: 'classifier' (fast classifier, IMP-55), "
         "'llm' (the local model) or 'human'",
+    )
+    human_label: HumanLabelOut | None = Field(
+        default=None,
+        description="The newest label a person saved in the review queue (IMP-59); the "
+        "model's labels above are unchanged by it.",
     )
     theme_id: uuid.UUID | None
     theme_name: str | None

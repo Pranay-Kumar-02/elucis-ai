@@ -349,6 +349,22 @@ UNIQUE (analysis_run_id, record_id).
 
 Index (workspace_id, status, kind).
 
+**human_labels** (STD, **proposed**, IMP-59, migration 0010): a person's label for a record, kept apart from model output.
+
+| Column | Type | Null | Default | Constraints |
+|---|---|---|---|---|
+| record_id | uuid | No | | → feedback_records |
+| version | integer | No | | ≥ 1; UNIQUE (workspace_id, record_id, version) |
+| category | text | No | | CHECK as record_classifications.category |
+| sentiment | text | No | | CHECK as record_classifications.sentiment |
+| is_issue | boolean | No | | |
+| is_request | boolean | No | | |
+| decision | text | No | | CHECK in ('accepted','corrected') |
+| model_label | jsonb | Yes | | The model's labels when reviewed (run, category, sentiment, method, agreement) |
+| created_by | uuid | No | | → users |
+
+Insert-only (the app roles have SELECT and INSERT): each save is a new version and the newest is the record's label. No analysis run reads or writes it. **record_classifications** gains `classifier_agreement real` (0–1, nullable; proposed, same migration): the calibrated classifier's probability for the row's category and sentiment, the smaller of the two.
+
 ### 3.5 Product analytics
 
 **metric_definitions** (STD): name (UNIQUE on workspace_id, lower(name)), unit text, aggregation text CHECK in ('sum','avg','last') default 'sum', description text.
