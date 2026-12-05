@@ -14,6 +14,7 @@ import {
   requestPath,
   signedInMe,
 } from "@/test/utils";
+import { findInternalLabel } from "@/test/internalLabels";
 
 function callsTo(fetchMock: ReturnType<typeof mockFetch>, path: string) {
   return fetchMock.mock.calls.filter(([input]) => requestPath(input) === path);
@@ -99,9 +100,7 @@ describe("sign-in guard", () => {
     mockFetch({ "/api/v1/auth/me": notSignedIn });
     renderRoute("/register");
     await screen.findByRole("heading", { name: "Create your Elucis account" });
-    for (const internal of ["Group 2", "Z-5-1", "Batch", "development build", "Milestone"]) {
-      expect(document.body.textContent).not.toContain(internal);
-    }
+    expect(findInternalLabel(document.body.textContent)).toBeNull();
   });
 });
 

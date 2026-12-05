@@ -11,6 +11,7 @@ import {
   requestPath,
   workspaceId,
 } from "@/test/utils";
+import { INTERNAL_LABELS, findInternalLabel } from "@/test/internalLabels";
 
 const FILES = `/api/v1/workspaces/${workspaceId}/files`;
 const IMPORTS = `/api/v1/workspaces/${workspaceId}/imports`;
@@ -58,17 +59,9 @@ describe("application shell", () => {
     expect(
       await screen.findByRole("heading", { name: "Welcome to Elucis AI" }),
     ).toBeInTheDocument();
-    const text = document.body.textContent;
-    for (const internal of [
-      "Group 2",
-      "Z-5-1",
-      "Batch",
-      "development build",
-      "Developer",
-      "Milestone",
-    ]) {
-      expect(text).not.toContain(internal);
-    }
+    expect(
+      findInternalLabel(document.body.textContent, [...INTERNAL_LABELS, /Developer/]),
+    ).toBeNull();
   });
 
   it("lists every D12 section and only links the ones that work", async () => {
