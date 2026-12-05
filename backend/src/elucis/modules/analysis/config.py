@@ -23,11 +23,20 @@ def run_config(settings: Settings, *, backup: bool = False) -> dict[str, Any]:
         "theme_segmentation": settings.theme_segmentation,
         # IMP-49 (proposed): model calls in flight at once.
         "analysis_concurrency": settings.analysis_concurrency,
+        # IMP-55 (proposed): the fast classifier's version and threshold, or None when off.
+        "fast_classifier": _fast_classifier() if settings.fast_classifier else None,
         # Optional backup for chat calls (IMP-38), as it was when the run started.
         "fallback": f"gemini:{settings.gemini_model}"
         if backup and settings.gemini_configured
         else None,
     }
+
+
+def _fast_classifier() -> dict[str, Any]:
+    from elucis.modules.analysis.fast_classifier import shipped  # noqa: PLC0415 - numpy load
+
+    fast = shipped()
+    return {"version": fast.version, "threshold": fast.threshold}
 
 
 def config_hash(config: dict[str, Any]) -> str:

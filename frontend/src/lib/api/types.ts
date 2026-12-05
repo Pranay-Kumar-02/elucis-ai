@@ -270,6 +270,8 @@ export interface RunReport {
   embedded: number;
   embedding_failed: number;
   classified: number;
+  /** How many of the classified records the fast classifier labelled (IMP-55). */
+  by_classifier?: number;
   unclassified: number;
   themes?: number;
   assigned?: number;
@@ -387,6 +389,8 @@ export interface RecordDetailOut {
   sentiment: string | null;
   sarcasm: boolean | null;
   confidence: number | null;
+  /** Who set category and sentiment: "classifier" (IMP-55), "llm" or "human". */
+  label_method?: string | null;
   theme_id: string | null;
   theme_name: string | null;
   request_id: string | null;

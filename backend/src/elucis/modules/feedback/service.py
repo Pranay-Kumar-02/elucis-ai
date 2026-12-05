@@ -103,6 +103,7 @@ def record_detail(
         run_status=cls.status if cls else None,
         category=cls.category if cls else None,
         sentiment=cls.sentiment if cls else None,
+        label_method=cls.method if cls else None,
         sarcasm=cls.sarcasm if cls else None,
         confidence=cls.confidence if cls else None,
         theme_id=theme.id if theme else None,

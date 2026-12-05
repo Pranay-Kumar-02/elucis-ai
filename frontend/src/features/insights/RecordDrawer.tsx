@@ -18,6 +18,13 @@ const sentimentLabels: Record<string, string> = {
   negative: "Negative",
   mixed: "Mixed",
 };
+/** Says who labelled the record, so a classifier label is never shown as the AI model's. */
+const labelMethods: Record<string, string> = {
+  classifier: "Fast classifier, from labelled examples",
+  llm: "Local AI model",
+  human: "A person",
+};
+
 const sourceLabel = (v: string) => sourceTypes.find((t) => t.value === v)?.label ?? v;
 
 function Facts({ title, items }: { title: string; items: [string, ReactNode][] }) {
@@ -77,6 +84,10 @@ function RecordBody({ record }: { record: RecordDetailOut }) {
           [
             "Sentiment",
             record.sentiment && (sentimentLabels[record.sentiment] ?? record.sentiment),
+          ],
+          [
+            "Labelled by",
+            record.label_method ? (labelMethods[record.label_method] ?? record.label_method) : null,
           ],
           [
             "Confidence",

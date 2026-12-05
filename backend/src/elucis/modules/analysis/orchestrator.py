@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy import and_, func, select, update
@@ -44,6 +45,7 @@ from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.classify import classify_step
 from elucis.modules.analysis.context import RunContext
 from elucis.modules.analysis.embedding import embed_step
+from elucis.modules.analysis.fast_classifier import FastClassifier, shipped
 from elucis.modules.analysis.gateway import ChatGateway, ModelGateway
 from elucis.modules.analysis.requests import archive_earlier_requests, requests_step
 from elucis.modules.analysis.themes import (
@@ -90,6 +92,7 @@ def run_analysis(
         if not _begin(ctx, run_id):
             return "succeeded"  # already finished, or removed with its workspace
         product, wants_backup = _workspace_profile(ctx)
+        config = _snapshot(ctx, run_id)
         # The backup exists only if an Owner switched it on AND a key is configured (IMP-38).
         if wants_backup and settings.gemini_configured:
             fallback = fallback_factory(settings)
@@ -100,8 +103,9 @@ def run_analysis(
             product,
             fallback=fallback,
             fallback_model=settings.gemini_model if fallback else None,
-            segment_themes=_segmented(ctx, run_id),
+            segment_themes=bool(config.get("theme_segmentation", False)),
             concurrency=settings.analysis_concurrency,
+            fast=_fast(config),
         )
         names = [name for name, _ in STEPS]
         resume_at = (
@@ -146,15 +150,24 @@ def _workspace_profile(ctx: JobContext) -> tuple[str, bool]:
     return " - ".join(p for p in parts if p), bool(ws.gemini_fallback)
 
 
-def _segmented(ctx: JobContext, run_id: uuid.UUID) -> bool:
-    """Whether this run clusters within CP-02 segments (IMP-44), from its config snapshot."""
+def _snapshot(ctx: JobContext, run_id: uuid.UUID) -> dict[str, Any]:
+    """The run's config snapshot: switches such as IMP-44 and IMP-55 are read from here, so a
+    resumed run behaves as it started."""
     with ctx.step() as (db, _queue):
         config = db.execute(
             select(AnalysisRun.config).where(
                 AnalysisRun.workspace_id == ctx.job.workspace_id, AnalysisRun.id == run_id
             )
         ).scalar_one_or_none()
-    return bool((config or {}).get("theme_segmentation", False))
+    return dict(config or {})
+
+
+def _fast(config: dict[str, Any]) -> FastClassifier | None:
+    """The shipped fast classifier at the threshold the run started with (IMP-55)."""
+    chosen = config.get("fast_classifier")
+    if not chosen:
+        return None
+    return replace(shipped(), threshold=float(chosen["threshold"]))
 
 
 def _begin(ctx: JobContext, run_id: uuid.UUID) -> bool:
@@ -200,6 +213,16 @@ def run_report(db: Any, ws: uuid.UUID, run_id: uuid.UUID) -> dict[str, Any]:
         "embedded": int(embedded),
         "embedding_failed": int(statuses.get("embedding_failed", 0)),
         "classified": int(statuses.get("classified", 0)),
+        # IMP-55: how many of them the fast classifier labelled (the rest came from CP-02)
+        "by_classifier": int(
+            db.execute(
+                select(func.count()).where(
+                    rc.workspace_id == ws,
+                    rc.analysis_run_id == run_id,
+                    rc.method == "classifier",
+                )
+            ).scalar_one()
+        ),
         "unclassified": int(statuses.get("unclassified", 0)),
         "themes": int(
             db.execute(

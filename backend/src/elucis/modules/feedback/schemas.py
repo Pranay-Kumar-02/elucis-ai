@@ -25,6 +25,11 @@ class RecordDetailOut(BaseModel):
     sentiment: str | None
     sarcasm: bool | None
     confidence: float | None
+    label_method: str | None = Field(
+        default=None,
+        description="Who set category and sentiment: 'classifier' (fast classifier, IMP-55), "
+        "'llm' (the local model) or 'human'",
+    )
     theme_id: uuid.UUID | None
     theme_name: str | None
     request_id: uuid.UUID | None

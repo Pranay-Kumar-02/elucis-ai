@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     # Ollama (results are the same either way). 1 = one at a time, as D04 assumed.
     analysis_concurrency: int = Field(default=4, ge=1, le=8)
 
+    # ---- fast classifier before CP-02 (SVC-09 Stage A, IMP-55, proposed; off by default) ----
+    # Confident records are labelled from their embeddings (method 'classifier'); the rest
+    # still go to CP-02.
+    fast_classifier: bool = False
+
     # ---- optional cloud backup for chat calls (IMP-38); off unless a workspace enables it ----
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"

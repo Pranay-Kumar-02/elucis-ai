@@ -171,6 +171,12 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
               {report.requests !== undefined && (
                 <Fact label="Request groups" value={report.requests.toLocaleString()} />
               )}
+              {report.by_classifier !== undefined && report.by_classifier > 0 && (
+                <Fact
+                  label="Labelled by the fast classifier"
+                  value={`${report.by_classifier.toLocaleString()} of ${report.classified.toLocaleString()}`}
+                />
+              )}
               {report.unclassified > 0 && (
                 <Fact label="Not labelled" value={report.unclassified.toLocaleString()} />
               )}

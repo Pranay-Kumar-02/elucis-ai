@@ -1,0 +1,60 @@
+{
+  "version": "1.0.0",
+  "embedding_model": "qwen3-embedding:0.6b",
+  "threshold": 0.94,
+  "trained_on": {
+    "zenodo_train": {
+      "file": "original_12756.csv",
+      "rows_used": 6237,
+      "labels": "1 -> bug_report, 0 -> feature_request; label 2 left out",
+      "source": "Farah, Kabir, Ahmed, Annotated Dataset for User Review Classification in the Privacy Domain for Social Media Applications, Zenodo, doi:10.5281/zenodo.15852840, CC BY 4.0"
+    },
+    "synthetic_train": {
+      "rows_used": 6981,
+      "labels": "category and sentiment of each record's theme (generated data, IMP-48)"
+    },
+    "never_used": "Zenodo test split (the Evaluation workspace), synthetic test part"
+  },
+  "regularisation": {
+    "category_C": 10.0,
+    "sentiment_C": 10.0
+  },
+  "threshold_rule": "lowest threshold keeping every validation F1 within 0.01 and sentiment accuracy within 0.02 of CP-02 alone, and, on Zenodo validation rows without a category label, issue and request agreement with CP-02 alone of at least 0.98",
+  "validation": {
+    "cp02_only": {
+      "zenodo-val": {
+        "issue_f1": 0.8915375446960667,
+        "request_f1": 0.8820058997050148,
+        "category_accuracy": 0.7323943661971831,
+        "sentiment_accuracy": null
+      },
+      "synthetic-val": {
+        "issue_f1": 0.9453333333333334,
+        "request_f1": 0.8294209702660407,
+        "category_accuracy": 0.8048145738451529,
+        "sentiment_accuracy": 0.7976577748861419
+      }
+    },
+    "at_threshold": {
+      "threshold": 0.94,
+      "zenodo-val": {
+        "issue_f1": 0.9022379269729094,
+        "request_f1": 0.8849557522123894,
+        "category_accuracy": 0.7733674775928298,
+        "sentiment_accuracy": null,
+        "issue_agreement": 0.9826302729528535,
+        "request_agreement": 0.9925558312655087,
+        "to_llm": 0.8575929426591052
+      },
+      "synthetic-val": {
+        "issue_f1": 0.9876712328767122,
+        "request_f1": 0.963210702341137,
+        "category_accuracy": 0.9661678594664932,
+        "sentiment_accuracy": 0.9681197137280416,
+        "issue_agreement": null,
+        "request_agreement": null,
+        "to_llm": 0.11190631099544568
+      }
+    }
+  }
+}

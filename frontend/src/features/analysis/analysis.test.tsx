@@ -32,6 +32,7 @@ const run = {
     embedded: 118,
     embedding_failed: 2,
     classified: 116,
+    by_classifier: 70,
     unclassified: 2,
     themes: 7,
     assigned: 101,
@@ -132,6 +133,8 @@ describe("analysis panel (UI-05)", () => {
     expect(screen.getByText("Themes found")).toBeInTheDocument();
     expect(screen.getByText("Request groups")).toBeInTheDocument();
     expect(screen.getByText("Not labelled")).toBeInTheDocument();
+    expect(screen.getByText("Labelled by the fast classifier")).toBeInTheDocument();
+    expect(screen.getByText("70 of 116")).toBeInTheDocument();
     expect(screen.getByText("Feedback by type")).toBeInTheDocument();
     expect(screen.getByText(/Bug reports/)).toBeInTheDocument();
   });

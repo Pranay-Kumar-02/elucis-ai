@@ -3,10 +3,12 @@ analysable record, in batches of 20 with stable keys ``r1..r20`` (ADR-07). CP-02
 answers one "<category> <sentiment>" value per key, from a schema that lists every key and
 every allowed value, so a reply cannot drop a key or invent a label (IMP-56).
 
-Cold start (D03 SVC-09): there is no labelled training split yet, so the calibrated
-classifier (Stage A) and confidence calibration are not used; every label comes from CP-02
-with ``method='llm'`` and no confidence (IMP-33). A batch whose reply is invalid after
-retries is classified record by record; a record that still fails is ``unclassified``.
+By default (cold start, IMP-33) every label comes from CP-02 with ``method='llm'`` and no
+confidence. With the fast classifier switched on for the run (Stage A, IMP-55, proposed), a
+record both of its calibrated models are sure about is labelled from its embedding instead,
+with ``method='classifier'``, its confidence and ``calibrated=true``; the rest go to CP-02.
+A batch whose reply is invalid after retries is classified record by record; a record that
+still fails is ``unclassified``.
 """
 
 from __future__ import annotations
@@ -14,13 +16,16 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+import numpy as np
 from sqlalchemy import and_, exists, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
 
 from elucis.ai.prompts import CP02, cp02_schema, render_records
 from elucis.db.models import FeedbackRecord, RecordClassification, RecordEmbedding
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.context import RunContext
+from elucis.modules.analysis.fast_classifier import FastClassifier, FastLabel
 from elucis.modules.analysis.tasks import (
     TaskContext,
     flush_calls,
@@ -31,6 +36,9 @@ from elucis.modules.analysis.tasks import (
 from elucis.workers.runtime import JobContext
 
 BATCH = 20  # D04 CP-02 says 10; 20 measured with the 1.1.0 output (IMP-56)
+# With the fast classifier on, read this many rounds of records at once, so the records left
+# for CP-02 still fill its rounds of calls.
+WINDOW = 4
 
 
 def _pending(ws: uuid.UUID, run_id: uuid.UUID, limit: int = BATCH) -> Any:
@@ -81,20 +89,46 @@ def classify_batch(tc: TaskContext, texts: list[str]) -> list[tuple[str, str] | 
     return [classify_batch(tc, [t])[0] for t in texts]  # one by one (D04 CP-02 fallback)
 
 
+def _fast_labels(
+    db: Session, ws: uuid.UUID, fast: FastClassifier, ids: list[uuid.UUID]
+) -> dict[uuid.UUID, FastLabel]:
+    """The fast classifier's labels for the records it is sure about (IMP-55)."""
+    emb = RecordEmbedding
+    found = db.execute(
+        select(emb.record_id, emb.embedding).where(
+            emb.workspace_id == ws,
+            emb.model_id == fast.embedding_model,
+            emb.record_id.in_(ids),
+        )
+    ).all()
+    if not found:
+        return {}
+    labels = fast.label(np.array([np.asarray(v, dtype=np.float32) for _, v in found]))
+    return {rid: label for (rid, _), label in zip(found, labels, strict=True) if label}
+
+
 def classify_step(ctx: JobContext, run: RunContext) -> None:
-    """Per round of ``run.concurrency`` batches: read (short transaction) -> CP-02 calls, up to
-    ``run.concurrency`` at once (no transaction open) -> write the labels, the call records and
-    the checkpoint together. With concurrency 1 a round is one batch, as before IMP-49."""
+    """Per round of ``run.concurrency`` batches: read (short transaction; the fast classifier,
+    if on, labels what it is sure about) -> CP-02 calls for the rest, up to ``run.concurrency``
+    at once (no transaction open) -> write the labels, the call records and the checkpoint
+    together. With concurrency 1 a round is one batch, as before IMP-49."""
     ws, run_id = ctx.job.workspace_id, run.run_id
     with ctx.step() as (db, _queue):
         prompt_ids = register_prompts(db, CP02)
     done = 0
+    window = BATCH * run.concurrency * (WINDOW if run.fast else 1)
     while True:
         with ctx.step() as (db, _queue):
-            batch = db.execute(_pending(ws, run_id, BATCH * run.concurrency)).all()
+            batch = db.execute(_pending(ws, run_id, window)).all()
+            fast = (
+                _fast_labels(db, ws, run.fast, [r.id for r in batch])
+                if run.fast is not None and batch
+                else {}
+            )
         if not batch:
             return
-        chunks = [batch[s : s + BATCH] for s in range(0, len(batch), BATCH)]
+        to_llm = [r for r in batch if r.id not in fast]
+        chunks = [to_llm[s : s + BATCH] for s in range(0, len(to_llm), BATCH)]
         contexts = [
             TaskContext(
                 run.gateway,
@@ -112,9 +146,13 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
             list(zip(contexts, chunks, strict=True)),
             run.concurrency,
         )
-        labels = [label for chunk_labels in results for label in chunk_labels]
+        llm = {
+            record.id: label
+            for chunk, chunk_labels in zip(chunks, results, strict=True)
+            for record, label in zip(chunk, chunk_labels, strict=True)
+        }
         rows = []
-        for record, label in zip(batch, labels, strict=True):
+        for record in batch:
             row: dict[str, Any] = {
                 "workspace_id": ws,
                 "analysis_run_id": run_id,
@@ -123,8 +161,21 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
                 "category": None,
                 "sentiment": None,
                 "method": None,
+                "confidence": None,
+                "calibrated": False,
             }
-            if label is not None:
+            sure = fast.get(record.id)
+            label = llm.get(record.id)
+            if sure is not None:
+                row.update(
+                    status="classified",
+                    category=sure.category,
+                    sentiment=sure.sentiment,
+                    method="classifier",
+                    confidence=round(sure.confidence, 4),
+                    calibrated=True,
+                )
+            elif label is not None:
                 row.update(status="classified", category=label[0], sentiment=label[1], method="llm")
             rows.append(row)
         with ctx.step() as (db, queue):

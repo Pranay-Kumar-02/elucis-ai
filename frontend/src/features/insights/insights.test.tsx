@@ -260,6 +260,7 @@ describe("insights page (UI-11, UI-06)", () => {
           sentiment: "negative",
           sarcasm: false,
           confidence: 0.91,
+          label_method: "classifier",
           theme_id: "theme-1",
           theme_name: "Checkout freezes during payment",
           request_id: null,
@@ -285,6 +286,9 @@ describe("insights page (UI-11, UI-06)", () => {
     expect(within(drawer).getByText("42")).toBeInTheDocument();
     expect(within(drawer).getByText("Bug reports")).toBeInTheDocument();
     expect(within(drawer).getByText("91%")).toBeInTheDocument();
+    // IMP-55: a fast-classifier label is never presented as the AI model's
+    expect(within(drawer).getByText("Fast classifier, from labelled examples")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Local AI model")).toBeNull();
     expect(within(drawer).getByText("Email addresses: 1")).toBeInTheDocument();
     expect(within(drawer).getByText("Original text (Owners only)")).toBeInTheDocument();
     expect(
