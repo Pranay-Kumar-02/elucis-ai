@@ -363,3 +363,42 @@ sentiment on real feedback) with the same script and threshold rule.
 
 - **Threshold 0.50** (the first rule): fastest, with the best Zenodo F1, but it labels most
   unlabelled reviews as bugs or requests (above). Replaced by the guarded rule.
+
+## A smaller model for CP-02: `qwen3:1.7b` (5 Dec 2026, IMP-58, not adopted)
+
+Only CP-02 changed model; CP-03, CP-04 and CP-06 stayed on `qwen3:4b`. Same prompt (CP-02
+1.1.0), schema, retries, 4 calls in flight, fast classifier off. **Rule, fixed before
+measuring:** adopt behind a setting only if issue and feature-request F1 each stay within 0.02
+of `qwen3:4b` and the run is clearly faster.
+
+| Measure | `qwen3:4b` | `qwen3:1.7b` | Difference |
+|---|---|---|---|
+| Zenodo **validation** split (1,587 records), CP-02 only | 3.03 min | 2.67 min | 12% faster |
+| Validation issue F1 | 0.890 | 0.799 | −0.091 |
+| Validation feature-request F1 | 0.881 | 0.755 | −0.126 |
+| Validation category accuracy | 0.741 | 0.526 | −0.215 |
+| Evaluation run (1,585 Zenodo **test** records), total | 6.2 min (`05aa73df`) | 5.1 min (`82f50e16`) | 18% faster |
+| Evaluation, classification | 208 s | 169 s | 19% faster |
+| Zenodo **test** issue F1 | 0.870 (P 0.86, R 0.88) | 0.818 (P 0.80, R 0.83) | **−0.052** |
+| Zenodo **test** feature-request F1 | 0.858 (P 0.94, R 0.79) | 0.799 (P 0.92, R 0.71) | **−0.058** |
+| 10,000 synthetic records, analysis total | 40.5 min (`41f6c7b0`) | 36.1 min (`f8558fd6`) | 11% faster |
+| 10,000, classification | 22.8 min | 18.3 min | 20% faster |
+| Synthetic **test part** issue F1 (1,482 records, indicative) | 0.926 | 0.858 | −0.068 |
+| Synthetic **test part** feature-request F1 (indicative) | 0.747 | 0.599 | −0.148 |
+
+**Not adopted.** Every F1 falls by 0.05 to 0.15, far outside 0.02, and the gain is small: the
+whole run is 11-18% faster. The likely reason the small model is not much quicker (not
+measured per call): both models emit the same short keyed output (about 10 tokens per record) and spend a similar share of each call
+reading the prompt; at 4 calls in flight the GPU is already shared. On the 10,000 records it
+moved bugs into performance issues (2,710 performance and 1,472 bug labels, against 1,221 and
+2,236 from `qwen3:4b`) and halved the questions (394 against 825). It labelled almost as many
+feature requests (2,340 against 2,356) but different ones: request precision fell from 0.67 to
+0.52 on the synthetic test part, and recall from 0.79 to 0.71 on Zenodo.
+
+Method: the validation screen called the production `classify_batch` directly; the full runs
+used a temporary CP-02 model switch that the run's configuration snapshot recorded
+(`classify_model`). The switch was not kept, because nothing uses it once the model fails.
+The Evaluation workspace was then analysed again with the default pipeline (`05aa73df`, the
+same-session `qwen3:4b` column), so its current run is the default one. The 10,000-record run
+is in the workspace "Speed check: 10k synthetic, CP-02 on qwen3:1.7b (generated)"; its
+`qwen3:4b` column is the earlier run `41f6c7b0`, whose GPU was, if anything, slower.
