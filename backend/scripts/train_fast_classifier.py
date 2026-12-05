@@ -121,6 +121,9 @@ def reviewed_rows(path: Path, part: str) -> list[dict[str, Any]]:
             row = json.loads(line)
             if synthetic_part(str(row["id"])) != part:
                 continue
+            fields = (row.get("category"), row.get("sentiment"), row.get("is_issue"))
+            if None in fields or row.get("is_request") is None:
+                continue  # a labelling-sheet label without every field (IMP-60)
             out.append(
                 {
                     "id": str(row["id"]),

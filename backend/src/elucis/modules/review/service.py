@@ -6,7 +6,13 @@ Call chain::
     queue(db, ctx, filters)            -> ReviewQueueOut, from the current run
     detail(db, ctx, record_id)         -> ReviewDetailOut, with how the label came about
     save_label(db, ctx, record_id, l)  -> ReviewDetailOut; a new version, audited
+    import_sheet(db, ctx, name, bytes) -> SheetImportOut; one version per changed row (IMP-60)
+    agreement(db, ctx)                 -> AgreementOut; Cohen's kappa between the sheets
     export_jsonl(db, ctx)              -> (filename, JSON Lines), newest version per record
+
+A **conflict** (IMP-60): two labelling sheets label a record differently in a field both
+filled in (``sheets.differs``), and no one has saved a label on the Review page since. Each
+sheet counts with its newest version. A save on the Review page settles it.
 
 A review never touches ``record_classifications``; no analysis run reads or writes
 ``human_labels``, so a person's label survives every new run.
@@ -14,19 +20,21 @@ A review never touches ``record_classifications``; no analysis run reads or writ
 
 from __future__ import annotations
 
+import contextlib
 import json
 import uuid
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
 import numpy as np
-from sqlalchemy import and_, case, exists, func, select
+from sqlalchemy import and_, case, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from elucis.ai.prompts import ISSUE_CATEGORIES
-from elucis.core.errors import ConflictError, NotFoundError
+from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from elucis.db.models import (
     AggregatedRequest,
     AnalysisRun,
@@ -46,16 +54,21 @@ from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.fast_classifier import shipped
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
+from elucis.modules.review import sheets
 from elucis.modules.review.schemas import (
+    AgreementOut,
     Alternative,
     Disagreement,
+    FieldAgreementOut,
     HumanLabelOut,
     LabelIn,
     Method,
     ModelLabelOut,
+    RejectedRowOut,
     ReviewDetailOut,
     ReviewItemOut,
     ReviewQueueOut,
+    SheetImportOut,
     Status,
     WhyOut,
 )
@@ -69,15 +82,65 @@ def _current_run(db: Session, ws: uuid.UUID) -> uuid.UUID | None:
     ).scalar_one_or_none()
 
 
+def _reviewer() -> Any:
+    """Who saved a label on the Review page; a sheet row shows its sheet ID, never a name."""
+    return case((HumanLabel.source == "review", User.display_name)).label("reviewer")
+
+
 def _newest_labels(ws: uuid.UUID) -> Any:
     """The newest human label of each record, as a subquery."""
     hl = HumanLabel
     return (
-        select(hl, User.display_name.label("reviewer"))
+        select(hl, _reviewer())
         .join(User, User.id == hl.created_by)
         .where(hl.workspace_id == ws)
         .ext(distinct_on(hl.record_id))
         .order_by(hl.record_id, hl.version.desc())
+        .subquery()
+    )
+
+
+def _group_key(column: Any) -> Any:
+    """``sheets.normalise_group`` in SQL: spacing collapsed, lower case."""
+    return func.lower(func.regexp_replace(func.btrim(column), r"\s+", " ", "g"))
+
+
+def _conflicted(ws: uuid.UUID) -> Any:
+    """Records in conflict (see the module docstring), as a subquery of ``record_id``."""
+    hl = HumanLabel
+    reviewed = (
+        select(hl.record_id, func.max(hl.version).label("v"))
+        .where(hl.workspace_id == ws, hl.source == "review")
+        .group_by(hl.record_id)
+        .subquery()
+    )
+    newest = (
+        select(hl)
+        .where(hl.workspace_id == ws, hl.source == "labelling_sheet")
+        .ext(distinct_on(hl.record_id, hl.sheet_id))
+        .order_by(hl.record_id, hl.sheet_id, hl.version.desc())
+        .subquery()
+    )
+    live = (
+        select(newest)
+        .outerjoin(reviewed, reviewed.c.record_id == newest.c.record_id)
+        .where(newest.c.version > func.coalesce(reviewed.c.v, 0))
+        .subquery()
+    )
+    a, b = live.alias("a"), live.alias("b")
+    # "<>" is NULL when either side is empty, so only fields both sheets filled in count.
+    differ = or_(
+        a.c.category != b.c.category,
+        a.c.is_issue != b.c.is_issue,
+        a.c.is_request != b.c.is_request,
+        _group_key(a.c.theme_group) != _group_key(b.c.theme_group),
+        _group_key(a.c.request_group) != _group_key(b.c.request_group),
+    )
+    return (
+        select(a.c.record_id)
+        .join(b, and_(a.c.record_id == b.c.record_id, a.c.sheet_id < b.c.sheet_id))
+        .where(differ)
+        .distinct()
         .subquery()
     )
 
@@ -158,10 +221,17 @@ def queue(
         return ReviewQueueOut(run_id=None, items=[], total=0, reviewed=0, next_offset=None)
     base = _base(ws, run_id, category, method, disagreement).subquery()
     labels = _newest_labels(ws)
+    conflicted = _conflicted(ws)
+    in_conflict = conflicted.c.record_id.is_not(None)
     counts = db.execute(
-        select(func.count(), func.count(labels.c.version))
+        select(
+            func.count(),
+            func.count(labels.c.version).filter(~in_conflict),
+            func.count().filter(in_conflict),
+        )
         .select_from(base)
         .outerjoin(labels, labels.c.record_id == base.c.record_id)
+        .outerjoin(conflicted, conflicted.c.record_id == base.c.record_id)
     ).one()
     query = _base(ws, run_id, category, method, disagreement).add_columns(
         labels.c.version,
@@ -170,14 +240,23 @@ def queue(
         labels.c.is_issue.label("h_is_issue"),
         labels.c.is_request.label("h_is_request"),
         labels.c.decision,
+        labels.c.source.label("h_source"),
+        labels.c.sheet_id.label("h_sheet_id"),
+        labels.c.theme_group.label("h_theme_group"),
+        labels.c.request_group.label("h_request_group"),
         labels.c.reviewer,
         labels.c.created_at.label("h_created_at"),
+        in_conflict.label("conflict"),
     )
-    query = query.outerjoin(labels, labels.c.record_id == RecordClassification.record_id)
-    if status == "open":
-        query = query.where(labels.c.version.is_(None))
+    query = query.outerjoin(labels, labels.c.record_id == RecordClassification.record_id).outerjoin(
+        conflicted, conflicted.c.record_id == RecordClassification.record_id
+    )
+    if status == "open":  # a conflict needs a person again
+        query = query.where(or_(labels.c.version.is_(None), in_conflict))
     elif status == "reviewed":
-        query = query.where(labels.c.version.is_not(None))
+        query = query.where(labels.c.version.is_not(None), ~in_conflict)
+    elif status == "conflict":
+        query = query.where(in_conflict)
     rc = RecordClassification
     rows = db.execute(
         query.order_by(*_order(rc)).limit(min(limit, PAGE_MAX) + 1).offset(offset)
@@ -188,6 +267,7 @@ def queue(
         items=[_item(r) for r in page],
         total=counts[0],
         reviewed=counts[1],
+        conflicts=counts[2],
         next_offset=offset + len(page) if len(rows) > len(page) else None,
     )
 
@@ -202,6 +282,10 @@ def _item(r: Any) -> ReviewItemOut:
             is_issue=r.h_is_issue,
             is_request=r.h_is_request,
             decision=r.decision,
+            source=r.h_source,
+            sheet_id=r.h_sheet_id,
+            theme_group=r.h_theme_group,
+            request_group=r.h_request_group,
             reviewed_by=r.reviewer,
             reviewed_at=r.h_created_at,
         )
@@ -212,30 +296,58 @@ def _item(r: Any) -> ReviewItemOut:
         occurred_at=r.occurred_at,
         model=_model(r.RecordClassification, r.in_req),
         human=human,
+        conflict=bool(r.conflict),
+    )
+
+
+def _label_out(label: HumanLabel, reviewer: str | None) -> HumanLabelOut:
+    return HumanLabelOut(
+        version=label.version,
+        category=label.category,
+        sentiment=label.sentiment,
+        is_issue=label.is_issue,
+        is_request=label.is_request,
+        decision=label.decision,  # type: ignore[arg-type]
+        source=label.source,  # type: ignore[arg-type]
+        sheet_id=label.sheet_id,
+        theme_group=label.theme_group,
+        request_group=label.request_group,
+        reviewed_by=reviewer,
+        reviewed_at=label.created_at,
     )
 
 
 def _history(db: Session, ws: uuid.UUID, record_id: uuid.UUID) -> list[HumanLabelOut]:
     hl = HumanLabel
     rows = db.execute(
-        select(hl, User.display_name.label("reviewer"))
+        select(hl, _reviewer())
         .join(User, User.id == hl.created_by)
         .where(hl.workspace_id == ws, hl.record_id == record_id)
         .order_by(hl.version.desc())
     ).all()
-    return [
-        HumanLabelOut(
-            version=r.HumanLabel.version,
-            category=r.HumanLabel.category,
-            sentiment=r.HumanLabel.sentiment,
-            is_issue=r.HumanLabel.is_issue,
-            is_request=r.HumanLabel.is_request,
-            decision=r.HumanLabel.decision,
-            reviewed_by=r.reviewer,
-            reviewed_at=r.HumanLabel.created_at,
-        )
-        for r in rows
-    ]
+    return [_label_out(r.HumanLabel, r.reviewer) for r in rows]
+
+
+def _live_sheets(history: list[HumanLabelOut]) -> list[HumanLabelOut]:
+    """Each sheet's newest label saved after the newest Review-page label (newest first)."""
+    reviewed = max((h.version for h in history if h.source == "review"), default=0)
+    out: dict[str, HumanLabelOut] = {}
+    for h in history:  # newest first, so the first per sheet is its newest
+        if h.source == "labelling_sheet" and h.sheet_id and h.version > reviewed:
+            out.setdefault(h.sheet_id, h)
+    return sorted(out.values(), key=lambda h: h.sheet_id or "")
+
+
+def _conflict(history: list[HumanLabelOut]) -> tuple[list[HumanLabelOut], list[str]]:
+    """The disagreeing sheet labels and the fields they differ in (same rule as SQL)."""
+    live = _live_sheets(history)
+    fields: list[str] = []
+    for i, a in enumerate(live):
+        for b in live[i + 1 :]:
+            for name in sheets.differs(a.model_dump(), b.model_dump()):
+                if name not in fields:
+                    fields.append(name)
+    return (live, fields) if fields else ([], [])
 
 
 def newest_label(db: Session, ws: uuid.UUID, record_id: uuid.UUID) -> HumanLabelOut | None:
@@ -346,6 +458,7 @@ def detail(db: Session, ctx: WorkspaceContext, record_id: uuid.UUID) -> ReviewDe
     ws = ctx.workspace_id
     run_id, row = _one(db, ws, record_id)
     history = _history(db, ws, record_id)
+    conflicting, fields = _conflict(history)
     return ReviewDetailOut(
         record_id=record_id,
         text=row.processed_text or "",
@@ -353,8 +466,11 @@ def detail(db: Session, ctx: WorkspaceContext, record_id: uuid.UUID) -> ReviewDe
         occurred_at=row.occurred_at,
         model=_model(row.RecordClassification, row.in_req),
         human=history[0] if history else None,
+        conflict=bool(fields),
         why=_why(db, ws, run_id, row.RecordClassification),
         history=history,
+        conflicting=conflicting,
+        conflict_fields=fields,
     )
 
 
@@ -413,17 +529,233 @@ def save_label(
     return detail(db, ctx, record_id)
 
 
+def _records_by_ref(db: Session, ws: uuid.UUID, refs: set[str]) -> dict[str, list[uuid.UUID]]:
+    """The workspace's records a sheet's ``record_id`` can name: the source's own ID (as the
+    guide asks) or the record's UUID."""
+    ids = set()
+    for ref in refs:
+        with contextlib.suppress(ValueError):  # most are the source's own IDs
+            ids.add(uuid.UUID(ref))
+    fr = FeedbackRecord
+    rows = db.execute(
+        select(fr.id, fr.source_record_id).where(
+            fr.workspace_id == ws, or_(fr.source_record_id.in_(refs), fr.id.in_(ids))
+        )
+    ).all()
+    out: dict[str, set[uuid.UUID]] = {}
+    for rid, source_id in rows:
+        if source_id in refs:
+            out.setdefault(source_id, set()).add(rid)
+        if str(rid) in refs:
+            out.setdefault(str(rid), set()).add(rid)
+    return {ref: sorted(found) for ref, found in out.items()}
+
+
+def _sheet_decision(label: sheets.SheetLabel, model: ModelLabelOut | None) -> str | None:
+    """``accepted`` when every field the sheet shares with the model agrees, else
+    ``corrected``; None when there is nothing to compare."""
+    if model is None:
+        return None
+    pairs = [
+        (label.category, model.category),
+        (label.is_issue, model.is_issue),
+        (label.is_request, model.is_request),
+    ]
+    given = [(mine, theirs) for mine, theirs in pairs if mine is not None]
+    if not given:
+        return None
+    return "accepted" if all(mine == theirs for mine, theirs in given) else "corrected"
+
+
+def import_sheet(
+    db: Session,
+    ctx: WorkspaceContext,
+    filename: str,
+    content: bytes,
+    sheet_id: str | None = None,
+) -> SheetImportOut:
+    """Save a labelling sheet's rows as human labels, as if entered on the Review page: one new
+    version per row that differs from this sheet's label already saved, audited. Bad rows are
+    reported with their reasons and nothing is saved for them."""
+    ws = ctx.workspace_id
+    try:
+        sheet = sheets.parse(filename, content, sheet_id)
+    except sheets.SheetError as exc:
+        raise ValidationFailedError(str(exc), code="invalid_sheet") from exc
+    rejected = [
+        RejectedRowOut(row=r.row, record_id=r.record_id, reason=r.reason) for r in sheet.rejected
+    ]
+    found = _records_by_ref(db, ws, {label.record_ref for label in sheet.labels})
+    resolved: list[tuple[sheets.SheetLabel, uuid.UUID]] = []
+    for label in sheet.labels:
+        ids = found.get(label.record_ref, [])
+        if len(ids) == 1:
+            resolved.append((label, ids[0]))
+            continue
+        reason = (
+            "no record with this ID in the workspace"
+            if not ids
+            else f"{len(ids)} records have this ID; use the record's own ID (a UUID) instead"
+        )
+        rejected.append(RejectedRowOut(row=label.row, record_id=label.record_ref, reason=reason))
+    twice = Counter(rid for _, rid in resolved)  # two references to one record
+    for label, _rid in [x for x in resolved if twice[x[1]] > 1]:
+        rejected.append(
+            RejectedRowOut(
+                row=label.row,
+                record_id=label.record_ref,
+                reason="another row of this sheet names the same record",
+            )
+        )
+    resolved = [x for x in resolved if twice[x[1]] == 1]
+    record_ids = [rid for _, rid in resolved]
+
+    hl = HumanLabel
+    newest = dict(
+        db.execute(
+            select(hl.record_id, func.max(hl.version))
+            .where(hl.workspace_id == ws, hl.record_id.in_(record_ids))
+            .group_by(hl.record_id)
+        ).all()
+    )
+    previous = {
+        label.record_id: label
+        for label in db.execute(
+            select(hl)
+            .where(
+                hl.workspace_id == ws,
+                hl.source == "labelling_sheet",
+                hl.sheet_id == sheet.sheet_id,
+                hl.record_id.in_(record_ids),
+            )
+            .ext(distinct_on(hl.record_id))
+            .order_by(hl.record_id, hl.version.desc())
+        ).scalars()
+    }
+    run_id = _current_run(db, ws)
+    models: dict[uuid.UUID, ModelLabelOut] = {}
+    if run_id is not None and record_ids:
+        for row in db.execute(
+            _base(ws, run_id, None, None).where(RecordClassification.record_id.in_(record_ids))
+        ).all():
+            models[row.RecordClassification.record_id] = _model(
+                row.RecordClassification, row.in_req
+            )
+
+    imported = unchanged = 0
+    saved: list[tuple[uuid.UUID, int, str | None]] = []
+    try:
+        with db.begin_nested():
+            for label, rid in sorted(resolved, key=lambda x: x[0].row):
+                before = previous.get(rid)
+                if before is not None and all(
+                    getattr(before, name) == value for name, value in label.values().items()
+                ):
+                    unchanged += 1
+                    continue
+                model = models.get(rid)
+                version = (newest.get(rid) or 0) + 1
+                decision = _sheet_decision(label, model)
+                db.add(
+                    HumanLabel(
+                        workspace_id=ws,
+                        record_id=rid,
+                        version=version,
+                        source="labelling_sheet",
+                        sheet_id=sheet.sheet_id,
+                        category=label.category,
+                        sentiment=None,
+                        is_issue=label.is_issue,
+                        is_request=label.is_request,
+                        theme_group=label.theme_group,
+                        request_group=label.request_group,
+                        decision=decision,
+                        model_label=(
+                            {"analysis_run_id": str(run_id), **model.model_dump()}
+                            if model
+                            else None
+                        ),
+                        created_by=ctx.principal.user_id,
+                    )
+                )
+                saved.append((rid, version, decision))
+                imported += 1
+            db.flush()
+    except IntegrityError as exc:  # someone saved a label for one of these records meanwhile
+        raise ConflictError(
+            "Labels were saved for some of these records while the sheet was read. Import it"
+            " again; rows already saved are skipped.",
+            code="version_conflict",
+        ) from exc
+    for rid, version, decision in saved:
+        record(
+            db,
+            action="label.imported",
+            workspace_id=ws,
+            actor_user_id=ctx.principal.user_id,
+            target_type="feedback_record",
+            target_id=rid,
+            details={"version": version, "decision": decision, "sheet_id": sheet.sheet_id},
+            ip=ctx.principal.ip,
+        )
+    return SheetImportOut(
+        sheet_id=sheet.sheet_id,
+        rows=sheet.rows,
+        imported=imported,
+        unchanged=unchanged,
+        empty=sheet.empty,
+        rejected=sorted(rejected, key=lambda r: r.row),
+    )
+
+
+def agreement(db: Session, ctx: WorkspaceContext) -> AgreementOut:
+    """Cohen's kappa per field between labellers: each sheet's newest label of every record
+    that two or more sheets labelled, compared pairwise (sheets in ID order)."""
+    hl = HumanLabel
+    labels = db.execute(
+        select(hl)
+        .where(hl.workspace_id == ctx.workspace_id, hl.source == "labelling_sheet")
+        .ext(distinct_on(hl.record_id, hl.sheet_id))
+        .order_by(hl.record_id, hl.sheet_id, hl.version.desc())
+    ).scalars()
+    by_record: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    sheet_ids: set[str] = set()
+    for label in labels:
+        sheet_ids.add(label.sheet_id or "")
+        by_record.setdefault(label.record_id, []).append(
+            {name: getattr(label, name) for name in sheets.FIELDS}
+        )
+    pairs = [
+        (group[i], group[j])
+        for group in by_record.values()
+        for i in range(len(group))
+        for j in range(i + 1, len(group))
+    ]
+    return AgreementOut(
+        sheets=sorted(sheet_ids),
+        records=sum(1 for group in by_record.values() if len(group) > 1),
+        fields=[
+            FieldAgreementOut(field=f.field, pairs=f.pairs, agreed=f.agreed, kappa=f.kappa)
+            for f in sheets.agreement(pairs)
+        ],
+    )
+
+
 def export_jsonl(db: Session, ctx: WorkspaceContext) -> tuple[str, str]:
     """The newest human label of every reviewed record, one JSON object per line, in the row
     format of ``scripts/train_fast_classifier.py`` (``id``, ``text``, ``category``,
     ``sentiment``, ``is_issue``, ``is_request``) plus provenance; ``scripts/evaluate.py``
-    reads it as labels. ``id`` is the source's own ID when the import had one."""
+    reads it as labels. ``id`` is the source's own ID when the import had one. A sheet label
+    can leave fields null (IMP-60); records in conflict are left out until settled."""
     ws = ctx.workspace_id
     labels = _newest_labels(ws)
+    conflicted = _conflicted(ws)
     fr = FeedbackRecord
     rows = db.execute(
         select(labels, fr.source_record_id, fr.processed_text, fr.source_type)
         .join(fr, and_(fr.workspace_id == ws, fr.id == labels.c.record_id))
+        .outerjoin(conflicted, conflicted.c.record_id == labels.c.record_id)
+        .where(conflicted.c.record_id.is_(None))
         .order_by(labels.c.created_at, labels.c.record_id)
     ).all()
     lines = [
@@ -438,7 +770,11 @@ def export_jsonl(db: Session, ctx: WorkspaceContext) -> tuple[str, str]:
                 "sentiment": r.sentiment,
                 "is_issue": r.is_issue,
                 "is_request": r.is_request,
+                "theme_group": r.theme_group,
+                "request_group": r.request_group,
                 "decision": r.decision,
+                "label_source": r.source,
+                "sheet_id": r.sheet_id,
                 "label_version": r.version,
                 "reviewed_at": r.created_at.isoformat(),
             },

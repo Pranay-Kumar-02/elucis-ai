@@ -11,7 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from elucis.ai.prompts import Category, Sentiment
 
 Method = Literal["llm", "classifier"]
-Status = Literal["open", "reviewed", "all"]
+Status = Literal["open", "reviewed", "conflict", "all"]
+Source = Literal["review", "labelling_sheet"]
 Disagreement = Literal["issue_request", "sentiment"]
 
 
@@ -40,13 +41,25 @@ class ModelLabelOut(BaseModel):
 
 
 class HumanLabelOut(BaseModel):
+    """A person's label. Saved on the Review page it has every field; read from a labelling
+    sheet (IMP-60) it has only what the sheet asked, and no sentiment."""
+
     version: int
-    category: str
-    sentiment: str
-    is_issue: bool
-    is_request: bool
-    decision: Literal["accepted", "corrected"]
-    reviewed_by: str | None
+    category: str | None
+    sentiment: str | None
+    is_issue: bool | None
+    is_request: bool | None
+    decision: Literal["accepted", "corrected"] | None = Field(
+        description="Null when a sheet row has nothing to compare with the model's labels."
+    )
+    source: Source = "review"
+    sheet_id: str | None = Field(default=None, description="The labelling sheet, e.g. sheet-2.")
+    theme_group: str | None = None
+    request_group: str | None = None
+    reviewed_by: str | None = Field(
+        description="Who saved it on the Review page; null for a sheet row, which carries the"
+        " sheet ID and never a name."
+    )
     reviewed_at: datetime
 
 
@@ -57,13 +70,18 @@ class ReviewItemOut(BaseModel):
     occurred_at: datetime | None
     model: ModelLabelOut
     human: HumanLabelOut | None = Field(description="The newest person's label, if any.")
+    conflict: bool = Field(
+        default=False,
+        description="Two labelling sheets disagree and no one has settled it on the Review page.",
+    )
 
 
 class ReviewQueueOut(BaseModel):
     run_id: uuid.UUID | None
     items: list[ReviewItemOut]
     total: int = Field(description="Records matching the category and method filters.")
-    reviewed: int = Field(description="Of those, records with a person's label.")
+    reviewed: int = Field(description="Of those, records with a person's label and no conflict.")
+    conflicts: int = Field(default=0, description="Of those, records the labellers disagree on.")
     next_offset: int | None
 
 
@@ -96,6 +114,41 @@ class WhyOut(BaseModel):
 class ReviewDetailOut(ReviewItemOut):
     why: WhyOut
     history: list[HumanLabelOut] = Field(description="Every saved version, newest first.")
+    conflicting: list[HumanLabelOut] = Field(
+        default_factory=list,
+        description="The disagreeing sheet labels, one per sheet; empty when there is no conflict.",
+    )
+    conflict_fields: list[str] = Field(
+        default_factory=list, description="The fields they answered differently."
+    )
+
+
+class RejectedRowOut(BaseModel):
+    row: int = Field(description="Line number in the file; the header is line 1.")
+    record_id: str
+    reason: str
+
+
+class SheetImportOut(BaseModel):
+    sheet_id: str
+    rows: int = Field(description="Data rows in the file.")
+    imported: int = Field(description="Rows saved as a new label version.")
+    unchanged: int = Field(description="Rows equal to this sheet's label already saved.")
+    empty: int = Field(description="Rows with no label filled in, skipped.")
+    rejected: list[RejectedRowOut]
+
+
+class FieldAgreementOut(BaseModel):
+    field: str
+    pairs: int = Field(description="Records both labellers answered for this field.")
+    agreed: int
+    kappa: float | None = Field(description="Cohen's kappa; null when there are no pairs.")
+
+
+class AgreementOut(BaseModel):
+    sheets: list[str]
+    records: int = Field(description="Records labelled in two or more sheets.")
+    fields: list[FieldAgreementOut]
 
 
 class LabelIn(BaseModel):

@@ -100,12 +100,16 @@ def load_labels(path: Path) -> list[dict[str, str]]:
     if path.suffix == ".jsonl":
         with path.open(encoding="utf-8") as handle:
             rows = [json.loads(line) for line in handle if line.strip()]
+        # A labelling-sheet label (IMP-60) can leave fields null: empty, so left out of scores.
+        yes_no = {True: "yes", False: "no", None: ""}
         return [
             {
                 "record_id": str(r["id"]),
-                "is_issue": "yes" if r["is_issue"] else "no",
-                "is_feature_request": "yes" if r["is_request"] else "no",
+                "is_issue": yes_no[r.get("is_issue")],
+                "is_feature_request": yes_no[r.get("is_request")],
                 "category": r.get("category") or "",
+                "request_group": r.get("request_group") or "",
+                "theme_group": r.get("theme_group") or "",
             }
             for r in rows
         ]

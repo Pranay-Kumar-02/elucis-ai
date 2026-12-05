@@ -418,16 +418,43 @@ class HumanLabel(StdColumns, Base):
         ),
         check_in(HL, "sentiment", "positive", "neutral", "negative", "mixed"),
         check_in(HL, "decision", "accepted", "corrected"),
+        # 0012 (IMP-60): labelling-sheet rows, which may carry only some fields
+        check_in(HL, "source", "review", "labelling_sheet"),
+        check(
+            HL,
+            "sheet_id",
+            "(source = 'review' AND sheet_id IS NULL)"
+            " OR (source = 'labelling_sheet' AND sheet_id ~ '^sheet-[0-9]{1,3}$')",
+        ),
+        check(
+            HL,
+            "complete_review",
+            "source <> 'review' OR (category IS NOT NULL AND sentiment IS NOT NULL"
+            " AND is_issue IS NOT NULL AND is_request IS NOT NULL AND decision IS NOT NULL)",
+        ),
+        check(
+            HL,
+            "sheet_has_label",
+            "source <> 'labelling_sheet'"
+            " OR num_nonnulls(category, is_issue, is_request, theme_group, request_group) > 0",
+        ),
+        check(HL, "theme_group", "char_length(theme_group) BETWEEN 1 AND 80"),
+        check(HL, "request_group", "char_length(request_group) BETWEEN 1 AND 80"),
         tenant_fk(HL, "record_id", "feedback_records"),
         user_fk(HL, "created_by"),
     )
 
     record_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     version: Mapped[int] = mapped_column(Integer)
-    category: Mapped[str] = mapped_column(Text)
-    sentiment: Mapped[str] = mapped_column(Text)
-    is_issue: Mapped[bool] = mapped_column(Boolean)
-    is_request: Mapped[bool] = mapped_column(Boolean)
-    decision: Mapped[str] = mapped_column(Text)
+    # NULL only on labelling-sheet rows, which may carry only some fields (0012)
+    category: Mapped[str | None] = mapped_column(Text)
+    sentiment: Mapped[str | None] = mapped_column(Text)
+    is_issue: Mapped[bool | None] = mapped_column(Boolean)
+    is_request: Mapped[bool | None] = mapped_column(Boolean)
+    decision: Mapped[str | None] = mapped_column(Text)
     model_label: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    source: Mapped[str] = mapped_column(Text, server_default=text("'review'"))
+    sheet_id: Mapped[str | None] = mapped_column(Text)
+    theme_group: Mapped[str | None] = mapped_column(Text)
+    request_group: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid)

@@ -48,6 +48,12 @@ cd backend
 uv run python scripts/make_labelling_sheets.py --workspace "Evaluation" --source ..\data\evaluation\zenodo-15852840\test-import.csv --people "Name 1,Name 2,Name 3,Name 4,Name 5"
 ```
 
+## Importing completed sheets into the app
+
+An Owner or Editor can import each completed sheet on the **Review** page (*Import labelling sheet*). Its rows become people's labels, kept apart from the model's, and are tagged with the sheet ID (`sheet-1`, `sheet-2`, …) taken from the file name. Anything after the number, such as a name, is dropped. The `labeller` and `notes` columns are not stored. Rows with a wrong value or a contradiction are rejected and listed with their line number and reason. Fix them and import the same file again: rows already saved are skipped.
+
+Where two sheets disagree on a record, it is marked *Labellers disagree* and waits for a third person to settle it on the Review page. The page also shows Cohen's kappa per field.
+
 ## Tuning with the labels (EXP-06)
 
 `scripts/tune_clustering.py` splits the labelled records into a **tuning** part (60%) and a **held-out** part (40%) by a fixed hash, so the same labels always give the same split. It chooses settings on the tuning part only and looks at the held-out part once:
