@@ -259,3 +259,107 @@ calls generated the same number of tokens as on 4 Dec (237 against 238) but took
 instead of 6.7 s, which is why the requests stage grew; power mode and AC power were as
 required (F-11), so laptop heat is the likely cause. Runs `764aa0ca` (Evaluation) and
 `41f6c7b0` (10,000), against `b584dc4b` and `5689b11c`.
+
+## Two-stage classification: fast classifier before CP-02 (5 Dec 2026, IMP-55)
+
+**Result: kept behind the setting `FAST_CLASSIFIER`, off by default.** It passes the owner's
+rule (Zenodo test F1 within 0.02), and it is much faster on the generated data. On real
+reviews it saves little time and loses category detail, so it does not clearly win.
+
+### What it is
+
+- Two calibrated logistic regressions (scikit-learn `CalibratedClassifierCV`, sigmoid, 5
+  folds) on the stored `qwen3-embedding:0.6b` vectors: one for category, one for sentiment.
+- A record is labelled by them when both models are at least as sure as the threshold;
+  every other record goes to CP-02 as before.
+- Each label row stores `method` (`classifier` or `llm`) and the confidence. The record drawer
+  says "Labelled by: Fast classifier, from labelled examples", and the run details show how
+  many records it labelled.
+
+**Training data** (`scripts/train_fast_classifier.py`), never the evaluation data:
+
+- Zenodo training split (`original_12756.csv`): the 6,237 privacy bug and request rows.
+  Label 2 ("privacy-irrelevant") gives no category, so those rows are left out.
+- The synthetic training part: 6,981 records, 70% by a hash of the record ID, with each
+  record's theme giving its category and sentiment.
+
+**Threshold:** chosen on the Zenodo validation split (1,587 analysable records) and the
+synthetic validation part, both labelled once by CP-02 1.1.0 for comparison. The Zenodo test
+split (the Evaluation workspace) and the synthetic test part were never used.
+
+### Choosing the threshold: why 0.94 and not 0.50
+
+The first rule was the lowest threshold that kept validation F1 within 0.01 of CP-02 alone.
+It chose 0.50, the bottom of the grid: only 2.5% of Zenodo validation records went to CP-02,
+and validation issue F1 *rose* from 0.892 to 0.932.
+
+That figure was misleading. Zenodo F1 only scores the rows labelled as privacy bugs or
+requests. On the other half of the reviews (label 2, all kinds of feedback), the classifier
+disagreed with CP-02 heavily:
+
+| Threshold | Label-2 validation rows labelled by the classifier | Same category as CP-02 | Same issue-or-not as CP-02 | Same sentiment as CP-02 |
+|---|---|---|---|---|
+| 0.50 | 96% | 32% | 63% | 84% |
+| 0.70 | 45% | 38% | 67% | 86% |
+| 0.90 | 16% | 48% | 79% | 96% |
+| 0.95 | 9% | 55% | 83% | 96% |
+| 0.98 | 4% | 63% | 91% | 97% |
+
+On those rows it called 522 of 806 records bugs and 244 feature requests, where CP-02 found
+praise, questions and other topics. The real data it learned from contains only bugs and
+requests.
+
+The rule therefore gained a guard: on those unlabelled validation rows, the combined labels
+must agree with CP-02 alone on issue-or-not and on request-or-not at least 98% of the time.
+That gives a threshold of **0.94**:
+
+| Validation set | Sent to CP-02 | Issue F1 (CP-02 alone) | Request F1 (CP-02 alone) | Sentiment accuracy (CP-02 alone) |
+|---|---|---|---|---|
+| Zenodo validation | 86% | 0.902 (0.892) | 0.885 (0.882) | not labelled |
+| Synthetic validation | 11% | 0.988 (0.945) | 0.963 (0.829) | 0.968 (0.798) |
+
+### Measured runs (threshold 0.94, 4 calls in flight)
+
+The default runs below are from the same session, so both sides had the same GPU conditions.
+
+| Measure | CP-02 only | With the fast classifier |
+|---|---|---|
+| Evaluation (1,585 Zenodo test records), total | 6.6 min (`721206ef`; also 6.6 min in `764aa0ca`) | **5.8 min** (`ee690e1c`) |
+| Evaluation, classification | 219 s | 171 s |
+| Evaluation, records sent to CP-02 | 100% | **87%** (205 labelled by the classifier) |
+| Zenodo **test** issue F1 | 0.863 (`721206ef`), 0.868 (`764aa0ca`) | 0.886 (P 0.87, R 0.90) |
+| Zenodo **test** feature-request F1 | 0.849 (`721206ef`), 0.856 (`764aa0ca`) | 0.858 (P 0.93, R 0.80) |
+| 10,000 synthetic records, analysis total | 40.5 min (`41f6c7b0`) | **18.6 min** (`160301cf`) |
+| 10,000, classification | 22.8 min | **3.9 min** |
+| 10,000, requests (CP-04) | 10.9 min | 8.1 min |
+| 10,000, records sent to CP-02 | 100% | **11%** (8,931 labelled by the classifier) |
+| Synthetic **test part** issue F1 (1,482 records, indicative) | 0.926 | 0.984 |
+| Synthetic **test part** feature-request F1 (indicative) | 0.747 | 0.971 |
+| Synthetic theme coverage (test part) | 68% | 68% |
+
+Two CP-02-only runs on the same records differ by 0.005-0.007 F1, so the Zenodo gain of about
+0.02 is real but small. The 10,000-record run includes the 70% of records the classifier was
+trained on, so it is used here for timing only; accuracy is scored on the test part alone.
+
+### Why it is not the default
+
+- **Little gain on real feedback.** On real reviews only 13% of records are confident enough,
+  which saves 12% of the run. The large gain comes from generated text written by the same
+  generator as its training data, and that set is in-distribution, so the synthetic F1 is
+  optimistic.
+- **Category detail is lost on real feedback.** On the Evaluation run it only ever answered
+  `bug_report` (172) or `feature_request` (33). Compared with the previous CP-02 run on the
+  same records, it moved 26 of CP-02's performance issues and 9 usability issues into bugs,
+  and labelled 6 of 83 unlabelled reviews as bugs where CP-02 found praise. Issue-or-not
+  agreement on those records was 84%, the same as CP-02 against itself (83%).
+- **Its sentiment model has only seen generated text.** Zenodo has no sentiment labels, so it
+  cannot be checked on real reviews. On the label-2 validation rows it accepts, it agrees with
+  CP-02 on sentiment 96% of the time.
+
+To reconsider: retrain on the team's labels (IMP-40, which cover all categories and
+sentiment on real feedback) with the same script and threshold rule.
+
+### Tried and not kept
+
+- **Threshold 0.50** (the first rule): fastest, with the best Zenodo F1, but it labels most
+  unlabelled reviews as bugs or requests (above). Replaced by the guarded rule.
