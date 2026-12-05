@@ -20,13 +20,24 @@ Browser = Callable[[], ApiClient]
 
 
 # ---------------------------------------------------------------- rule
-def test_lanes_fill_in_rank_order_until_each_reaches_its_capacity() -> None:
+def test_lanes_fill_in_rank_order_up_to_their_capacity() -> None:
     lanes = sequence([2.0] * 7, capacity=6)
-    assert lanes == ["now"] * 3 + ["next"] * 3 + ["later"]
-    # A lane takes items while its total is under capacity, so one large item fills it.
-    assert sequence([10.0, 1.0, 1.0], capacity=6) == ["now", "next", "next"]
-    assert sequence([3.0, 4.0, 1.0, 6.0], capacity=6) == ["now", "now", "next", "next"]
+    assert lanes == ["now"] * 3 + ["next"] * 3 + ["later"]  # exactly full is allowed
     assert sequence([], capacity=6) == []
+
+
+def test_a_lane_closes_before_the_item_that_would_take_it_over_capacity() -> None:
+    # 2 + 3 = 5; the next 2 would make 7, so Now closes and the item opens Next.
+    assert sequence([2.0, 3.0, 2.0, 2.0, 2.0, 2.0], capacity=6) == [
+        "now", "now", "next", "next", "next", "later",
+    ]  # fmt: skip
+    # Rank order is kept: a smaller later item does not skip back into a closed lane.
+    assert sequence([3.0, 4.0, 1.0], capacity=6) == ["now", "next", "next"]
+
+
+def test_an_item_larger_than_the_capacity_sits_alone_in_an_empty_lane() -> None:
+    assert sequence([10.0, 1.0, 1.0], capacity=6) == ["now", "next", "next"]
+    assert sequence([1.0, 10.0, 8.0, 1.0], capacity=6) == ["now", "next", "later", "later"]
 
 
 # ---------------------------------------------------------------- API

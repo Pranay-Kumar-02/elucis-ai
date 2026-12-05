@@ -240,7 +240,7 @@ flowchart TD
 | Aspect | Design |
 |---|---|
 | Purpose | Lanes, dependencies, edits (CMP-26) |
-| Algorithm (D) | Kahn's topological sort with a priority queue keyed by (−score, effort); a cycle raises `DependencyCycle(path)`. Lanes filled in order: Now until cumulative effort ≥ capacity (6 person-weeks default, FR-RMP-07), then Next, then Later. Items without effort → unscheduled. Editor moves are stored as position overrides; violations flagged (FR-RMP-04) |
+| Algorithm (D) | Kahn's topological sort with a priority queue keyed by (−score, effort); a cycle raises `DependencyCycle(path)`. Lanes filled in order: Now until the next item would take its cumulative effort over the capacity (6 person-weeks default, FR-RMP-07), then Next, then Later; an empty lane still takes an item larger than the capacity, which then sits alone (amended by the owner on 5 Dec 2026, IMP-52; it was "until cumulative effort ≥ capacity", which let the last item overfill a lane). Items without effort → unscheduled. Editor moves are stored as position overrides; violations flagged (FR-RMP-04) |
 | Effort source | The opportunity's current Effort input (SVC-15); a roadmap-specific person override is stored in `roadmap_items.effort_weeks`. An Effort suggestion is requested through API-54 (CP-10, asynchronous) |
 | Database | roadmaps, roadmap_items, roadmap_dependencies |
 | SRS | FR-RMP-01 to FR-RMP-07 |

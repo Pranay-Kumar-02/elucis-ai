@@ -81,8 +81,9 @@ function ProposeForm({ ws, again }: { ws: string; again: boolean }) {
         </Button>
       </div>
       <p className="text-small text-ink-3">
-        The top 12 priorities, in rank order, fill Now until its effort reaches the capacity, then
-        Next, then Later.{again && " This roadmap and your moves on it are kept."}
+        The top 12 priorities, in rank order, fill Now up to its capacity, then Next, then Later. An
+        item larger than the capacity gets a lane to itself.
+        {again && " This roadmap and your moves on it are kept."}
       </p>
       {propose.isError && (
         <ErrorAlert error={propose.error} title="The roadmap could not be proposed" />

@@ -1,12 +1,13 @@
 """Roadmaps (SVC-18; IMP-52, proposed): the top priorities placed in Now, Next and Later lanes,
 then reordered by an Editor.
 
-Proposal follows SVC-18's lane rule: items in rank order (score, then effort; the priorities
-already sort that way) fill Now while its total effort is under the capacity, then Next, then
-Later. Every item has an effort (a person's estimate or the stated default, IMP-50), so none is
-unscheduled at proposal; the lane exists for an Editor's moves. Scores, ranks and efforts are
-read live from the current priorities, the same way Insights figures are (IMP-35); an item
-replaced by a later analysis keeps its place and title but shows no score.
+Proposal follows SVC-18's lane rule as amended by the owner on 5 Dec 2026: items in rank order
+(score, then effort; the priorities already sort that way) fill Now until the next item would
+take it over the capacity (an empty lane still takes an item larger than the capacity), then
+Next, then Later. Every item has an effort (a person's estimate or the stated default,
+IMP-50), so none is unscheduled at proposal; the lane exists for an Editor's moves. Scores,
+ranks and efforts are read live from the current priorities, the same way Insights figures are
+(IMP-35); an item replaced by a later analysis keeps its place and title but shows no score.
 
 Call chain::
 
@@ -45,18 +46,20 @@ from elucis.modules.roadmap.schemas import (
 
 
 def sequence(efforts: list[float], *, capacity: float) -> list[Lane]:
-    """SVC-18: a lane takes items while its total effort is under the capacity."""
+    """SVC-18 as amended by the owner (5 Dec 2026): items in rank order fill Now, then Next,
+    then Later. A lane closes before the item that would take it over capacity, unless the
+    lane is empty (a larger item then sits alone). Later has no limit."""
+    bounded: list[Lane] = ["now", "next"]
     lanes: list[Lane] = []
-    totals: dict[Lane, float] = {"now": 0.0, "next": 0.0}
+    current, total, count = 0, 0.0, 0
     for effort in efforts:
-        lane: Lane = "later"
-        for name, total in totals.items():
-            if total < capacity:
-                lane = name
-                break
-        if lane in totals:
-            totals[lane] += effort
-        lanes.append(lane)
+        while current < len(bounded) and count and total + effort > capacity:
+            current, total, count = current + 1, 0.0, 0
+        if current < len(bounded):
+            lanes.append(bounded[current])
+            total, count = total + effort, count + 1
+        else:
+            lanes.append("later")
     return lanes
 
 
