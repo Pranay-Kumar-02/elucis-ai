@@ -15,9 +15,10 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import Literal
+from functools import cache
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 CATEGORIES = (
     "bug_report",
@@ -52,16 +53,6 @@ _DATA_RULE = (
 # ---------------------------------------------------------------- schemas
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-class Cp02Item(_Strict):
-    key: str
-    category: Category
-    sentiment: Sentiment
-
-
-class Cp02Out(_Strict):
-    items: list[Cp02Item]
 
 
 class Cp03Citation(_Strict):
@@ -118,13 +109,29 @@ class PromptSpec:
         return hashlib.sha256(material.encode("utf-8")).digest()
 
 
+# CP-02 1.1.0: one "<category> <sentiment>" value per record key (IMP-56). Ollama writes JSON
+# indented, so 1.0.0's {"items": [{"key", "category", "sentiment"}]} cost about 29 output
+# tokens per record; this shape costs about 10. The schema lists every key and every allowed
+# value, so constrained decoding cannot leave a key out or invent a label.
+CP02_LABELS = tuple(f"{c} {s}" for c in CATEGORIES for s in SENTIMENTS)
+
+
+@cache
+def cp02_schema(n: int) -> type[BaseModel]:
+    """The CP-02 output for a batch of ``n`` records keyed ``r1..rn``."""
+    label: Any = Literal[CP02_LABELS]
+    fields: dict[str, Any] = {f"r{i + 1}": (label, ...) for i in range(n)}
+    return create_model(f"Cp02Out{n}", __base__=_Strict, **fields)
+
+
 CP02 = PromptSpec(
     call_id="CP-02",
-    version="1.0.0",
+    version="1.1.0",
     system=(
         "You label customer feedback for a software product team.\n"
         f"{_DATA_RULE}\n\n"
-        "For every record, return its key, one category and one sentiment.\n"
+        'For every record key, return "<category> <sentiment>", for example '
+        '"bug_report negative".\n'
         "Categories:\n"
         "- bug_report: something is broken: crashes, errors, data lost, a feature not working "
         "as it should.\n"
@@ -137,9 +144,9 @@ CP02 = PromptSpec(
         "- other: anything else.\n"
         "If a record both reports a problem and asks for something, choose the problem.\n"
         "Sentiment: positive, neutral, negative or mixed.\n"
-        "Return every key exactly once, in the order given."
+        "Return every key exactly once."
     ),
-    schema=Cp02Out,
+    schema=cp02_schema(20),  # one batch (classify.BATCH); shorter batches use cp02_schema(n)
     max_output_tokens=600,
 )
 

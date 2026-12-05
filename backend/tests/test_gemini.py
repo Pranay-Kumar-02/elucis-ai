@@ -9,14 +9,29 @@ from typing import Any
 
 import httpx2
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from elucis.ai.gemini import GeminiClient, inline_refs
 from elucis.ai.ollama import CallStats, InvalidModelOutputError
-from elucis.ai.prompts import CP02, Cp02Out
+from elucis.ai.prompts import CP02, Category, Sentiment
 from elucis.core.errors import ModelUnavailableError
 from elucis.modules.analysis.tasks import TaskContext, run_task
 from tests.conftest import make_settings
+
+
+class NestedItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str
+    category: Category
+    sentiment: Sentiment
+
+
+class Nested(BaseModel):
+    """A nested schema (CP-02 1.0.0's shape), so the client inlines its references."""
+
+    model_config = ConfigDict(extra="forbid")
+    items: list[NestedItem]
+
 
 KEY = "test-key-not-real"
 OK_REPLY = {
@@ -66,7 +81,7 @@ def test_request_shape_and_reply_parsing() -> None:
 
     with _client(handler) as client:
         out, stats = client.chat_json(
-            MESSAGES, Cp02Out, model="gemini-test", num_predict=600, think=False
+            MESSAGES, Nested, model="gemini-test", num_predict=600, think=False
         )
     assert (
         seen["url"]
@@ -130,7 +145,7 @@ def test_errors_map_to_the_gateway_errors(
     response: httpx2.Response, error: type[Exception]
 ) -> None:
     with _client(lambda _r: response) as client, pytest.raises(error):
-        client.chat_json(MESSAGES, Cp02Out)
+        client.chat_json(MESSAGES, Nested)
 
 
 def test_timeouts_and_network_errors_mean_unavailable() -> None:
@@ -138,7 +153,7 @@ def test_timeouts_and_network_errors_mean_unavailable() -> None:
         raise httpx2.ReadTimeout("slow")
 
     with _client(timeout) as client, pytest.raises(ModelUnavailableError):
-        client.chat_json(MESSAGES, Cp02Out)
+        client.chat_json(MESSAGES, Nested)
 
 
 def test_no_key_no_client() -> None:
@@ -148,7 +163,7 @@ def test_no_key_no_client() -> None:
 
 
 def test_inline_refs_resolves_nested_models() -> None:
-    schema = inline_refs(Cp02Out.model_json_schema())
+    schema = inline_refs(Nested.model_json_schema())
     item = schema["properties"]["items"]["items"]
     assert set(item["properties"]) == {"key", "category", "sentiment"}
     assert "title" not in item
@@ -191,7 +206,7 @@ def _tc(local: Any, backup: Any = None) -> TaskContext:
 
 
 def _run(tc: TaskContext) -> Any:
-    return run_task(tc, CP02, "content", Cp02Out, None, sleep=lambda _s: None)
+    return run_task(tc, CP02, "content", Nested, None, sleep=lambda _s: None)
 
 
 def test_without_a_backup_nothing_changes() -> None:

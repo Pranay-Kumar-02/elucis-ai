@@ -189,3 +189,73 @@ batch size stays at 64. Embedding is 6-11% of a 10,000-record run either way.
   run failed this way in the request-ask embeddings, which had no retry. They now retry twice
   like record batches (DR-38, `4211ca3`), and the clean re-run above succeeded with no
   embedding failures.
+
+## Classification: profile, cheap wins and CP-02 1.1.0 (5 Dec 2026)
+
+Classification (CP-02) was the slowest stage: 72-81% of every run. It was profiled first, then
+the cheap changes were screened on the Zenodo **validation** split (so the test split stays
+held out), and the one candidate was measured on full runs and scored on the test split.
+
+### Profile (before any change)
+
+From the call records of the two current-configuration runs (concurrency 4, flash attention
+off) and live probes:
+
+| CP-02 classification | Evaluation (1,585) | 10,000 synthetic |
+|---|---|---|
+| Calls / records per call | 159 / 9.97 | 1,000 / 10.0 |
+| Retries, one-by-one fallbacks | 0, 0 | 0, 0 |
+| Prompt tokens per call (≈250 fixed system prompt + ≈35 per record) | 692 | 604 |
+| Output tokens per call (≈29 per record) | 290 | 292 |
+| Time per call with 4 in flight (one call alone: 5.4 s) | 9.2 s | 9.2 s |
+| Share of call time: prompt reading / generation / waiting for a slot | 6% / 77% / 17% | 4% / 72% / 24% |
+
+- **Thinking is fully off:** the reply's thinking field is empty, it has no `<think>` tags, and
+  the output token count matches the JSON reply (about 3.3 characters per token).
+- **The reply is indented JSON.** Ollama lays out schema-constrained JSON the same way every
+  time (53 line breaks and 295 spaces per 10-record reply), whatever the prompt says; an
+  instruction to write one line, a compact example turn, and `format: "json"` all gave the
+  identical layout. Without a format the model writes its reasoning into the reply (F-01).
+  Counted with the model's tokenizer, the same ten labels cost 289 tokens indented and 154
+  compact.
+
+### Screening on the validation split (1,587 records, 4 calls in flight)
+
+| Variant | Time | Output tokens / record | Issue F1 | Request F1 | Same category as today |
+|---|---|---|---|---|---|
+| CP-02 1.0.0 (today) | 6.32 min | 29.1 | 0.909 | 0.885 | |
+| Batch of 20 | 6.53 min | 29.0 | 0.912 | 0.898 | 81% |
+| Shorter prompt (≈100 fewer tokens) | 6.96 min | 29.1 | 0.892 | 0.868 | 85% |
+| Keyed output, batch of 10 | 3.94 min | 10.4 | 0.876 | 0.868 | 77% |
+| **Keyed output, batch of 20** | **3.46 min** | 10.7 | 0.894 | 0.883 | 74% |
+
+- A bigger batch and a shorter prompt do not help: prompt reading is only 4-6% of a call, and
+  the output per record does not change. Neither was kept.
+- "Keyed output" answers `{"r1": "bug_report negative", …}`: one value per record key, from a
+  schema that lists every key and the 28 allowed category-sentiment values. Generation falls
+  by about two thirds. At batch 10 it lost too much issue F1 (−0.033); at batch 20 it stayed
+  within 0.02 and was measured on full runs.
+- Two runs of the same prompt agree on only about 81-85% of categories, so CP-02 varies from
+  run to run even at temperature 0; small F1 differences are within that noise.
+
+### CP-02 1.1.0 adopted: keyed output, batches of 20 (IMP-56)
+
+| Measure | CP-02 1.0.0 | CP-02 1.1.0 |
+|---|---|---|
+| Evaluation re-run (1,585 records), total | 8.4 min | **6.6 min** |
+| Evaluation, classification rate | 250 records/min | 443 records/min |
+| 10,000 synthetic records, total | 54.9 min | **40.5 min** |
+| 10,000, classification | 39.6 min (252 records/min) | 22.8 min (438 records/min) |
+| 10,000, requests (CP-04) | 7.6 min | 10.9 min (see below) |
+| Zenodo **test** issue F1 | 0.882 (P 0.85, R 0.92) | 0.868 (P 0.86, R 0.87) |
+| Zenodo **test** feature-request F1 | 0.857 (P 0.97, R 0.77) | 0.856 (P 0.92, R 0.80) |
+| Synthetic issue F1 (indicative) | 0.91 | 0.94 |
+| Synthetic feature-request F1 (indicative) | 0.79 | 0.77 |
+| Synthetic theme coverage | 69% | 69% |
+
+Both Zenodo F1 values stay within 0.02 (−0.014 and −0.001), so the change was kept under the
+owner's rule. The gain is understated: during these runs the GPU itself was slower. CP-04
+calls generated the same number of tokens as on 4 Dec (237 against 238) but took 9.2 s
+instead of 6.7 s, which is why the requests stage grew; power mode and AC power were as
+required (F-11), so laptop heat is the likely cause. Runs `764aa0ca` (Evaluation) and
+`41f6c7b0` (10,000), against `b584dc4b` and `5689b11c`.

@@ -1,5 +1,7 @@
 """Step ``classify`` (SVC-09 Stage B, CP-02): category and sentiment for every embedded,
-analysable record, in batches of 10 with stable keys ``r1..r10`` (ADR-07).
+analysable record, in batches of 20 with stable keys ``r1..r20`` (ADR-07). CP-02 1.1.0
+answers one "<category> <sentiment>" value per key, from a schema that lists every key and
+every allowed value, so a reply cannot drop a key or invent a label (IMP-56).
 
 Cold start (D03 SVC-09): there is no labelled training split yet, so the calibrated
 classifier (Stage A) and confidence calibration are not used; every label comes from CP-02
@@ -15,12 +17,11 @@ from typing import Any
 from sqlalchemy import and_, exists, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from elucis.ai.prompts import CP02, Cp02Out, render_records
+from elucis.ai.prompts import CP02, cp02_schema, render_records
 from elucis.db.models import FeedbackRecord, RecordClassification, RecordEmbedding
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.context import RunContext
 from elucis.modules.analysis.tasks import (
-    OutputRuleError,
     TaskContext,
     flush_calls,
     register_prompts,
@@ -29,18 +30,7 @@ from elucis.modules.analysis.tasks import (
 )
 from elucis.workers.runtime import JobContext
 
-BATCH = 10  # D04 CP-02
-
-
-def keys_exactly(expected: list[str]) -> Any:
-    """CP-02 rule: every key exactly once (AIR-01); enums are checked by the schema."""
-
-    def check(out: Cp02Out) -> None:
-        got = [i.key for i in out.items]
-        if sorted(got) != sorted(expected):
-            raise OutputRuleError(f"expected the keys {expected} exactly once, got {got}")
-
-    return check
+BATCH = 20  # D04 CP-02 says 10; 20 measured with the 1.1.0 output (IMP-56)
 
 
 def _pending(ws: uuid.UUID, run_id: uuid.UUID, limit: int = BATCH) -> Any:
@@ -71,15 +61,21 @@ def _pending(ws: uuid.UUID, run_id: uuid.UUID, limit: int = BATCH) -> Any:
     )
 
 
+def split_label(value: str) -> tuple[str, str]:
+    """``"bug_report negative"`` -> ``("bug_report", "negative")``."""
+    category, sentiment = value.split(" ", 1)
+    return category, sentiment
+
+
 def classify_batch(tc: TaskContext, texts: list[str]) -> list[tuple[str, str] | None]:
     """[(category, sentiment)] per text, ``None`` where the model gave no valid label."""
     keys = [f"r{i + 1}" for i in range(len(texts))]
     out = run_task(
-        tc, CP02, render_records(list(zip(keys, texts, strict=True))), Cp02Out, keys_exactly(keys)
+        tc, CP02, render_records(list(zip(keys, texts, strict=True))), cp02_schema(len(texts))
     )
-    if out is not None:
-        by_key = {i.key: (i.category, i.sentiment) for i in out.items}
-        return [by_key[k] for k in keys]
+    if out is not None:  # every key and value is guaranteed by the schema (AIR-01)
+        got = out.model_dump()
+        return [split_label(got[k]) for k in keys]
     if len(texts) == 1:
         return [None]
     return [classify_batch(tc, [t])[0] for t in texts]  # one by one (D04 CP-02 fallback)

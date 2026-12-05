@@ -170,7 +170,7 @@ def test_a_run_uses_the_backup_only_when_the_local_model_fails_and_sends_masked_
     assert run["status"] == "succeeded"
     assert run["config"]["fallback"] == f"gemini:{gemini_settings.gemini_model}"
     assert run["report"]["classified"] == 24
-    assert run["report"]["calls_by_provider"].get("gemini", 0) >= 3  # the CP-02 batches
+    assert run["report"]["calls_by_provider"].get("gemini", 0) >= 2  # the CP-02 batches (20, 4)
     # Only calls the local model failed went to the backup: CP-03/CP-04 succeeded locally.
     assert all('"CP-02"' not in r for r in backup.requests)  # no call IDs, only content
     assert backup.requests and all("<customer_feedback" in r for r in backup.requests)

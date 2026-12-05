@@ -16,13 +16,14 @@ from typing import Any
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import Engine, text
 
-from elucis.ai.prompts import Cp02Out, Cp03Out
+from elucis.ai.prompts import CP02_LABELS, Cp03Out, cp02_schema
 from elucis.core.config import Settings
 from elucis.core.errors import ModelUnavailableError
 from elucis.modules.analysis import service
-from elucis.modules.analysis.classify import keys_exactly
+from elucis.modules.analysis.classify import split_label
 from elucis.modules.analysis.orchestrator import run_analysis
 from elucis.modules.analysis.tasks import OutputRuleError
 from elucis.modules.analysis.themes import cluster_vectors, exact_phrases, naming_rules
@@ -37,18 +38,23 @@ Browser = Callable[[], ApiClient]
 
 
 # ---------------------------------------------------------------- unit: rules
-def test_cp02_rule_needs_every_key_exactly_once() -> None:
-    check = keys_exactly(["r1", "r2"])
-    ok = Cp02Out.model_validate(
-        {"items": [{"key": k, "category": "other", "sentiment": "neutral"} for k in ("r2", "r1")]}
-    )
-    check(ok)
-    for keys in (["r1"], ["r1", "r1"], ["r1", "r2", "r3"]):
-        bad = Cp02Out.model_validate(
-            {"items": [{"key": k, "category": "other", "sentiment": "neutral"} for k in keys]}
-        )
-        with pytest.raises(OutputRuleError):
-            check(bad)
+def test_cp02_schema_needs_every_key_once_with_a_known_label() -> None:
+    """CP-02 1.1.0 (IMP-56): the schema itself lists every key and the 28 allowed values, so
+    constrained decoding and the Pydantic check reject a missing key, an extra key or an
+    unknown label (AIR-01)."""
+    schema = cp02_schema(2)
+    assert schema.model_json_schema()["required"] == ["r1", "r2"]
+    assert len(CP02_LABELS) == 28 and "bug_report negative" in CP02_LABELS
+    ok = schema.model_validate({"r2": "bug_report negative", "r1": "other neutral"})
+    assert split_label(ok.model_dump()["r2"]) == ("bug_report", "negative")
+    for bad in (
+        {"r1": "other neutral"},
+        {"r1": "other neutral", "r2": "other neutral", "r3": "other neutral"},
+        {"r1": "other neutral", "r2": "complaint negative"},
+        {"r1": "other neutral", "r2": "other"},
+    ):
+        with pytest.raises(ValidationError):
+            schema.model_validate(bad)
 
 
 def test_cp03_rule_needs_supplied_ids_and_no_numbers() -> None:
@@ -326,7 +332,7 @@ def test_a_run_classifies_clusters_and_names_themes_with_citations(
         " GROUP BY call_id ORDER BY call_id",
     )
     assert [(c.call_id, c.n, c.versioned) for c in calls] == [
-        ("CP-02", 4, True),
+        ("CP-02", 2, True),  # 37 records in batches of 20 (CP-02 1.1.0)
         ("CP-03", 3, True),
     ]
 

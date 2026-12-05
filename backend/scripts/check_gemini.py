@@ -12,9 +12,9 @@ from __future__ import annotations
 import time
 
 from elucis.ai.gemini import GeminiClient
-from elucis.ai.prompts import CP02, Cp02Out, render_records
+from elucis.ai.prompts import CP02, cp02_schema, render_records
 from elucis.core.config import get_settings
-from elucis.modules.analysis.classify import keys_exactly
+from elucis.modules.analysis.classify import split_label
 
 TEXTS = [
     "The app crashes when I open my cart",
@@ -34,16 +34,16 @@ def main() -> int:
     with GeminiClient(settings) as client:
         out, stats = client.chat_json(
             [{"role": "system", "content": CP02.system}, {"role": "user", "content": content}],
-            Cp02Out,
+            cp02_schema(len(keys)),
             num_predict=CP02.max_output_tokens,
         )
-    keys_exactly(keys)(out)
     took = time.perf_counter() - started
     print(
         f"OK: {settings.gemini_model} answered CP-02 in {took:.1f} s ({stats.output_tokens} output tokens)"
     )
-    for item in out.items:
-        print(f"  {item.key}: {item.category}, {item.sentiment}")
+    for key, value in out.model_dump().items():
+        category, sentiment = split_label(value)
+        print(f"  {key}: {category}, {sentiment}")
     return 0
 
 

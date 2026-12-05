@@ -17,7 +17,7 @@ import numpy as np
 from pydantic import BaseModel
 
 from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
-from elucis.ai.prompts import Cp02Out, Cp03Out, Cp04Out, Cp06Out
+from elucis.ai.prompts import Cp03Out, Cp04Out, Cp06Out
 from elucis.core.errors import ModelUnavailableError
 
 STATS = CallStats("fake", 3, 4, None, 1.0, 2.0, 3.0)
@@ -57,7 +57,7 @@ def label(text: str) -> tuple[str, str]:
 
 class FakeGateway:
     """``bad``: texts whose embedding fails; ``down``: every call fails as unreachable;
-    ``bad_cp02_batches``: CP-02 replies to multi-record batches with wrong keys;
+    ``bad_cp02_batches``: CP-02 replies to multi-record batches with a key missing;
     ``bad_cp03``: CP-03 always cites an unknown ID; ``bad_cp04``: CP-04 never answers validly;
     ``bad_cp06``: CP-06 always cites an unknown ID."""
 
@@ -93,13 +93,10 @@ class FakeGateway:
         if self.down:
             raise ModelUnavailableError()
         found = records_in(messages[1]["content"])
-        if schema is Cp02Out:
+        if schema.__name__.startswith("Cp02Out"):  # CP-02 1.1.0: {"r1": "<category> <sentiment>"}
             if self.bad_cp02_batches and len(found) > 1:
-                return Cp02Out(items=[]), STATS  # misses every key
-            items = [
-                {"key": k, "category": label(t)[0], "sentiment": label(t)[1]} for k, t in found
-            ]
-            return Cp02Out.model_validate({"items": items}), STATS
+                raise InvalidModelOutputError("reply does not match the schema")  # a key missing
+            return schema.model_validate({k: " ".join(label(t)) for k, t in found}), STATS
         if schema is Cp03Out:
             record_text = " ".join(t for _, t in found).lower()
             topic = next((w for w in TOPICS if w in record_text), "general")

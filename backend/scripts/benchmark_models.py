@@ -40,14 +40,14 @@ from elucis.ai.prompts import (
     CP03,
     CP04,
     ISSUE_CATEGORIES,
-    Cp02Out,
     Cp03Out,
     Cp04Out,
     PromptSpec,
+    cp02_schema,
     render_records,
 )
 from elucis.core.config import REPO_ROOT, get_settings
-from elucis.modules.analysis.classify import keys_exactly
+from elucis.modules.analysis.classify import split_label
 from elucis.modules.analysis.requests import ask_rules
 from elucis.modules.analysis.tasks import OutputRuleError
 from elucis.modules.analysis.themes import naming_rules
@@ -137,12 +137,12 @@ def run_model(client: OllamaClient, model: str, sample: list[tuple[str, str, str
                 model,
                 CP02,
                 render_records(list(zip(keys, [t for _, t, _ in batch], strict=True))),
-                Cp02Out,
-                keys_exactly(keys),
+                cp02_schema(len(keys)),
+                lambda _o: None,  # every key and label is enforced by the schema
             )
             result.calls.setdefault("CP-02", []).append(rec)
-            if isinstance(out, Cp02Out) and _ == 0:
-                labels = {i.key: i.category for i in out.items}
+            if out is not None and _ == 0:
+                labels = {k: split_label(v)[0] for k, v in out.model_dump().items()}
                 for key, (_rid, _text, dataset) in zip(keys, batch, strict=True):
                     if dataset == "bug_report":
                         result.agreement.append(labels[key] in ISSUE_CATEGORIES)
