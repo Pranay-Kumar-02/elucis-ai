@@ -89,7 +89,7 @@ Open findings:
 - F-14 (resolved by IMP-53) masking removed the product's own name.
 - F-15 Ollama runners: stopping `ollama.exe` leaves `llama-server` holding the GPU (stop them too, WINDOWS_SETUP §6); the embedding runner can drop a call, now retried (DR-38).
 - F-16 (resolved) an HNSW scan under RLS could return fewer rows than its LIMIT when other workspaces' vectors were nearer: engines set `hnsw.iterative_scan=strict_order`.
-- F-17 near-copies of one direction can be unreachable in an HNSW index crowded with identical vectors (probe: 0 of 5 rows once in 8); the test now uses spread vectors; check recall when building SVC-14.
+- F-17 near-copies of one direction can be unreachable in an HNSW index crowded with identical vectors (probe: 0 of 5 rows once in 8); the test now uses spread vectors, but on 6 Dec the test still failed intermittently in 90-verify (0 of 5): the test's vectors were unreachable in the graph (no scan setting helps; an exact scan finds them); owner to decide the test fix and exact vs HNSW workspace search.
 - Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
 
 Not built yet: CP-01, CP-05 and CP-07 to CP-10 (spam, summaries, assistant) and their screens; roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: spam, sarcasm, language detection, metric imports, a second local fallback model.
