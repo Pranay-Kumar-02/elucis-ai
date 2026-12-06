@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { recentFirst } from "@/features/assistant/format";
 import type { ChatAnswer, ChatMessageOut, ChatSessionOut, ThemeOut } from "@/lib/api/types";
 import {
   apiError,
@@ -348,5 +349,19 @@ describe("Assistant (IMP-64)", () => {
     await renderSignedIn("/assistant");
     expect(await screen.findByText("No analysis yet")).toBeInTheDocument();
     expect(screen.queryByLabelText("Ask about this workspace")).toBeNull();
+  });
+
+  it("lists the 8 most recent conversations, keeping the open one, until asked for all", () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: `s${String(i)}` }));
+    expect(recentFirst(items, null, false).map((s) => s.id)).toEqual(
+      items.slice(0, 8).map((s) => s.id),
+    );
+    expect(
+      recentFirst(items, "s10", false)
+        .map((s) => s.id)
+        .at(-1),
+    ).toBe("s10");
+    expect(recentFirst(items, "s2", false)).toHaveLength(8);
+    expect(recentFirst(items, null, true)).toHaveLength(12);
   });
 });

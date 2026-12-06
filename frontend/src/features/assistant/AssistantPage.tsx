@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { AnswerCard, Statements } from "@/features/assistant/AnswerCard";
-import { starterQuestions } from "@/features/assistant/format";
+import { RECENT, recentFirst, starterQuestions } from "@/features/assistant/format";
 import {
   useAsk,
   useChatFeedback,
@@ -195,6 +195,7 @@ function AssistantView({
   const { live, ask, dismiss, running } = useAsk(ws);
   const [openRecord, setOpenRecord] = useState<string | null>(null);
   const [lastQuestion, setLastQuestion] = useState<string | null>(null);
+  const [allSessions, setAllSessions] = useState(false);
 
   const choose = (id: string | null) => {
     dismiss();
@@ -227,7 +228,7 @@ function AssistantView({
         }}
       />
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside aria-label="Conversations" className="space-y-3">
+        <aside aria-label="Conversations" className="min-w-0 space-y-3">
           <Button
             variant="outline"
             className="w-full justify-start"
@@ -250,7 +251,7 @@ function AssistantView({
           )}
           {sessions.data && sessions.data.items.length > 0 && (
             <ul className="space-y-0.5">
-              {sessions.data.items.map((s) => (
+              {recentFirst(sessions.data.items, session, allSessions).map((s) => (
                 <li key={s.id}>
                   <button
                     type="button"
@@ -269,6 +270,21 @@ function AssistantView({
                 </li>
               ))}
             </ul>
+          )}
+          {sessions.data && sessions.data.items.length > RECENT && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start text-ink-2"
+              aria-expanded={allSessions}
+              onClick={() => {
+                setAllSessions((v) => !v);
+              }}
+            >
+              {allSessions
+                ? "Show fewer"
+                : `Show ${(sessions.data.items.length - RECENT).toLocaleString()} more`}
+            </Button>
           )}
         </aside>
 

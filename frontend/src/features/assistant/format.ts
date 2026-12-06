@@ -18,3 +18,17 @@ export function starterQuestions(themes: ThemeOut[], requests: RequestOut[]): st
   if (first && second) out.push(`Compare “${first.name}” and “${second.name}”.`);
   return out.slice(0, 4);
 }
+
+export const RECENT = 8;
+
+/** The most recent conversations (the list comes newest first), keeping the open one. */
+export function recentFirst<T extends { id: string }>(
+  items: T[],
+  current: string | null,
+  all: boolean,
+): T[] {
+  if (all || items.length <= RECENT) return items;
+  const recent = items.slice(0, RECENT);
+  const open = items.find((s) => s.id === current);
+  return open && !recent.includes(open) ? [...recent, open] : recent;
+}
