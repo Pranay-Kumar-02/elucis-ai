@@ -115,6 +115,7 @@ def record_detail(
         exclusion_reason=record.exclusion_reason,
         spam_status=record.spam_status,
         spam_score=record.spam_score,
+        spam_reason=record.spam_reason,
         duplicate_of=record.duplicate_of,
         near_duplicate_of=cls.near_duplicate_of if cls else None,
         pii_counts={k: int(v) for k, v in (record.pii_counts or {}).items()},

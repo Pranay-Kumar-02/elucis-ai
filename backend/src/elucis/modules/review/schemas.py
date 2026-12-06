@@ -16,6 +16,22 @@ Source = Literal["review", "labelling_sheet"]
 Disagreement = Literal["issue_request", "sentiment"]
 
 
+class FlaggedItemOut(BaseModel):
+    """A record the spam rules excluded (IMP-67): stored, shown here, analysed nowhere."""
+
+    record_id: uuid.UUID
+    text: str | None = Field(description="Masked text")
+    reason: str | None = Field(description="What the rules found")
+    score: float | None
+    source_type: str
+    occurred_at: datetime | None
+
+
+class FlaggedOut(BaseModel):
+    items: list[FlaggedItemOut]
+    total: int
+
+
 class ModelLabelOut(BaseModel):
     """What the analysis said; never changed by a review."""
 

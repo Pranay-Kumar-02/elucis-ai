@@ -8,6 +8,7 @@ Call chain::
 
     run_analysis(ctx, settings, gateway_factory)
       _begin(...)                  -> run 'running', started_at
+      screen_workspace(...)        -> spam and AI-instruction rules on every record (IMP-67)
       for name, step in STEPS:     -> skip steps finished before a restart
           step(ctx, run)
       activate(...)                -> carry-over, report, 'succeeded', workspace's current run
@@ -55,6 +56,7 @@ from elucis.modules.analysis.themes import (
     name_step,
     stats_step,
 )
+from elucis.modules.preprocessing.spam import screen_workspace
 from elucis.modules.prioritisation.carry import carry_over
 from elucis.workers.runtime import JobContext
 
@@ -92,6 +94,7 @@ def run_analysis(
     try:
         if not _begin(ctx, run_id):
             return "succeeded"  # already finished, or removed with its workspace
+        _screen(ctx, run_id)
         product, wants_backup = _workspace_profile(ctx)
         config = _snapshot(ctx, run_id)
         # The backup exists only if an Owner switched it on AND a key is configured (IMP-38).
@@ -128,6 +131,24 @@ def run_analysis(
         gateway.close()
         if fallback is not None:
             fallback.close()
+
+
+def _screen(ctx: JobContext, run_id: uuid.UUID) -> None:
+    """Re-check every record with the current spam rules before anything reads them, so a
+    flagged record is in no step of this run. Idempotent: a retried job repeats it cheaply."""
+    with ctx.step() as (db, _queue):
+        found = screen_workspace(db, ctx.job.workspace_id)
+    logger.info(
+        "spam screen",
+        extra={
+            "analysis_run_id": str(run_id),
+            "checked": found.checked,
+            "spam": found.spam,
+            "uncertain": found.uncertain,
+            "flagged": found.flagged,
+            "cleared": found.cleared,
+        },
+    )
 
 
 def _workspace_profile(ctx: JobContext) -> tuple[str, bool]:

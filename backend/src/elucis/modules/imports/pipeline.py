@@ -285,7 +285,7 @@ def build_report(
         "flags": dict(flags),
         "pii_masked": dict(pii),
         "date_range": {"from": _iso(first), "to": _iso(last)},
-        "not_checked": ["language", "spam"],  # deferred stages, stated rather than implied
+        "not_checked": ["language"],  # a deferred stage, stated rather than implied
     }
 
 

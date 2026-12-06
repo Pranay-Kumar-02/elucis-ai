@@ -58,6 +58,7 @@ class RecordDetailOut(BaseModel):
     exclusion_reason: str | None
     spam_status: str
     spam_score: float | None
+    spam_reason: str | None = Field(default=None, description="Why the spam rules flagged it")
     duplicate_of: uuid.UUID | None
     near_duplicate_of: uuid.UUID | None
     pii_counts: dict[str, int]

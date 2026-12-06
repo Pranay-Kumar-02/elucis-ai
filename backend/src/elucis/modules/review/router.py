@@ -14,6 +14,7 @@ from elucis.modules.review import service, sheets
 from elucis.modules.review.schemas import (
     AgreementOut,
     Disagreement,
+    FlaggedOut,
     LabelIn,
     Method,
     ReviewDetailOut,
@@ -51,6 +52,20 @@ def review_queue(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get(
+    "/review/flagged",
+    summary="Records excluded as spam or AI instructions, with the reason (IMP-67)",
+)
+def flagged(
+    *,
+    ctx: ViewerDep,
+    db: DbDep,
+    limit: int = Query(default=25, ge=1, le=service.PAGE_MAX),
+    offset: int = Query(default=0, ge=0),
+) -> FlaggedOut:
+    return service.flagged(db, ctx, limit=limit, offset=offset)
 
 
 @router.get("/review/export", summary="Reviewed labels as JSON Lines (newest version each)")

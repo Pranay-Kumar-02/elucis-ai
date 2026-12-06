@@ -1,6 +1,7 @@
 """Preprocess one batch of validated rows into ``feedback_records`` rows (D06 §3).
 
-Order per record: clean -> noise -> standardise -> PII masking -> exact duplicates. The
+Order per record: clean -> noise -> standardise -> PII masking -> exact duplicates -> spam
+(rules, ``spam.check``). The
 first exclusion that applies wins (D06 §3.1). Each record ends in exactly one outcome:
 analysable (``stage='prepared'``), excluded with one reason, or failed (``stage='failed'``
 plus a ``failed`` row error naming the stage). Masking failures fail closed (``pii_failed``,
@@ -26,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from elucis.db.models import Customer, FeedbackRecord
 from elucis.modules.ingestion.validation import MAX_TEXT_CHARS, NormalizedRecord
-from elucis.modules.preprocessing import duplicates
+from elucis.modules.preprocessing import duplicates, spam
 from elucis.modules.preprocessing.clean import clean_text
 from elucis.modules.preprocessing.noise import is_noise
 from elucis.modules.preprocessing.pii import Masked
@@ -68,6 +69,7 @@ class _Work:
     version: str | None = None
     content_hash: bytes | None = None
     duplicate_of: uuid.UUID | None = None
+    spam: spam.SpamCheck | None = None
     failure: tuple[str, str] | None = None  # (stage, message)
 
 
@@ -80,6 +82,7 @@ def prepare_batch(
         _per_record(ctx, w)
     _resolve_customers(db, ctx, [w for w in work if w.failure is None])
     _mark_duplicates(db, ctx, work)
+    _mark_spam(work)
     return [_row(ctx, w) for w in work], [_failure_row(ctx, w) for w in work if w.failure]
 
 
@@ -214,6 +217,16 @@ def _mark_duplicates(db: Session, ctx: BatchContext, work: list[_Work]) -> None:
             earlier.append(candidate)
 
 
+def _mark_spam(work: list[_Work]) -> None:
+    """Text signals only; the repeated-text signal needs the whole workspace and is applied
+    when an analysis starts (``spam.screen_workspace``)."""
+    for w in work:
+        if w.failure is None and w.reason is None and w.processed is not None:
+            w.spam = spam.check(w.processed)
+            if w.spam.is_spam:
+                w.reason = "spam"
+
+
 # ---------------------------------------------------------------- rows
 def _row(ctx: BatchContext, w: _Work) -> dict[str, Any]:
     rec = w.rec
@@ -229,7 +242,7 @@ def _row(ctx: BatchContext, w: _Work) -> dict[str, Any]:
         "source_record_id": rec.source_record_id,
         "raw_text": rec.raw_text,
         "processed_text": None if failed else w.processed,
-        "content_hash": w.content_hash if analysable or w.reason == "duplicate" else None,
+        "content_hash": w.content_hash if analysable or w.reason in {"duplicate", "spam"} else None,
         "customer_id": w.customer_id,
         "speaker": w.speaker,
         "occurred_at": rec.occurred_at,
@@ -241,6 +254,9 @@ def _row(ctx: BatchContext, w: _Work) -> dict[str, Any]:
         "analysable": analysable,
         "exclusion_reason": None if failed else w.reason,
         "duplicate_of": w.duplicate_of,
+        "spam_status": ("spam" if w.spam.is_spam else "clean") if w.spam else "not_checked",
+        "spam_score": w.spam.score if w.spam else None,
+        "spam_reason": w.spam.reason if w.spam else None,
         "pii_counts": w.pii,
         "metadata_": rec.metadata,
     }

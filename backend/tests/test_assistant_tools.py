@@ -36,6 +36,7 @@ from elucis.modules.assistant.tools import (
 from elucis.modules.identity.context import WorkspaceContext
 from tests.conftest import SIGNED_IN, ApiClient
 from tests.fakes import FakeGateway
+from tests.schema_seed import bind
 from tests.test_themes import _rows, _run, _work, analysed  # noqa: F401 - shared fixture
 
 Browser = Callable[[], ApiClient]
@@ -138,6 +139,29 @@ def test_counts_match_sql_and_search_finds_the_closest_records(
     assert [r["similarity"] for r in results] == sorted(
         (r["similarity"] for r in results), reverse=True
     )
+
+
+def test_search_never_returns_a_record_excluded_after_it_was_embedded(
+    ready: dict[str, Any], api_engine: Engine, owner_engine: Engine
+) -> None:
+    """A record flagged as spam (IMP-67) keeps its old embedding, but is never evidence."""
+    query = SearchRecordsArgs(query="checkout payment fails", k=4)
+    with toolbox(api_engine, ready["ws"]) as (db, box):
+        box.search_records(db, query)
+        top = box.evidence["E1"].record_id
+    with owner_engine.begin() as conn:
+        bind(conn, uuid.UUID(ready["ws"]))
+        conn.execute(
+            text(
+                "UPDATE feedback_records SET analysable = false, exclusion_reason = 'spam',"
+                " spam_status = 'spam' WHERE id = :i"
+            ),
+            {"i": top},
+        )
+    with toolbox(api_engine, ready["ws"]) as (db, box):
+        box.search_records(db, query)
+        found = {e.record_id for e in box.evidence.values()}
+    assert top not in found and len(found) == 4
 
 
 def test_request_groups_priorities_and_a_missing_prd(

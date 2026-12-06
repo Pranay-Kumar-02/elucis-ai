@@ -60,6 +60,8 @@ from elucis.modules.review.schemas import (
     Alternative,
     Disagreement,
     FieldAgreementOut,
+    FlaggedItemOut,
+    FlaggedOut,
     HumanLabelOut,
     LabelIn,
     Method,
@@ -270,6 +272,33 @@ def queue(
         conflicts=counts[2],
         next_offset=offset + len(page) if len(rows) > len(page) else None,
     )
+
+
+def flagged(db: Session, ctx: WorkspaceContext, *, limit: int, offset: int) -> FlaggedOut:
+    """Records the spam rules excluded (IMP-67), highest score first."""
+    fr, ws = FeedbackRecord, ctx.workspace_id
+    where = (fr.workspace_id == ws, fr.exclusion_reason.in_(("spam", "spam_review")))
+    total = int(db.execute(select(func.count()).where(*where)).scalar_one())
+    rows = db.execute(
+        select(fr.id, fr.processed_text, fr.spam_reason, fr.spam_score, fr.source_type,
+               fr.occurred_at)
+        .where(*where)
+        .order_by(fr.spam_score.desc().nulls_last(), fr.created_at, fr.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()  # fmt: skip
+    items = [
+        FlaggedItemOut(
+            record_id=r.id,
+            text=r.processed_text,
+            reason=r.spam_reason,
+            score=r.spam_score,
+            source_type=r.source_type,
+            occurred_at=r.occurred_at,
+        )
+        for r in rows
+    ]
+    return FlaggedOut(items=items, total=total)
 
 
 def _item(r: Any) -> ReviewItemOut:

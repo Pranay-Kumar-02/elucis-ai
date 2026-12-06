@@ -506,6 +506,8 @@ class Toolbox:
                 emb.workspace_id == ws,
                 emb.model_id == CURRENT_EMBEDDING_MODEL,
                 fr.processed_text.is_not(None),
+                # A record excluded since it was embedded (spam, IMP-67) is never evidence.
+                fr.analysable.is_(True),
             )
         )
         query = stats._filtered(query, self._filters(args))
