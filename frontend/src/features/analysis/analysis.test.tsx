@@ -59,11 +59,11 @@ describe("analysis panel (UI-05)", () => {
         }),
     });
     await renderSignedIn("/");
-    // Importing is the next step; the analysis step waits and offers no run button.
-    expect(await screen.findByRole("link", { name: "Import feedback" })).toHaveAttribute(
-      "href",
-      "/imports",
-    );
+    // Importing is the next step; the analysis step waits and offers no run button. The first
+    // test in this file loads the Dashboard's code cold, which can pass 1 s in a full run.
+    expect(
+      await screen.findByRole("link", { name: "Import feedback" }, { timeout: 5000 }),
+    ).toHaveAttribute("href", "/imports");
     expect(screen.getByLabelText("Next step")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run analysis" })).toBeNull();
   });
