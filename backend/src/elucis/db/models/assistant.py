@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Boolean, Integer, Text, Uuid, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from elucis.db.base import Base
@@ -17,6 +18,7 @@ from elucis.db.models._common import (
     StdColumns,
     Timestamp,
     UuidArray,
+    check,
     check_in,
     std_args,
     tenant_fk,
@@ -40,6 +42,7 @@ class ChatMessage(StdColumns, Base):
         check_in("chat_messages", "role", "user", "assistant"),
         check_in("chat_messages", "status", "complete", "partial", "failed"),
         check_in("chat_messages", "feedback", "helpful", "incorrect"),
+        check("chat_messages", "answer_role", "answer IS NULL OR role = 'assistant'"),
         tenant_fk("chat_messages", "session_id", "chat_sessions", ondelete="CASCADE"),
     )
 
@@ -49,6 +52,9 @@ class ChatMessage(StdColumns, Base):
     status: Mapped[str] = mapped_column(Text)
     insufficient: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     feedback: Mapped[str | None] = mapped_column(Text)  # FR-AST-10
+    # The checked answer as shown (IMP-65, 0014): statements, evidence, chart, links.
+    # None is SQL NULL (not JSON null), so the role check holds for user messages.
+    answer: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class ToolCallRecord(StdColumns, Base):

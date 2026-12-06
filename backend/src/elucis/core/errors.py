@@ -162,6 +162,12 @@ class NoAnalysableRecordsError(AppError):
     message = "There are no analysable records yet. Import feedback first."
 
 
+class NoAnalysisError(AppError):
+    status_code = HTTPStatus.CONFLICT
+    code = "no_analysis"
+    message = "This workspace has no finished analysis yet. Run the analysis first."
+
+
 # Default codes for framework-raised HTTP errors (routing, method, size).
 _HTTP_CODES: dict[int, str] = {
     400: "bad_request",

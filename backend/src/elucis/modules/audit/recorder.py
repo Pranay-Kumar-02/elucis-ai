@@ -30,6 +30,7 @@ ALLOWED_DETAIL_KEYS = frozenset(
         "version",  # label.reviewed (IMP-59): the version saved
         "decision",  # label.reviewed: accepted or corrected
         "sheet_id",  # label.imported (IMP-60): the labelling sheet, never a person's name
+        "tools",  # assistant.answered (IMP-64): how many tool calls the answer made
     }
 )
 
