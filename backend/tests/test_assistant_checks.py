@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from elucis.modules.assistant.checks import problems
 from elucis.modules.assistant.prompts import Cp09Statement, PlanCall, ToolName
-from elucis.modules.assistant.service import _arguments
+from elucis.modules.assistant.service import _arguments, tidy
 from elucis.modules.assistant.tools import TOOLS
 
 TEXTS = {
@@ -52,6 +52,44 @@ def test_numbers_from_record_text_are_not_facts() -> None:
     assert _check("Screen 3 fails.", ["E1"]) == ["the numbers 3 are not in the facts"]
     # Inside an exact quote, a number is the customer's words, not a claim.
     assert _check("One customer wrote it.", ["E1"], quote="on screen 3") == []
+
+
+def test_comparisons_in_words_fail_and_figures_side_by_side_pass() -> None:
+    """The checks cannot verify a comparison's direction (the model once called 7 records
+    "more common" than 11), so a statement gives each figure and the chart compares."""
+    compares = ["it compares in words; give each item's figure instead"]
+    assert _check("Login issues are more common than refunds (13 vs 32).", ["E1"]) == compares
+    assert _check("Login issues has 13 records; refunds has 32 records.", ["E1"]) == []
+    assert _check("They pay by card rather than cash, other than refunds.", ["E2"]) == []
+    assert _check("One wrote it.", ["E2"], quote="Export to Excel is slow") == []
+    texts = {"E3": "The app is slower than before."}
+    statement = Cp09Statement(text="It is slower, they say.", cite=["E3"], quote="slower than")
+    assert problems(statement, texts, NUMBERS) == []  # the customer's words, quoted
+
+
+def test_a_number_belonging_to_another_item_fails() -> None:
+    """A real figure attached to the wrong item: the rank-1 theme given the rank-3 count."""
+    names = {"Account hacked": {"1", "20"}, "Login issues": {"3", "13"}}
+    general = {"32"}
+
+    def check(text: str) -> list[str]:
+        statement = Cp09Statement(text=text, cite=["E1"])
+        return problems(statement, TEXTS, NUMBERS | {"1", "20", "3"}, names, general)
+
+    assert check("Account hacked is ranked 1 with 13 records.") == [
+        "the numbers 13 are not facts of Account hacked"
+    ]
+    assert check("Account hacked is ranked 1 with 20 records.") == []
+    assert check("Account hacked has 20 records of 32 analysed.") == []  # a total
+    assert check("Account hacked has 20 records; Login issues has 13.") == []  # two items
+    assert check("Customers mention 13 problems.") == []  # no item named
+
+
+def test_tidy_removes_bracketed_codes_and_ends_the_sentence() -> None:
+    assert tidy("People want biometric login (E1)") == "People want biometric login."
+    assert tidy("Rank 1 is Account hacked (T2, G3).") == "Rank 1 is Account hacked."
+    assert tidy("Asked 3 times (3).") == "Asked 3 times (3)."  # a figure, not a code
+    assert tidy("Is it slow?") == "Is it slow?"
 
 
 def test_flat_plan_calls_become_strict_tool_arguments() -> None:

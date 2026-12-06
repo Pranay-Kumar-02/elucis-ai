@@ -186,6 +186,9 @@ class Toolbox:
     evidence: dict[str, Evidence] = field(default_factory=dict)
     items: dict[str, Item] = field(default_factory=dict)
     numbers: set[str] = field(default_factory=set)  # every number a fact or name carries
+    # The same numbers by owner: an item's own facts (its code), or workspace-wide totals.
+    owned: dict[str, set[str]] = field(default_factory=dict)
+    general: set[str] = field(default_factory=set)
     origins: dict[str, set[str]] = field(default_factory=dict)  # E-code -> item codes
     # The nearest records of a search that matched nothing closely: shown as "closest found",
     # never given to the model as evidence.
@@ -221,7 +224,7 @@ class Toolbox:
             code = f"{prefix}{sum(1 for k, _ in self._item_codes if k == kind) + 1}"
             self._item_codes[key] = code
             self.items[code] = Item(code, kind, item_id, title)
-            self._facts([title])
+            self._facts([title], code)
         found = self.items[code]
         for name, value in extra.items():
             setattr(found, name, value)
@@ -233,10 +236,20 @@ class Toolbox:
             raise ToolError(f"{code} is not a known {kind} code; list them first")
         return found
 
-    def _facts(self, facts: Iterable[str]) -> list[str]:
+    def _facts(self, facts: Iterable[str], owner: str | None = None) -> list[str]:
         out = list(facts)
+        mine = self.owned.setdefault(owner, set()) if owner else self.general
         for fact in out:
-            self.numbers.update(NUMBER.findall(fact))
+            found = NUMBER.findall(fact)
+            self.numbers.update(found)
+            mine.update(found)
+        return out
+
+    def names(self) -> dict[str, set[str]]:
+        """Each item's name with the numbers of its own facts, for the checks."""
+        out: dict[str, set[str]] = {}
+        for code, found in self.items.items():
+            out.setdefault(found.title, set()).update(self.owned.get(code, set()))
         return out
 
     # ------------------------------------------------------------ shared shapes
@@ -268,7 +281,8 @@ class Toolbox:
                 [
                     f"rank {links.priority.rank} of {links.priority.of}",
                     f"score {number(links.priority.score)}",
-                ]
+                ],
+                code,
             )
         out["prds"] = [
             {"code": self.item("prd", p.id, p.title), "title": p.title, "status": p.status}
@@ -286,18 +300,18 @@ class Toolbox:
         return {
             "code": code,
             "name": t.name,
-            "facts": self._facts(facts),
+            "facts": self._facts(facts, code),
             "quotes": [self._quote(e, code) for e in t.evidence[:quotes]],
         }
 
     def _group(self, r: RequestOut, quotes: int, asks: int) -> dict[str, Any]:
         code = self.item("request", r.id, r.title, record_count=r.record_count, weekly=r.weekly)
-        facts = self._facts(self._group_facts(r, "feedback"))
+        facts = self._facts(self._group_facts(r, "feedback"), code)
         return {
             "code": code,
             "title": r.title,
             "facts": facts,
-            "asks": self._facts(f"{a.ask} ({a.n})" for a in r.asks[:asks]),
+            "asks": self._facts((f"{a.ask} ({a.n})" for a in r.asks[:asks]), code),
             "quotes": [self._quote(e, code) for e in r.evidence[:quotes]],
         }
 
@@ -398,7 +412,8 @@ class Toolbox:
                             f"{p.record_count} records",
                             f"effort {weeks(p.effort.value)}",
                             f"trend: {TREND_WORDS.get(p.trend, p.trend)}",
-                        ]
+                        ],
+                        code,
                     ),
                 }
             )
@@ -424,7 +439,7 @@ class Toolbox:
         return {
             "code": code,
             "title": doc.title,
-            "facts": self._facts([f"status: {doc.status}", f"version {doc.current_version}"]),
+            "facts": self._facts([f"status: {doc.status}", f"version {doc.current_version}"], code),
             "problem_text": problem[:600],
             "quotes": [self._quote(e, code) for e in doc.evidence[:4]],
         }

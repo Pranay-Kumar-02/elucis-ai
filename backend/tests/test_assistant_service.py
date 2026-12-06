@@ -291,6 +291,36 @@ def test_two_items_read_one_by_one_get_a_counts_chart_from_the_tools(
     assert all(i["record_count"] >= 1 for i in chart["items"])
 
 
+def test_a_real_number_given_to_the_wrong_item_is_refused(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """Another item's figure is a real fact but a false statement about this item."""
+    compare = {
+        "question_type": "about_this_feedback",
+        "calls": [
+            {"tool": "get_theme", "query": "", "code": "T1"},
+            {"tool": "get_theme", "query": "", "code": "T2"},
+        ],
+    }
+
+    def answer(content: str) -> dict[str, Any]:
+        first, second = (r["result"] for r in results_of(content)[:2])
+        own = set(re.findall(r"\d+", " ".join(first["facts"]) + " " + first["name"]))
+        other = next(n for n in re.findall(r"\d+", " ".join(second["facts"])) if n not in own)
+        cite = [first["quotes"][0]["code"]]
+        return {
+            "status": "answer",
+            "statements": [{"text": f"{first['name']} has {other} records.", "cite": cite}],
+        }
+
+    gateway = ScriptedGateway(plans=[compare], answer=answer)
+    events = _ask(api_engine, ready, gateway, question="Compare the first two themes.")
+    assert _shown(events) == []
+    assert _final(events)["removed"] == 1
+    fix_message = next(content for call, content in gateway.seen if call == "Cp09Fix")
+    assert "are not facts of" in fix_message
+
+
 def test_a_search_with_no_close_match_shows_the_closest_records_without_an_answer(
     ready: dict[str, Any], api_engine: Engine
 ) -> None:

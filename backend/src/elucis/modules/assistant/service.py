@@ -18,6 +18,7 @@ short, workspace-bound session. The workspace always comes from ``ctx``, never t
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from collections.abc import Callable, Generator, Iterator
@@ -355,6 +356,17 @@ def _answer(
     return failed
 
 
+# Internal codes in brackets, "(E1)" or "(T2, G3)": they mean nothing to the reader.
+BRACKETED_CODES = re.compile(r"\s*\((?:[ETGD]\d{1,3}(?:\s*,\s*|\s+and\s+)?)+\)")
+
+
+def tidy(text: str) -> str:
+    """Remove bracketed internal codes and end the sentence with a full stop if it has no
+    ending, so joined statements read as sentences. Nothing else in the text changes."""
+    text = BRACKETED_CODES.sub("", text).strip()
+    return f"{text}." if text and text[-1] not in ".!?" else text
+
+
 def _schema(model: type[BaseModel], box: Toolbox) -> dict[str, Any]:
     """The reply schema with ``cite`` limited to the quote codes this answer read, and chart
     items to its theme and request codes: Ollama enforces enums while decoding (it does not
@@ -387,10 +399,8 @@ def _consider(
                 )
             )
         return None
-    text = statement.text.strip()
-    if text and text[-1] not in ".!?":  # sentences read as sentences when joined
-        statement = statement.model_copy(update={"text": f"{text}."})
-    reasons = problems(statement, texts, box.numbers)
+    statement = statement.model_copy(update={"text": tidy(statement.text)})
+    reasons = problems(statement, texts, box.numbers, box.names(), box.general)
     if reasons:
         failed.append((statement, reasons))
         return None

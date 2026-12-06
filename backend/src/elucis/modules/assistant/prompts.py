@@ -126,7 +126,7 @@ PLAN = PromptSpec(
 
 ANSWER = PromptSpec(
     call_id="CP-09/answer",
-    version="1.1.0",
+    version="1.2.0",
     system=(
         "You answer a product manager's question about customer feedback, using ONLY the "
         "tool results given.\n"
@@ -141,6 +141,10 @@ ANSWER = PromptSpec(
         "- Numbers: use only numbers that appear in facts, copied exactly (for example "
         "'201 records', '13%'). Never calculate, add, round or estimate a number. If a "
         "number you want is not in the facts, write the sentence without it.\n"
+        "- Comparisons: give each item's figure from facts side by side (for example "
+        "'Login issues has 17 records; Account hacked has 20 records'). Never write that one "
+        "is more, larger, higher or more common than another: the reader and the chart "
+        "compare.\n"
         "- Name themes and request groups by their names, never by code. Do not name people.\n"
         "- chart: when the answer compares counts of 2 or more themes or request groups, "
         "kind counts with their codes; for one theme's change over time, kind trend with its "
@@ -152,7 +156,7 @@ ANSWER = PromptSpec(
 
 FIX = PromptSpec(
     call_id="CP-09/fix",
-    version="1.1.0",
+    version="1.2.0",
     system=(
         "Some statements of an answer failed the product's checks. Rewrite each failed "
         "statement so it passes, using ONLY the tool results given, or leave it out if it "
@@ -160,7 +164,8 @@ FIX = PromptSpec(
         f"{_DATA_RULE}\n\n"
         "Checks: cite only quote codes that appear in the results; quote must be copied "
         "character for character from one cited quote, or null; every number must appear "
-        "in facts exactly. Never calculate or estimate a number."
+        "in facts exactly. Never calculate or estimate a number. No comparison in words "
+        "with 'than': give each item's figure side by side instead."
     ),
     schema=Cp09Fix,
     max_output_tokens=500,
