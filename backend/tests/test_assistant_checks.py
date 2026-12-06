@@ -24,7 +24,10 @@ def _check(text: str, cite: list[str], quote: str | None = None) -> list[str]:
 def test_a_grounded_statement_passes() -> None:
     assert _check("Checkout fails at the pay step for 13 records.", ["E1"]) == []
     assert _check("1201 records mention it, 32% of the total.", ["E1", "E2"]) == []  # 1,201
-    assert _check("T1 and G2 are related (E1).", ["E1"]) == []  # codes are not numbers
+    # Codes are not numbers, but they are not for the reader either.
+    assert _check("Customers cite E1 and T1 as the reason.", ["E1"]) == [
+        "it shows the codes E1, T1; cite in cite, name items by name"
+    ]
 
 
 def test_a_citation_no_tool_returned_fails() -> None:

@@ -11,6 +11,8 @@ A statement passes only if:
 * when it names exactly one theme, request group or PRD in full, its numbers are that item's
   own facts or workspace totals (``names``, ``general``): the model once gave the rank-1 item
   the record count of the rank-3 item, a real number attached to the wrong item;
+* it shows no internal code (E1, T2, G3, D1) in its text; codes in brackets are removed
+  before the checks (``service.tidy``), and any left inside a sentence fail;
 * it does not compare in words ("more common than", "higher than"): a comparison is reasoning
   the checks cannot verify, and the model got its direction wrong on the evaluation set
   (7 records called "more common" than 11). Statements give each item's figure instead, and
@@ -75,7 +77,11 @@ def problems(
     body = statement.text
     if statement.quote:
         body = body.replace(statement.quote, " ")
-    body = CODE.sub(" ", QUOTED.sub(" ", body))
+    body = QUOTED.sub(" ", body)
+    codes = list(dict.fromkeys(CODE.findall(body)))
+    if codes:  # internal codes mean nothing to the reader: citations go in cite
+        reasons.append(f"it shows the codes {', '.join(codes)}; cite in cite, name items by name")
+    body = CODE.sub(" ", body)
     allowed = {normal_number(n) for n in numbers}
     invented = sorted({n for n in NUMBER.findall(body) if normal_number(n) not in allowed})
     if invented:
