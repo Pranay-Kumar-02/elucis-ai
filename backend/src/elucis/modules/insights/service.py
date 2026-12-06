@@ -102,6 +102,8 @@ def _evidence(  # noqa: PLR0917 - a membership table and one group in it
 ) -> list[EvidenceOut]:
     """Cited records first, then the most central members (themes) or the most recent ones
     (requests), all inside the filter. Masked text only."""
+    if limit == 0:
+        return []  # figures only (the assistant's request list reads evidence for its top few)
     fr = FeedbackRecord
     query = (
         select(fr.id, fr.processed_text, fr.occurred_at, fr.rating, fr.source_type)
@@ -244,7 +246,9 @@ def request_list(
     filters: Filters,
     *,
     evidence: int = LIST_EVIDENCE,
+    only: set[uuid.UUID] | None = None,
 ) -> list[RequestOut]:
+    """Every request group of the run inside the filter (or only the ``only`` ones)."""
     group = stats.request_stats(db, ws, run_id, filters)
     rm, fr = RequestMembership, FeedbackRecord
     ask_query = (
@@ -270,7 +274,7 @@ def request_list(
         )
     ).scalars():
         s = group.get(request.id)
-        if s is None or s.record_count == 0:
+        if s is None or s.record_count == 0 or (only is not None and request.id not in only):
             continue
         out.append(
             RequestOut(
