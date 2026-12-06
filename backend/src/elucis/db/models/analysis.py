@@ -28,7 +28,6 @@ from sqlalchemy.sql.elements import conv
 
 from elucis.db.base import Base
 from elucis.db.models._common import (
-    CURRENT_EMBEDDING_MODEL,
     EMPTY_ARRAY,
     EMPTY_OBJECT,
     NOW,
@@ -202,19 +201,16 @@ class RecordClassification(StdColumns, Base):
 
 
 class RecordEmbedding(Base):
-    """One L2-normalised vector per record per embedding model (DR-26)."""
+    """One L2-normalised vector per record per embedding model (DR-26).
+
+    No vector index (IMP-63, 0013): searches stay within one workspace and scan its rows
+    through the primary key in exact distance order, so no row can be missed (F-17).
+    """
 
     __tablename__ = "record_embeddings"
     __table_args__ = (
         workspace_fk("record_embeddings"),
         tenant_fk("record_embeddings", "record_id", "feedback_records", ondelete="CASCADE"),
-        Index(
-            "ix_record_embeddings_embedding_hnsw",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-            postgresql_where=text(f"model_id = '{CURRENT_EMBEDDING_MODEL}'"),
-        ),
     )
 
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)

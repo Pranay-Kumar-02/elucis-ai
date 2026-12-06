@@ -402,3 +402,36 @@ The Evaluation workspace was then analysed again with the default pipeline (`05a
 same-session `qwen3:4b` column), so its current run is the default one. The 10,000-record run
 is in the workspace "Speed check: 10k synthetic, CP-02 on qwen3:1.7b (generated)"; its
 `qwen3:4b` column is the earlier run `41f6c7b0`, whose GPU was, if anything, slower.
+
+## Exact vector search within a workspace (6 Dec 2026, IMP-63)
+
+Vector searches no longer use the shared HNSW index (dropped in migration 0013). PostgreSQL
+reads one workspace's rows and sorts them by exact cosine distance, so the top results are
+complete and in exact order (F-17). This measures what that costs as a workspace grows.
+
+| Rows in the searched workspace | Warm median (6 runs) | Slowest warm run | First run |
+|---|---|---|---|
+| 2,000 | 8.8 ms | 12.0 ms | 35.6 ms |
+| 10,000 | 35.1 ms | 40.0 ms | 80.3 ms |
+| 50,000 | 165.0 ms | 194.1 ms | 263.5 ms |
+
+Method: a scratch test (not committed) on the test database, in a throwaway schema dropped
+afterwards. One `record_embeddings` table held four workspaces: 2,000, 10,000 and 50,000 rows,
+plus another workspace's 50,000 rows (112,000 rows, 643 MB with TOAST). Vectors were random
+1024-dimension values, then `VACUUM ANALYZE`. The query was the workspace-scoped top 10
+(`WHERE workspace_id = … AND model_id = … ORDER BY embedding <=> q LIMIT 10`), under forced RLS
+with the workspace bound, timed from Python over psycopg on this laptop (PostgreSQL 18.7 in
+WSL2). The plan is a top-N sort over the workspace's rows. At 50,000 rows it adds one parallel
+worker and reads 35,223 buffers from disk on top of 183,024 from memory, so its cold time
+depends on the cache.
+
+**What it means.** Time grows linearly, about 3.3 ms per 1,000 rows. The reference workspace
+(A-05: 5,000 records) is about 20 ms, and the 10,000-record synthetic workspace about 35 ms.
+Today's two product searches scan far fewer rows, because they are limited to one theme's or
+request group's members: theme evidence for CP-03 and evidence order on Insights.
+
+**Follow-up, not now.** At about 100,000 records in one workspace a search nears 0.35 s warm,
+and about 0.6 s cold. If the assistant (NFR-04: first output within 2 s) or SVC-14 search
+needs workspaces that size, consider an approximate index per workspace (a partial index, or
+partitioning `record_embeddings` by workspace). Measure its recall against this exact scan
+first.

@@ -26,7 +26,7 @@ from sqlalchemy.pool import NullPool
 from elucis.api.auth import current_principal
 from elucis.core.config import BACKEND_ROOT, REPO_ROOT, Settings, get_settings
 from elucis.core.logging import redact_text
-from elucis.db.engine import VECTOR_SEARCH_OPTION, dispose_engines, normalise_url
+from elucis.db.engine import dispose_engines, normalise_url
 from elucis.main import create_app
 from elucis.modules.identity.context import Principal
 
@@ -162,7 +162,7 @@ def _role_engine(url: str | None, schema: str, env_name: str) -> Engine:
     return create_engine(
         normalise_url(url),
         poolclass=NullPool,
-        connect_args={"options": f"-c search_path={schema},public {VECTOR_SEARCH_OPTION}"},
+        connect_args={"options": f"-c search_path={schema},public"},
     )
 
 

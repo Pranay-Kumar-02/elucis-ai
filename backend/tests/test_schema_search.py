@@ -1,4 +1,5 @@
-"""Vector and keyword search on the migrated schema use their indexes (marker ``db``)."""
+"""Vector search is an exact scan within the workspace (IMP-63); keyword search under RLS
+(F-06). Marker ``db``."""
 
 from __future__ import annotations
 
@@ -36,23 +37,15 @@ def conn(owner_engine: Engine) -> Iterator[tuple[Connection, Tenant]]:
         transaction.rollback()
 
 
-def _plan(conn: Connection, sql: str, *disabled: str, **params: object) -> str:
-    """The plan with the given competing strategies switched off for this transaction.
-
-    The test tables are tiny and unanalysed, so the planner would rightly prefer a scan
-    and a sort. Switching those off proves the index can serve the query under the
-    row-level security filter, which is the property that matters at real sizes.
-    """
-    for setting in ("enable_seqscan", *disabled):
-        conn.execute(text(f"SET LOCAL {setting} = off"))
-    rows = conn.execute(text(f"EXPLAIN {sql}"), params).scalars()
-    return "\n".join(rows)
+def _sparse(parts: dict[int, float]) -> tuple[str, list[float]]:
+    """A 1024-dimension vector that is zero except in ``parts``, as text and as floats."""
+    values = [parts.get(d, 0.0) for d in range(1024)]
+    return "[" + ",".join(str(v) for v in values) + "]", values
 
 
-def _direction(i: int) -> str:
-    """A unit-ish vector at angle 0.07 * i in the first two dimensions."""
-    angle = 0.07 * i
-    return "[" + f"{math.cos(angle)},{math.sin(angle)}," + ",".join(["0.01"] * 1022) + "]"
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
 
 
 def test_embeddings_must_have_1024_dimensions(conn: tuple[Connection, Tenant]) -> None:
@@ -63,58 +56,52 @@ def test_embeddings_must_have_1024_dimensions(conn: tuple[Connection, Tenant]) -
         c.execute(text(EMBED), {**params, "m": "other-model", "v": vector(0.2, dims=768)})
 
 
-def test_cosine_search_uses_the_hnsw_index_for_the_current_model(
+def test_vector_search_is_an_exact_complete_scan_within_the_workspace(
     conn: tuple[Connection, Tenant],
 ) -> None:
-    c, t = conn
-    # Well-spread directions: twenty near-copies of one direction can be unreachable in an
-    # HNSW graph crowded with identical vectors from other workspaces (F-17), which made the
-    # row count depend on what earlier tests in the session had stored.
-    for i in range(20):
-        record = add_record(c, t.workspace_id, t.import_job_id, 100 + i, f"Feedback {i}")
-        c.execute(
-            text(EMBED),
-            {"ws": t.workspace_id, "r": record, "m": "qwen3-embedding:0.6b", "v": _direction(i)},
-        )
-    query = (
-        "SELECT record_id FROM record_embeddings WHERE model_id = 'qwen3-embedding:0.6b'"
-        " ORDER BY embedding <=> CAST(:q AS vector) LIMIT 5"
-    )
-    assert "ix_record_embeddings_embedding_hnsw" in _plan(c, query, "enable_sort", q=_direction(10))
-    nearest = c.execute(text(query), {"q": _direction(10)}).scalars().all()
-    assert len(nearest) == 5
-
-
-def test_other_workspaces_nearer_vectors_do_not_starve_the_index_scan(
-    conn: tuple[Connection, Tenant],
-) -> None:
-    """F-16: the index hands RLS its 40 nearest candidates; when all belong to another
-    workspace, a plain scan returns nothing. The engines' iterative scan keeps reading."""
+    """IMP-63: a workspace's nearest vectors come from an exact scan, never an approximate
+    index, so the top k is complete and in exact distance order, even when another
+    workspace's vectors are nearer to the query (F-16) and this workspace's vectors point
+    away from all other data, the case an HNSW graph could not reach (F-17)."""
     c, t = conn
     other = new_tenant(c, "Other")
-    for i in range(200):  # distinct, so they fill the candidate list (equal vectors share one)
+    for i in range(300):  # nearer to the query than any of the workspace's own vectors
         record = add_record(c, other.workspace_id, other.import_job_id, 100 + i, f"Other {i}")
+        near, _ = _sparse({600: 1.0, i % 7: 0.001 * (1 + i)})
         c.execute(
             text(EMBED),
-            {"ws": other.workspace_id, "r": record, "m": "qwen3-embedding:0.6b",
-             "v": vector(0.5 + i / 100_000)},
-        )  # fmt: skip
-    bind(c, t.workspace_id)
-    for i in range(20):
-        record = add_record(c, t.workspace_id, t.import_job_id, 100 + i, f"Feedback {i}")
-        c.execute(
-            text(EMBED),
-            {"ws": t.workspace_id, "r": record, "m": "qwen3-embedding:0.6b", "v": vector(i / 20)},
+            {"ws": other.workspace_id, "r": record, "m": "qwen3-embedding:0.6b", "v": near},
         )
+    bind(c, t.workspace_id)
+    own: list[tuple[object, list[float]]] = []
+    for i in range(20):  # each in a dimension no other vector uses
+        record = add_record(c, t.workspace_id, t.import_job_id, 100 + i, f"Feedback {i}")
+        away, values = _sparse({500 + i: 1.0, 600: 0.2 + 0.04 * i})
+        c.execute(
+            text(EMBED),
+            {"ws": t.workspace_id, "r": record, "m": "qwen3-embedding:0.6b", "v": away},
+        )
+        own.append((record, values))
+    q, q_values = _sparse({600: 1.0})
     query = (
-        "SELECT record_id FROM record_embeddings WHERE model_id = 'qwen3-embedding:0.6b'"
+        "SELECT record_id FROM record_embeddings"
+        " WHERE workspace_id = :ws AND model_id = 'qwen3-embedding:0.6b'"
         " ORDER BY embedding <=> CAST(:q AS vector) LIMIT 5"
     )
-    assert "hnsw" in _plan(c, query, "enable_sort", q=vector(0.5))
-    assert c.execute(text("SHOW hnsw.iterative_scan")).scalar_one() == "strict_order"
-    assert len(c.execute(text(query), {"q": vector(0.5)}).all()) == 5
-    c.execute(text("SET LOCAL hnsw.iterative_scan = off"))
-    assert c.execute(text(query), {"q": vector(0.5)}).all() == []  # the failure it prevents
+    params = {"ws": t.workspace_id, "q": q}
+    plan = "\n".join(c.execute(text(f"EXPLAIN {query}"), params).scalars())
+    assert "hnsw" not in plan.lower()
+    assert "Sort" in plan  # every candidate row is sorted by its exact distance
+    expected = [r for r, v in sorted(own, key=lambda rv: -_cosine(rv[1], q_values))[:5]]
+    assert c.execute(text(query), params).scalars().all() == expected
+    vector_indexes = c.execute(
+        text(
+            "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
+            " AND tablename = 'record_embeddings'"
+            " AND (indexdef LIKE '%USING hnsw%' OR indexdef LIKE '%USING ivfflat%')"
+        )
+    ).all()
+    assert vector_indexes == []  # 0013 dropped the approximate index (IMP-63)
 
 
 def test_keyword_search_under_rls_is_correct_but_cannot_use_the_gin_index(
