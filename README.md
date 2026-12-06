@@ -6,6 +6,7 @@
 
 *Illuminate insights. Engineer better products.*
 
+[![CI](https://github.com/Pranay-Kumar-02/elucis-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pranay-Kumar-02/elucis-ai/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI 0.162](https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)

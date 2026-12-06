@@ -24,10 +24,21 @@ Follow the SRS and design. Do not silently change a design decision or the stack
 
 - Never print, commit or expose secrets, `.env`, credentials, `.setup-reports/`, `data/` or database files. Never hardcode credentials.
 - The repository is published at `origin` (GitHub, branch `main`). Never force-push, rewrite or delete existing commits, or run destructive resets; on a remote conflict or security issue, stop and report.
-- **Git rule (standing, owner's instruction):** small, focused commits, one logical working change each, with a clear message. After each finished change, run the relevant checks; if all pass, commit and push to `origin/main` straight away, and never leave verified work unpushed. Never commit broken code, failing tests, secrets or `.env`. Many commits a day is normal, but no empty, trivial or artificially split commits. Stage specific files only (never `git add -A`, `git add .` or a whole folder), check `git status` before every commit, and write scratch or cache outputs under `data/` or `tmp/` (both git-ignored).
+- **Git rule (standing, owner's instruction):** small, focused commits, one logical working change each, with a clear conventional message. Never commit broken code, failing tests, secrets or `.env`. Many commits a day is normal, but no empty, trivial or artificially split commits. Stage specific files only (never `git add -A`, `git add .` or a whole folder), check `git status` before every commit, and write scratch or cache outputs under `data/` or `tmp/` (both git-ignored). Every change reaches `main` through a pull request (Workflow below).
 - Do not delete the owner's files. Do not run destructive database commands.
 - Ask before installing system-level software. Do not assume Docker exists.
 - Keep approved package versions. Dependency cooldown: releases at least 14 days old (`exclude-newer` in uv, `minimumReleaseAge` in pnpm).
+
+## Workflow (since 7 Dec 2026, owner's instruction)
+
+`main` is protected: it changes only by merged pull requests with green CI. Details in `CONTRIBUTING.md`.
+
+- Branch from an up-to-date `main` as `type/area-short-description` (`feat/ai-…`, `fix/ui-…`, `chore/infra-…`); conventional commits, small and frequent.
+- Before the pull request: the relevant checks pass locally, plus `90-verify.ps1` for any backend change. Bring a branch up to date with a merge from `main`, never a rebase of pushed commits.
+- `gh pr create` with the template filled in and labels: one or more `area:` (ai, backend, frontend, ui-ux, data, security, docs, infra) and one `type:` (feat, fix, perf, refactor, test, chore).
+- Wait for CI (`Backend`, `Frontend` in `.github/workflows/ci.yml`; tests marked `ollama` run only locally). Fix on the branch with new commits.
+- Merge with a merge commit or rebase merge, never squash; delete the branch afterwards. Self-merge is allowed once CI is green, except pull requests with a migration, a security/RLS/masking change or a design-decision change: label those `needs-owner-review` and wait for the owner.
+- Never push directly to `main`, never force-push, never merge with failing checks. One pull request per logical change.
 
 ## Stack
 
