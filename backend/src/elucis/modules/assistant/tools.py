@@ -50,16 +50,37 @@ from elucis.modules.prioritisation.scoring import number, weeks
 
 QUOTE_CHARS = 300
 # Search queries carry qwen3-embedding's query instruction (records are embedded without
-# one, as the model card recommends). Cosine similarity of the best match, measured on the
-# Evaluation and the generated injection workspaces (ASSISTANT_QUALITY.md): on-topic queries
-# 0.62 to 0.83, off-topic ones 0.28 to 0.60 (without the instruction the two overlapped).
-# Below SIMILAR_ENOUGH nothing matches closely enough to answer from.
+# one, as the model card recommends). Cosine similarity of the best match (ASSISTANT_QUALITY.md):
+# on Evaluation on-topic queries scored 0.62 to 0.83 and off-topic ones 0.28 to 0.60; on the
+# TurboTax demo on-topic ones 0.56 to 0.78 and off-topic ones 0.40 to 0.54. No fixed value
+# separates both, and a planner that shortens "hotel booking refunds" to "refunds" finds
+# close matches about something else (IMP-68). So: below SIMILAR_FLOOR nothing matches; the
+# person's question must clear this workspace's gate (below); then a short model check
+# against the question (CP-09 relevance) keeps only the records about its topic, and none
+# kept means no match.
 QUERY_INSTRUCTION = (
     "Instruct: Given a question about a product, retrieve customer feedback that is about the "
     "same topic\nQuery: "
 )
-SIMILAR_ENOUGH = 0.62
-SIMILAR_FLOOR = 0.50  # weaker results are left out of a search that did match
+SIMILAR_FLOOR = 0.50  # also leaves weaker results out of a search that did match
+# The person's own question must also match the workspace better than questions about
+# things no customer of it discusses (IMP-68): its best similarity must reach the best of
+# these, plus GATE_MARGIN, measured once per workspace and analysis. This catches a planner
+# search phrase that dropped the question's subject, which no model check here caught.
+CALIBRATION = (
+    "What do customers say about the parking reminders?",
+    "Do users like the dog food flavours?",
+    "What do customers think of the airline seat upgrades?",
+    "How do people rate the knitting patterns?",
+    "Do customers complain about electric car charging?",
+    "What do users say about the yoga classes?",
+    "What do customers think of the pizza toppings?",
+    "Do people like the garden tools?",
+    "What do users say about the concert ticket prices?",
+    "How do customers rate the dental appointments?",
+)
+GATE_MARGIN = 0.05
+_gates: dict[tuple[uuid.UUID, uuid.UUID], float] = {}  # (workspace, analysis run) -> gate
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 TREND_WORDS = {"up": "rising", "down": "falling", "flat": "steady", "undated": "no dates"}
 Source = Literal["review", "ticket", "feature_request", "transcript", "other"]  # SOURCE_TYPES
@@ -172,6 +193,14 @@ class Item:
     rank: int | None = None  # its place on Priorities, once a tool has read it
 
 
+@dataclass(slots=True)
+class Pending:
+    """A search's records, which become evidence only after the relevance check
+    (``Toolbox.settle``)."""
+
+    rows: list[tuple[_Row, float, tuple[uuid.UUID, str] | None]]  # row, similarity, theme
+
+
 class ToolError(Exception):
     """A tool could not run with these arguments (shown to the model, logged)."""
 
@@ -183,6 +212,7 @@ class Toolbox:
     ctx: WorkspaceContext
     run_id: uuid.UUID
     embed: Callable[[str], list[float]]
+    question: str = ""  # the person's question, for the search gate ("" in tool tests)
     evidence: dict[str, Evidence] = field(default_factory=dict)
     items: dict[str, Item] = field(default_factory=dict)
     numbers: set[str] = field(default_factory=set)  # every number a fact or name carries
@@ -193,6 +223,7 @@ class Toolbox:
     # The nearest records of a search that matched nothing closely: shown as "closest found",
     # never given to the model as evidence.
     closest: list[Evidence] = field(default_factory=list)
+    pending: Pending | None = None  # a search waiting for its relevance check
     _record_codes: dict[uuid.UUID, str] = field(default_factory=dict)
     _item_codes: dict[tuple[str, uuid.UUID], str] = field(default_factory=dict)
 
@@ -526,25 +557,76 @@ class Toolbox:
                 query = query.where(rc.category == args.category)
         if args.theme:
             query = query.where(fr.id.in_(self._members(ThemeMembership, "theme", args.theme)))
-        rows = db.execute(query.order_by(distance, fr.id).limit(args.k)).all()
-        scored = [(r, round(1 - float(r.d), 2)) for r in rows]
-        if not scored or scored[0][1] < SIMILAR_ENOUGH:
-            self.closest += [
-                Evidence("", r.id, r.processed_text or "", r.source_type, r.occurred_at)
-                for r, _ in scored[:3]
-            ]
-            return {"results": [], "note": "No record closely matches this query."}
-        themes = self._themes_of(db, [r.id for r, sim in scored if sim >= SIMILAR_FLOOR])
+        found = db.execute(query.order_by(distance, fr.id).limit(args.k)).all()
+        scored = [
+            (
+                _Row(r.id, r.processed_text or "", r.source_type, r.occurred_at),
+                round(1 - float(r.d), 2),
+            )
+            for r in found
+        ]
+        if not scored or scored[0][1] < SIMILAR_FLOOR:
+            return self._no_match([row for row, _ in scored])
+        if self.question and self._best(db, self.question) < self.gate(db):
+            return self._no_match([row for row, _ in scored])
+        themes = self._themes_of(db, [row.record_id for row, sim in scored])
+        rows = [
+            (row, sim, themes.get(row.record_id)) for row, sim in scored if sim >= SIMILAR_FLOOR
+        ]
+        self.pending = Pending(rows)
+        return {"results": [], "note": "Waiting for the relevance check."}
+
+    def _best(self, db: Session, question: str) -> float:
+        """The best similarity of any analysable record of this workspace to a question."""
+        fr, emb = FeedbackRecord, RecordEmbedding
+        distance = emb.embedding.cosine_distance(self.embed(QUERY_INSTRUCTION + question))
+        nearest = db.execute(
+            select(func.min(distance))
+            .select_from(fr)
+            .join(emb, and_(emb.workspace_id == fr.workspace_id, emb.record_id == fr.id))
+            .where(
+                emb.workspace_id == self.ctx.workspace_id,
+                emb.model_id == CURRENT_EMBEDDING_MODEL,
+                fr.analysable.is_(True),
+            )
+        ).scalar_one_or_none()
+        return 0.0 if nearest is None else round(1 - float(nearest), 3)
+
+    def gate(self, db: Session) -> float:
+        """This workspace's search gate for the current analysis (see CALIBRATION)."""
+        key = (self.ctx.workspace_id, self.run_id)
+        if key not in _gates:
+            _gates[key] = round(max(self._best(db, q) for q in CALIBRATION) + GATE_MARGIN, 3)
+        return _gates[key]
+
+    def settle(self, relevant: set[int]) -> dict[str, Any]:
+        """The waiting search's result, keeping the records (numbered from 1) the relevance
+        check found about the question; none kept means no match."""
+        pending, self.pending = self.pending, None
+        if pending is None:
+            raise ToolError("no search is waiting for a relevance check")
+        kept = [row for i, row in enumerate(pending.rows, 1) if i in relevant]
+        return self._results(kept) if kept else self._no_match([r for r, _, _ in pending.rows])
+
+    def _no_match(self, rows: list[_Row]) -> dict[str, Any]:
+        self.closest += [
+            Evidence("", r.record_id, r.text, r.source_type, r.occurred_at) for r in rows[:3]
+        ]
+        return {"results": [], "note": "No record closely matches this query."}
+
+    def _results(
+        self, rows: list[tuple[_Row, float, tuple[uuid.UUID, str] | None]]
+    ) -> dict[str, Any]:
         results = []
-        for r, sim in scored:
-            if sim < SIMILAR_FLOOR:
-                continue
-            row = _Row(r.id, r.processed_text or "", r.source_type, r.occurred_at)
-            results.append({**self._quote(row, themes.get(r.id)), "similarity": sim})
+        for row, sim, theme in rows:
+            origin = self.item("theme", *theme) if theme else None
+            results.append({**self._quote(row, origin), "similarity": sim})
         return {"results": results}
 
-    def _themes_of(self, db: Session, record_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
-        """Each record's theme code in the current run, so an answer links to its themes."""
+    def _themes_of(
+        self, db: Session, record_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, tuple[uuid.UUID, str]]:
+        """Each record's theme in the current run, so an answer links to its themes."""
         rows = db.execute(
             select(ThemeMembership.record_id, Theme.id, Theme.name)
             .join(
@@ -560,7 +642,7 @@ class Toolbox:
                 ThemeMembership.record_id.in_(record_ids),
             )
         ).all()
-        return {r.record_id: self.item("theme", r.id, r.name) for r in rows}
+        return {r.record_id: (r.id, r.name) for r in rows}
 
 
 @dataclass(slots=True)

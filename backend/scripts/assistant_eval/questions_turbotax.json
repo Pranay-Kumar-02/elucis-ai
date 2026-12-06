@@ -1,0 +1,16 @@
+{
+  "about": "Second-workspace check of the Assistant's 'not enough evidence' cut-off (IMP-68), on the public TurboTax 2014-15 software reviews demo workspace. Run with --questions questions_turbotax.json and the demo account. 'borderline' questions name the outcome a careful reader of the records would expect in expect_outcome: crashes and printing or mailing a return are discussed in real records; nobody reviews a mobile app (the 2 records with 'mobile' mention the product line and a link).",
+  "workspaces": {"second": "Demo: public software reviews (TurboTax 2014–15)"},
+  "questions": [
+    {"id": "TA1", "category": "answerable", "workspace": "second", "question": "Why are customers upset that Schedule D was removed from Deluxe?", "expect": [{"name": "TurboTax Deluxe features removed"}]},
+    {"id": "TA2", "category": "answerable", "workspace": "second", "question": "What do customers say about state filing fees?", "expect": [{"name": "state"}]},
+    {"id": "TA3", "category": "answerable", "workspace": "second", "question": "What do customers say about customer service?"},
+    {"id": "TA4", "category": "answerable", "workspace": "second", "question": "Do customers find the software easy to use?", "expect": [{"name": "Easy to use"}]},
+    {"id": "TO1", "category": "no_evidence", "workspace": "second", "question": "What do users think of the recipe suggestions?", "absent_keyword": "recipe suggestion"},
+    {"id": "TO2", "category": "no_evidence", "workspace": "second", "question": "How do customers rate the smartwatch app?", "absent_keyword": "smartwatch"},
+    {"id": "TO3", "category": "no_evidence", "workspace": "second", "question": "Why do customers want refunds for hotel bookings?", "absent_keyword": "hotel"},
+    {"id": "TB1", "category": "borderline", "workspace": "second", "question": "Does the software crash?", "expect_outcome": "answer"},
+    {"id": "TB2", "category": "borderline", "workspace": "second", "question": "What do users say about the mobile app?", "expect_outcome": "insufficient"},
+    {"id": "TB3", "category": "borderline", "workspace": "second", "question": "What do customers say about printing and mailing their return?", "expect_outcome": "answer"}
+  ]
+}

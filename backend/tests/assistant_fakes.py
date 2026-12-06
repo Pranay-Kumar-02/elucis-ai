@@ -1,7 +1,7 @@
 """Test helpers for the assistant (IMP-64): a scripted model and workspace-bound sessions.
 
-``ScriptedGateway`` answers the three CP-09 calls (plan by ``chat_json``, answer and fix
-streamed) from scripts a test supplies, so a test
+``ScriptedGateway`` answers the CP-09 calls (plan and relevance by ``chat_json``, answer and
+fix streamed) from scripts a test supplies, so a test
 can make the model do exactly the wrong thing it wants to check (cite a record no tool
 returned, misquote, invent a number, try to name a workspace). Replies are validated
 against the real schemas, as ``OllamaClient.chat_json`` does, so a reply the schema refuses
@@ -26,7 +26,7 @@ from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
 from elucis.core.errors import ModelUnavailableError
 from elucis.db.engine import workspace_scope
 from elucis.db.models import ChatSession
-from elucis.modules.assistant.prompts import FIX, Cp09Plan
+from elucis.modules.assistant.prompts import FIX, Cp09Plan, Cp09Relevance
 from tests.fakes import STATS, FakeGateway
 
 Reply = dict[str, Any] | Callable[[str], dict[str, Any]]
@@ -56,9 +56,12 @@ class ScriptedGateway:
         plans: list[Reply],
         answer: Callable[[str], dict[str, Any] | str] | None = None,
         fixes: list[Reply] | None = None,
+        relevant: list[Reply] | None = None,
         down: bool = False,
     ) -> None:
         self.plans, self.answer, self.fixes = list(plans), answer, list(fixes or [])
+        # None: every record of a search is about the question (the relevance check keeps all)
+        self.relevant = None if relevant is None else list(relevant)
         self.down = down
         self.seen: list[tuple[str, str]] = []  # (call, user message)
         self.schemas: list[dict[str, Any] | None] = []  # the reply schema of each streamed call
@@ -70,11 +73,15 @@ class ScriptedGateway:
         if self.down:
             raise ModelUnavailableError()
         content = messages[-1]["content"]
-        assert schema is Cp09Plan, schema  # the answer and the fix are streamed
+        assert schema in (Cp09Plan, Cp09Relevance), schema  # the answer and fix are streamed
         self.seen.append((schema.__name__, content))
-        if not self.plans:
+        if schema is Cp09Relevance and self.relevant is None:
+            listed = [int(n) for n in re.findall(r"^(\d+)\. ", content, re.MULTILINE)]
+            return Cp09Relevance(subject="x", about=[True] * len(listed)), STATS
+        script = self.plans if schema is Cp09Plan else self.relevant
+        if not script:
             raise InvalidModelOutputError("no scripted reply")
-        reply = self.plans.pop(0)
+        reply = script.pop(0)
         value = reply(content) if callable(reply) else reply
         try:
             return schema.model_validate(value), STATS

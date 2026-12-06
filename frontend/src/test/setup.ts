@@ -4,8 +4,10 @@ import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
 // findBy*/waitFor default to 1 s, which a busy laptop (a local model running) exceeds while
-// the UI is still correct. 3 s stops those false failures; real ones still fail.
-configure({ asyncUtilTimeout: 3000 });
+// the UI is still correct. 3 s was still exceeded on 6 Dec (a different 2 to 5 of 137 tests
+// failed at about 4.6 s in each full run, all passing alone); 10 s stays inside the 15 s
+// test timeout, and a real failure still fails, only later.
+configure({ asyncUtilTimeout: 10_000 });
 
 afterEach(() => {
   cleanup();

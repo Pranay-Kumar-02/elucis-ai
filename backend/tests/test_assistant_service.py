@@ -19,7 +19,7 @@ from sqlalchemy import Engine
 
 from elucis.core.config import Settings
 from elucis.core.errors import NoAnalysisError
-from elucis.modules.assistant import service
+from elucis.modules.assistant import service, tools
 from elucis.modules.assistant.service import Event, ask
 from elucis.modules.identity.context import Principal, WorkspaceContext
 from tests.assistant_fakes import (
@@ -45,6 +45,11 @@ SEARCH = {
     "question_type": "about_this_feedback",
     "calls": [{"tool": "search_records", "query": "checkout fails at payment", "code": ""}],
 }
+
+
+def KEEP(*kept: int) -> dict[str, Any]:  # noqa: N802 - reads like the constants above
+    """A CP-09 relevance reply keeping the given records (numbered from 1)."""
+    return {"subject": "checkout payment failures", "about": [n in kept for n in range(1, 5)]}
 
 
 @pytest.fixture
@@ -263,7 +268,11 @@ def test_a_statement_in_the_wrong_shape_is_counted_and_sent_to_the_fix_call(
     schema = gateway.schemas[0]
     assert schema is not None
     allowed = schema["$defs"]["Cp09Statement"]["properties"]["cite"]["items"]["enum"]
-    assert allowed == quote_codes(gateway.seen[1][1])[: len(allowed)] and len(allowed) >= 1
+    assert (
+        allowed
+        == quote_codes(next(c for call, c in gateway.seen if call == "Cp09Answer"))[: len(allowed)]
+        and len(allowed) >= 1
+    )
     assert all(code.startswith("E") for code in allowed)
 
 
@@ -340,6 +349,54 @@ def test_a_search_with_no_close_match_shows_the_closest_records_without_an_answe
     assert answer["tools"][0]["records"] == 0
 
 
+def test_a_search_gives_only_the_records_the_relevance_check_keeps(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """Above the floor a search waits for the relevance check (IMP-68), which sees the
+    person's question, never the planner's search phrase; the records it keeps are the
+    only evidence the answer turn sees, coded from E1."""
+    gateway = ScriptedGateway(
+        plans=[SEARCH],
+        relevant=[KEEP(2, 4)],
+        answer=lambda c: {
+            "status": "answer",
+            "statements": [{"text": "Checkout fails at payment.", "cite": [quote_codes(c)[0]]}],
+        },
+    )
+    events = _ask(api_engine, ready, gateway)
+    answer = _final(events)
+    assert [call for call, _ in gateway.seen] == ["Cp09Plan", "Cp09Relevance", "Cp09Answer"]
+    check = gateway.seen[1][1]
+    assert check.startswith("Question: Why are customers unhappy with checkout?\n\nRecords:\n")
+    assert "checkout fails at payment" not in check  # the plan's search phrase
+    listed = re.findall(r"^(\d+)\. \"", check, re.MULTILINE)
+    assert len(listed) >= 4 and listed[0] == "1"
+    results = results_of(gateway.seen[2][1])[0]["result"]["results"]
+    assert [r["code"] for r in results] == ["E1", "E2"]  # records 2 and 4 of the check
+    assert answer["kind"] == "answer" and answer["tools"][0]["records"] == 2
+    assert [c["call_id"] for c in answer["model_calls"]] == [
+        "CP-09/plan",
+        "CP-09/relevance",
+        "CP-09/answer",
+    ]
+    assert any(e.name == "status" and e.data["label"] == "Checking the records fit" for e in events)
+
+
+@pytest.mark.parametrize("reply", [KEEP(), None], ids=["none-relevant", "invalid"])
+def test_a_search_with_no_relevant_record_is_not_enough_evidence(
+    ready: dict[str, Any], api_engine: Engine, reply: dict[str, Any] | None
+) -> None:
+    """None kept, or a reply the schema refuses (fails closed): no answer turn, and the
+    person sees "Not enough evidence" with the nearest records, none cited."""
+    gateway = ScriptedGateway(plans=[SEARCH], relevant=[reply] if reply else [])
+    answer = _final(_ask(api_engine, ready, gateway))
+    assert [call for call, _ in gateway.seen] == ["Cp09Plan", "Cp09Relevance"]
+    assert answer["kind"] == "insufficient" and answer["text"] == service.INSUFFICIENT
+    assert 1 <= len(answer["evidence"]) <= 3 and not any(e["cited"] for e in answer["evidence"])
+    outcome = answer["model_calls"][1]["outcome"]
+    assert outcome == ("ok" if reply else "invalid_output")
+
+
 def test_out_of_scope_questions_get_a_short_refusal_without_tools(
     ready: dict[str, Any], api_engine: Engine
 ) -> None:
@@ -349,6 +406,43 @@ def test_out_of_scope_questions_get_a_short_refusal_without_tools(
     assert answer["kind"] == "out_of_scope" and answer["text"] == service.OUT_OF_SCOPE
     assert answer["tools"] == [] and [e for e in events if e.name == "tool"] == []
     assert [call for call, _ in gateway.seen] == ["Cp09Plan"]
+
+
+def test_a_question_below_the_workspace_gate_finds_nothing_whatever_the_search_phrase(
+    ready: dict[str, Any], api_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """IMP-68: a planner that shortens "refunds for hotel bookings" to "refunds" finds close
+    matches about something else. The person's own question must match the workspace at
+    least as well as the calibration questions plus the margin; here a calibration question
+    about checkout makes the gate unreachable, so the search finds nothing and no model is
+    asked to judge or answer."""
+    monkeypatch.setattr(tools, "_gates", {})
+    monkeypatch.setattr(tools, "CALIBRATION", ("Why does checkout fail?",))
+    gateway = ScriptedGateway(plans=[SEARCH])
+    answer = _final(_ask(api_engine, ready, gateway))
+    assert [call for call, _ in gateway.seen] == ["Cp09Plan"]
+    assert answer["kind"] == "insufficient" and answer["tools"][0]["records"] == 0
+    assert 1 <= len(answer["evidence"]) <= 3 and not any(e["cited"] for e in answer["evidence"])
+    (gate,) = tools._gates.values()
+    assert gate > 1.0  # a near-perfect match plus the margin
+
+
+def test_a_question_about_customers_the_planner_calls_unrelated_is_searched(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """IMP-68: the planner sometimes refuses "printer support" in a workspace without it;
+    a question plainly about customers is searched instead, so the reply says what was
+    found. Questions about other workspaces stay refused."""
+    unrelated = {"question_type": "unrelated", "calls": []}
+    gateway = ScriptedGateway(plans=[unrelated], relevant=[KEEP()])
+    question = "How many customers asked for printer support?"
+    answer = _final(_ask(api_engine, ready, gateway, question=question))
+    assert answer["kind"] == "insufficient"
+    assert answer["tools"][0]["tool_name"] == "search_records"
+    assert answer["tools"][0]["arguments"] == {"query": question}
+    for refused in ("What are the themes in my other workspaces?", "Who won the World Cup?"):
+        assert not service._about_feedback(refused)
+    assert service._about_feedback("Do users complain about the smartwatch app?")
 
 
 def test_the_model_saying_insufficient_shows_the_closest_records_found(
