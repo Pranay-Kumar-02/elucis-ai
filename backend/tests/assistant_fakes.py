@@ -1,6 +1,7 @@
 """Test helpers for the assistant (IMP-64): a scripted model and workspace-bound sessions.
 
-``ScriptedGateway`` answers the three CP-09 calls from scripts a test supplies, so a test
+``ScriptedGateway`` answers the three CP-09 calls (plan by ``chat_json``, answer and fix
+streamed) from scripts a test supplies, so a test
 can make the model do exactly the wrong thing it wants to check (cite a record no tool
 returned, misquote, invent a number, try to name a workspace). Replies are validated
 against the real schemas, as ``OllamaClient.chat_json`` does, so a reply the schema refuses
@@ -25,7 +26,7 @@ from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
 from elucis.core.errors import ModelUnavailableError
 from elucis.db.engine import workspace_scope
 from elucis.db.models import ChatSession
-from elucis.modules.assistant.prompts import Cp09Fix, Cp09Plan
+from elucis.modules.assistant.prompts import FIX, Cp09Plan
 from tests.fakes import STATS, FakeGateway
 
 Reply = dict[str, Any] | Callable[[str], dict[str, Any]]
@@ -60,6 +61,7 @@ class ScriptedGateway:
         self.plans, self.answer, self.fixes = list(plans), answer, list(fixes or [])
         self.down = down
         self.seen: list[tuple[str, str]] = []  # (call, user message)
+        self.schemas: list[dict[str, Any] | None] = []  # the reply schema of each streamed call
         self._embed = FakeGateway()
 
     def chat_json(
@@ -68,25 +70,33 @@ class ScriptedGateway:
         if self.down:
             raise ModelUnavailableError()
         content = messages[-1]["content"]
-        queue = self.plans if schema is Cp09Plan else self.fixes
-        assert schema in {Cp09Plan, Cp09Fix}, schema
+        assert schema is Cp09Plan, schema  # the answer and the fix are streamed
         self.seen.append((schema.__name__, content))
-        if not queue:
+        if not self.plans:
             raise InvalidModelOutputError("no scripted reply")
-        reply = queue.pop(0)
+        reply = self.plans.pop(0)
         value = reply(content) if callable(reply) else reply
         try:
             return schema.model_validate(value), STATS
         except ValidationError as exc:
             raise InvalidModelOutputError(f"reply does not match {schema.__name__}") from exc
 
-    def chat_stream(self, messages: list[dict[str, str]], **_: Any) -> Iterator[str | CallStats]:
+    def chat_stream(self, messages: list[dict[str, str]], **kw: Any) -> Iterator[str | CallStats]:
+        self.schemas.append(kw.get("format_schema"))
         if self.down:
             raise ModelUnavailableError()
         content = messages[-1]["content"]
-        self.seen.append(("Cp09Answer", content))
-        assert self.answer is not None, "no scripted answer"
-        value = self.answer(content)
+        value: dict[str, Any] | str
+        if messages[0]["content"] == FIX.system:
+            self.seen.append(("Cp09Fix", content))
+            if not self.fixes:
+                raise InvalidModelOutputError("no scripted reply")
+            reply = self.fixes.pop(0)
+            value = reply(content) if callable(reply) else reply
+        else:
+            self.seen.append(("Cp09Answer", content))
+            assert self.answer is not None, "no scripted answer"
+            value = self.answer(content)
         text = value if isinstance(value, str) else json.dumps(value)
         for i in range(0, len(text), 7):  # small pieces, as Ollama streams them
             yield text[i : i + 7]

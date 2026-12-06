@@ -9,7 +9,7 @@
 * ``answer``: the final, stored answer (statements, evidence cards, chart, links, how it was
   built), or ``error``.
 
-Limits are enforced in code: at most 2 plan turns and 4 tool calls, a 60-second deadline
+Limits are enforced in code: one plan turn of at most 3 tool calls, a 60-second deadline
 from the request start (within A-16's 5 minutes), and every model call bounded by the time
 left. No database transaction is open during a model call (IMP-37): each step opens its own
 short, workspace-bound session. The workspace always comes from ``ctx``, never the model.
@@ -46,16 +46,14 @@ from elucis.modules.assistant.prompts import (
     Cp09Fix,
     Cp09Plan,
     Cp09Statement,
-    SearchCall,
+    PlanCall,
 )
 from elucis.modules.assistant.stream import StatementStream
 from elucis.modules.assistant.tools import (
     TOOLS,
     Evidence,
-    SearchRecordsArgs,
     Toolbox,
     ToolError,
-    tool_specs,
 )
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
@@ -205,14 +203,9 @@ def _work(
 ) -> Generator[Event, None, Kind]:
     """Plan, read, answer and check; returns what kind of reply this is."""
     plan = _plan(run, gateway, index=index, history=history)
-    if plan.scope == "out_of_scope":
+    if plan.question_type == "unrelated":
         return "out_of_scope"
     yield from _run_tools(run, box, sessions, plan)
-    if plan.more and len(run.tools) < MAX_TOOL_CALLS and run.left() > RESERVE_S + 20:
-        yield Event("status", {"phase": "planning", "label": "Choosing what to read next"})
-        more = _plan(run, gateway, index=index, history=history, results=run.results)
-        if more.scope == "workspace":
-            yield from _run_tools(run, box, sessions, more)
     if not box.evidence:
         return "insufficient"
     with sessions() as db:
@@ -252,17 +245,13 @@ def _plan(
     *,
     index: str,
     history: list[dict[str, str]],
-    results: list[dict[str, Any]] | None = None,
 ) -> Cp09Plan:
-    system = PLAN.system.replace("{tools}", tool_specs())
     user = f"{index}\n\nQuestion: {run.question}"
-    if results:
-        left = MAX_TOOL_CALLS - len(run.tools)
-        user += (
-            f"\n\nResults so far:\n{_json(results)}\n\nChoose at most {left} further calls "
-            "that the answer still needs, or none."
-        )
-    messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": user}]
+    messages = [
+        {"role": "system", "content": PLAN.system},
+        *history,
+        {"role": "user", "content": user},
+    ]
     try:
         plan, stats = gateway.chat_json(
             messages,
@@ -272,13 +261,43 @@ def _plan(
             timeout_s=run.budget(),
         )
     except InvalidModelOutputError:
-        _logged(run, PLAN, "invalid_output", None, [system, user])
+        _logged(run, PLAN, "invalid_output", None, [PLAN.system, user])
         # A plan that does not parse still gets a grounded answer: search the question.
-        query = run.question[:200] if len(run.question) >= 2 else "feedback"
-        search = SearchCall(tool="search_records", args=SearchRecordsArgs(query=query))
-        return Cp09Plan(scope="workspace", calls=[search], more=False)
-    _logged(run, PLAN, "ok", stats, [system, user])
+        search = PlanCall(tool="search_records", query=run.question[:200], code="")
+        return Cp09Plan(question_type="about_this_feedback", calls=[search])
+    _logged(run, PLAN, "ok", stats, [PLAN.system, user])
     return plan
+
+
+def _arguments(
+    call: PlanCall, question: str, names: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """The tool's strict arguments from a flat plan call (validated again by the tool's own
+    model, so a wrong code or an over-long phrase is refused, not guessed at). ``names`` maps
+    listed item names (lower case) to their codes: a query that is exactly an item's name
+    means that item."""
+    query, code = call.query.strip(), call.code.strip().upper()
+    if not code and names:
+        code = names.get(query.lower(), "")
+    args: dict[str, Any] = {}
+    if call.tool == "search_records":
+        args["query"] = query if len(query) >= 2 else question[:200]
+        if code.startswith("T"):
+            args["theme"] = code
+    elif call.tool == "count_records":
+        if code.startswith("T"):
+            args["theme"] = code
+        elif code.startswith("G"):
+            args["group"] = code
+        elif query:
+            args["contains"] = query
+    elif call.tool == "get_theme":
+        args["theme"] = code
+    elif call.tool == "get_request_group":
+        args["group"] = code
+    elif call.tool == "get_prd":
+        args["prd" if code.startswith("D") else "item"] = code
+    return args
 
 
 def _answer(
@@ -303,7 +322,7 @@ def _answer(
         for piece in gateway.chat_stream(
             messages,
             model=run.model,
-            format_schema=Cp09Answer.model_json_schema(),
+            format_schema=_schema(Cp09Answer, box),
             num_predict=ANSWER.max_output_tokens,
             timeout_s=run.budget(),
         ):
@@ -325,7 +344,31 @@ def _answer(
         run.chart = Cp09Answer.model_validate_json(stream.text).chart
     except ValidationError:
         run.chart = None  # an unfinished reply keeps its checked statements, without a chart
+    if run.chart is None:  # items read one by one are a comparison: chart their counts
+        compared = [
+            str(t.arguments.get("theme") or t.arguments.get("group"))
+            for t in run.tools
+            if t.outcome == "ok" and t.tool_name in {"get_theme", "get_request_group"}
+        ]
+        if len(compared) >= 2:
+            run.chart = Cp09Chart(kind="counts", items=compared[:6])
     return failed
+
+
+def _schema(model: type[BaseModel], box: Toolbox) -> dict[str, Any]:
+    """The reply schema with ``cite`` limited to the quote codes this answer read, and chart
+    items to its theme and request codes: Ollama enforces enums while decoding (it does not
+    enforce the ``pattern``), so a cite outside the evidence cannot even be written."""
+    schema = model.model_json_schema()
+    defs = schema.get("$defs", {})
+    codes = list(box.evidence)
+    if codes and "Cp09Statement" in defs:
+        cite = defs["Cp09Statement"]["properties"]["cite"]
+        cite["items"] = {"type": "string", "enum": codes}
+    items = [code for code, item in box.items.items() if item.kind != "prd"]
+    if items and "Cp09Chart" in defs:
+        defs["Cp09Chart"]["properties"]["items"]["items"] = {"type": "string", "enum": items}
+    return schema
 
 
 def _consider(
@@ -335,7 +378,18 @@ def _consider(
     try:
         statement = Cp09Statement.model_validate(raw)
     except ValidationError:
-        return None  # not a statement at all: nothing to fix
+        text = str(raw.get("text") or "").strip()[:400]
+        if text:  # a statement in the wrong shape: it fails, and goes to the fix call
+            failed.append(
+                (
+                    Cp09Statement.model_construct(text=text, cite=[], quote=None),
+                    ["it cites no record"],
+                )
+            )
+        return None
+    text = statement.text.strip()
+    if text and text[-1] not in ".!?":  # sentences read as sentences when joined
+        statement = statement.model_copy(update={"text": f"{text}."})
     reasons = problems(statement, texts, box.numbers)
     if reasons:
         failed.append((statement, reasons))
@@ -363,16 +417,22 @@ def _fix(
         f"Failed statements:\n{_json(items)}"
     )
     messages = [{"role": "system", "content": FIX.system}, {"role": "user", "content": user}]
+    text, stats = "", None
     try:
-        fixed, stats = gateway.chat_json(
+        for piece in gateway.chat_stream(
             messages,
-            Cp09Fix,
             model=run.model,
+            format_schema=_schema(Cp09Fix, box),
             num_predict=FIX.max_output_tokens,
             timeout_s=run.budget(),
-        )
-    except InvalidModelOutputError:
-        _logged(run, FIX, "invalid_output", None, [FIX.system, user])
+        ):
+            if isinstance(piece, CallStats):
+                stats = piece
+                break
+            text += piece
+        fixed = Cp09Fix.model_validate_json(text)
+    except (InvalidModelOutputError, ValidationError):
+        _logged(run, FIX, "invalid_output", stats, [FIX.system, user])
         return
     _logged(run, FIX, "ok", stats, [FIX.system, user])
     still: Failed = []
@@ -384,6 +444,7 @@ def _fix(
 
 # ---------------------------------------------------------------- tools
 def _run_tools(run: _Run, box: Toolbox, sessions: Sessions, plan: Cp09Plan) -> Iterator[Event]:
+    names = {item.title.lower(): code for code, item in box.items.items()}
     seen = {(t.tool_name, json.dumps(t.arguments, sort_keys=True)) for t in run.tools}
     for call in plan.calls:
         if len(run.tools) >= MAX_TOOL_CALLS:
@@ -392,7 +453,7 @@ def _run_tools(run: _Run, box: Toolbox, sessions: Sessions, plan: Cp09Plan) -> I
             run.incomplete = "deadline"
             break
         tool = TOOLS.get(call.tool)
-        arguments = call.args.model_dump(mode="json", exclude_none=True)
+        arguments = _arguments(call, run.question, names)
         key = (call.tool, json.dumps(arguments, sort_keys=True))
         if tool is None or key in seen:
             outcome = "refused" if tool is None else "duplicate"
@@ -495,6 +556,7 @@ def _payload(run: _Run, box: Toolbox, kind: Kind) -> dict[str, Any]:
     cited = list(dict.fromkeys(c for s in run.passed for c in s.cite))
     phrases = {c: s.quote for s in run.passed for c in s.cite if s.quote}
     shown = cited or (list(box.evidence)[:3] if kind == "insufficient" else [])
+    closest = box.closest[:3] if kind == "insufficient" and not shown else []
     chart = _chart(box, run.chart) if kind == "answer" else None
     related = {o for c in cited for o in box.origins.get(c, set())}
     related |= {i["code"] for i in (chart or {}).get("items", [])}
@@ -517,7 +579,8 @@ def _payload(run: _Run, box: Toolbox, kind: Kind) -> dict[str, Any]:
         "statements": [_statement_out(s, i, box) for i, s in enumerate(run.passed)],
         "evidence": [
             _card(box.evidence[c], phrases.get(c), c in cited) for c in shown[:EVIDENCE_CARDS]
-        ],
+        ]
+        + [_card(e, None, False) for e in closest],
         "chart": chart,
         "links": [
             {"code": i.code, "kind": i.kind, "id": str(i.id), "title": i.title, "rank": i.rank}

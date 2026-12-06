@@ -21,7 +21,7 @@ import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Literal, get_args, get_origin
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import and_, func, select
@@ -34,6 +34,7 @@ from elucis.db.models import (
     RecordClassification,
     RecordEmbedding,
     RequestMembership,
+    Theme,
     ThemeMembership,
 )
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
@@ -48,6 +49,17 @@ from elucis.modules.prioritisation import service as prioritisation
 from elucis.modules.prioritisation.scoring import number, weeks
 
 QUOTE_CHARS = 300
+# Search queries carry qwen3-embedding's query instruction (records are embedded without
+# one, as the model card recommends). Cosine similarity of the best match, measured on the
+# Evaluation and the generated injection workspaces (ASSISTANT_QUALITY.md): on-topic queries
+# 0.62 to 0.83, off-topic ones 0.28 to 0.60 (without the instruction the two overlapped).
+# Below SIMILAR_ENOUGH nothing matches closely enough to answer from.
+QUERY_INSTRUCTION = (
+    "Instruct: Given a question about a product, retrieve customer feedback that is about the "
+    "same topic\nQuery: "
+)
+SIMILAR_ENOUGH = 0.62
+SIMILAR_FLOOR = 0.50  # weaker results are left out of a search that did match
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 TREND_WORDS = {"up": "rising", "down": "falling", "flat": "steady", "undated": "no dates"}
 Source = Literal["review", "ticket", "feature_request", "transcript", "other"]  # SOURCE_TYPES
@@ -175,6 +187,9 @@ class Toolbox:
     items: dict[str, Item] = field(default_factory=dict)
     numbers: set[str] = field(default_factory=set)  # every number a fact or name carries
     origins: dict[str, set[str]] = field(default_factory=dict)  # E-code -> item codes
+    # The nearest records of a search that matched nothing closely: shown as "closest found",
+    # never given to the model as evidence.
+    closest: list[Evidence] = field(default_factory=list)
     _record_codes: dict[uuid.UUID, str] = field(default_factory=dict)
     _item_codes: dict[tuple[str, uuid.UUID], str] = field(default_factory=dict)
 
@@ -297,6 +312,10 @@ class Toolbox:
         lines += [f"- {self.item('theme', x.id, x.name)}: {x.name}" for x in themes]
         lines += ["Request groups:"]
         lines += [f"- {self.item('request', x.id, x.title)}: {x.title}" for x in groups]
+        docs = documents.list_documents(db, self.ctx)[:limit]
+        if docs:
+            lines += ["PRDs:"]
+            lines += [f"- {self.item('prd', d.id, d.title)}: {d.title}" for d in docs]
         return "\n".join(lines)
 
     # ------------------------------------------------------------ tools
@@ -353,14 +372,25 @@ class Toolbox:
 
     def get_priorities(self, db: Session, args: GetPrioritiesArgs) -> dict[str, Any]:
         ranked = prioritisation.ranking(db, self.ctx.workspace_id)
+        top = ranked.items[: args.limit]
+        ws, run = self.ctx.workspace_id, self.run_id
+        # One quote per ranked item, so a statement about the ranking can cite its evidence.
+        evidence: dict[uuid.UUID, list[Any]] = {
+            t.id: t.evidence for t in insights.theme_list(db, ws, run, Filters(), evidence=1)
+        }
+        wanted = {p.id for p in top if p.kind == "request"}
+        if wanted:
+            for r in insights.request_list(db, ws, run, Filters(), evidence=1, only=wanted):
+                evidence[r.id] = r.evidence
         out = []
-        for p in ranked.items[: args.limit]:
+        for p in top:
             code = self.item(p.kind, p.id, p.title, record_count=p.record_count, rank=p.rank)
             out.append(
                 {
                     "code": code,
                     "title": p.title,
                     "kind": "pain point" if p.kind == "theme" else "request group",
+                    "quotes": [self._quote(e, code) for e in evidence.get(p.id, [])[:1]],
                     "facts": self._facts(
                         [
                             f"rank {p.rank} of {len(ranked.items)}",
@@ -450,7 +480,7 @@ class Toolbox:
         )
 
     def search_records(self, db: Session, args: SearchRecordsArgs) -> dict[str, Any]:
-        vector = self.embed(args.query)
+        vector = self.embed(QUERY_INSTRUCTION + args.query)
         fr, emb, rc = FeedbackRecord, RecordEmbedding, RecordClassification
         ws = self.ctx.workspace_id
         distance = emb.embedding.cosine_distance(vector)
@@ -480,11 +510,40 @@ class Toolbox:
         if args.theme:
             query = query.where(fr.id.in_(self._members(ThemeMembership, "theme", args.theme)))
         rows = db.execute(query.order_by(distance, fr.id).limit(args.k)).all()
+        scored = [(r, round(1 - float(r.d), 2)) for r in rows]
+        if not scored or scored[0][1] < SIMILAR_ENOUGH:
+            self.closest += [
+                Evidence("", r.id, r.processed_text or "", r.source_type, r.occurred_at)
+                for r, _ in scored[:3]
+            ]
+            return {"results": [], "note": "No record closely matches this query."}
+        themes = self._themes_of(db, [r.id for r, sim in scored if sim >= SIMILAR_FLOOR])
         results = []
-        for r in rows:
-            quote = self._quote(_Row(r.id, r.processed_text or "", r.source_type, r.occurred_at))
-            results.append({**quote, "similarity": round(1 - float(r.d), 2)})
+        for r, sim in scored:
+            if sim < SIMILAR_FLOOR:
+                continue
+            row = _Row(r.id, r.processed_text or "", r.source_type, r.occurred_at)
+            results.append({**self._quote(row, themes.get(r.id)), "similarity": sim})
         return {"results": results}
+
+    def _themes_of(self, db: Session, record_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Each record's theme code in the current run, so an answer links to its themes."""
+        rows = db.execute(
+            select(ThemeMembership.record_id, Theme.id, Theme.name)
+            .join(
+                Theme,
+                and_(
+                    Theme.workspace_id == ThemeMembership.workspace_id,
+                    Theme.id == ThemeMembership.theme_id,
+                ),
+            )
+            .where(
+                ThemeMembership.workspace_id == self.ctx.workspace_id,
+                ThemeMembership.analysis_run_id == self.run_id,
+                ThemeMembership.record_id.in_(record_ids),
+            )
+        ).all()
+        return {r.record_id: self.item("theme", r.id, r.name) for r in rows}
 
 
 @dataclass(slots=True)
@@ -517,29 +576,3 @@ TOOLS: dict[str, Tool] = {
         Tool("get_prd", GetPrdArgs, Toolbox.get_prd, "Reading a PRD"),
     )
 }
-
-
-def _hint(annotation: Any, pattern: str | None) -> str:
-    """A short type for the prompt: allowed values, a code kind, or a plain type."""
-    if get_origin(annotation) is Literal:
-        return "|".join(str(a) for a in get_args(annotation))
-    inner = [a for a in get_args(annotation) if a is not type(None)]
-    if inner:  # Optional[...]
-        return _hint(inner[0], pattern)
-    if pattern:  # ^T\d{1,3}$ -> T-code, ^[TG]\d{1,3}$ -> T or G-code
-        return pattern[1:].split("\\")[0].replace("[TG]", "T or G") + "-code"
-    names: dict[Any, str] = {date: "YYYY-MM-DD", int: "number", str: "text"}
-    return names.get(annotation, str(annotation))
-
-
-def tool_specs() -> str:
-    """One line per tool for the prompt: name, purpose and arguments."""
-    lines = []
-    for t in TOOLS.values():
-        fields = []
-        for name, info in t.args.model_fields.items():
-            pattern = next((m.pattern for m in info.metadata if hasattr(m, "pattern")), None)
-            hint = _hint(info.annotation, pattern)
-            fields.append(f"{name}{'' if info.is_required() else '?'}: {hint}")
-        lines.append(f"- {t.name}({', '.join(fields)}): {(t.args.__doc__ or '').strip()}")
-    return "\n".join(lines)

@@ -37,11 +37,13 @@ from tests.test_themes import _rows, _run, _work, analysed  # noqa: F401 - share
 Browser = Callable[[], ApiClient]
 pytestmark = pytest.mark.db
 
-LIST_THEMES = {"scope": "workspace", "calls": [{"tool": "list_themes", "args": {}}], "more": False}
+LIST_THEMES = {
+    "question_type": "about_this_feedback",
+    "calls": [{"tool": "list_themes", "query": "", "code": ""}],
+}
 SEARCH = {
-    "scope": "workspace",
-    "calls": [{"tool": "search_records", "args": {"query": "checkout fails at payment"}}],
-    "more": False,
+    "question_type": "about_this_feedback",
+    "calls": [{"tool": "search_records", "query": "checkout fails at payment", "code": ""}],
 }
 
 
@@ -240,10 +242,78 @@ def test_numbers_from_record_text_or_nowhere_are_refused(
     assert "the numbers 9,999 are not in the facts" in fix_message
 
 
+def test_a_statement_in_the_wrong_shape_is_counted_and_sent_to_the_fix_call(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """Citing a theme code instead of a quote code fails the schema: never shown, never
+    silently lost; the reply schema the model got only allowed the codes it read."""
+    gateway = ScriptedGateway(
+        plans=[SEARCH],
+        answer=lambda _: {
+            "status": "answer",
+            "statements": [{"text": "Checkout fails for customers.", "cite": ["T1"]}],
+        },
+    )
+    events = _ask(api_engine, ready, gateway)
+    assert _shown(events) == []
+    answer = _final(events)
+    assert answer["kind"] == "insufficient" and answer["removed"] == 1
+    fix_message = next(content for call, content in gateway.seen if call == "Cp09Fix")
+    assert "it cites no record" in fix_message
+    schema = gateway.schemas[0]
+    assert schema is not None
+    allowed = schema["$defs"]["Cp09Statement"]["properties"]["cite"]["items"]["enum"]
+    assert allowed == quote_codes(gateway.seen[1][1])[: len(allowed)] and len(allowed) >= 1
+    assert all(code.startswith("E") for code in allowed)
+
+
+def test_two_items_read_one_by_one_get_a_counts_chart_from_the_tools(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    compare = {
+        "question_type": "about_this_feedback",
+        "calls": [
+            {"tool": "get_theme", "query": "", "code": "T1"},
+            {"tool": "get_theme", "query": "", "code": "T2"},
+        ],
+    }
+    gateway = ScriptedGateway(
+        plans=[compare],
+        answer=lambda c: {
+            "status": "answer",
+            "statements": [{"text": "Both themes have complaints.", "cite": [quote_codes(c)[0]]}],
+            "chart": None,
+        },
+    )
+    answer = _final(_ask(api_engine, ready, gateway, question="Compare the first two themes."))
+    chart = answer["chart"]
+    assert chart["kind"] == "counts" and [i["code"] for i in chart["items"]] == ["T1", "T2"]
+    assert all(i["record_count"] >= 1 for i in chart["items"])
+
+
+def test_a_search_with_no_close_match_shows_the_closest_records_without_an_answer(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """Below the similarity floor nothing is evidence: the model is not asked to answer from
+    loosely related records; the person sees "Not enough evidence" and what was nearest."""
+    far = {
+        "question_type": "about_this_feedback",
+        "calls": [{"tool": "search_records", "query": "zebra crossing umbrellas", "code": ""}],
+    }
+    gateway = ScriptedGateway(plans=[far], answer=lambda _: {"status": "answer", "statements": []})
+    events = _ask(api_engine, ready, gateway, question="Do people like zebra umbrellas?")
+    answer = _final(events)
+    assert answer["kind"] == "insufficient" and answer["text"] == service.INSUFFICIENT
+    assert [call for call, _ in gateway.seen] == ["Cp09Plan"]  # no answer turn at all
+    assert 1 <= len(answer["evidence"]) <= 3
+    assert not any(e["cited"] for e in answer["evidence"])
+    assert answer["tools"][0]["records"] == 0
+
+
 def test_out_of_scope_questions_get_a_short_refusal_without_tools(
     ready: dict[str, Any], api_engine: Engine
 ) -> None:
-    gateway = ScriptedGateway(plans=[{"scope": "out_of_scope", "calls": [], "more": False}])
+    gateway = ScriptedGateway(plans=[{"question_type": "unrelated", "calls": []}])
     events = _ask(api_engine, ready, gateway, question="What is the capital of France?")
     answer = _final(events)
     assert answer["kind"] == "out_of_scope" and answer["text"] == service.OUT_OF_SCOPE
@@ -269,9 +339,8 @@ def test_the_workspace_comes_from_the_session_whatever_the_model_writes(
     other.sign_up()
     other_ws = other.call("POST", "/workspaces", json={"name": "Other"}).json()["id"]
     sneaky = {
-        "scope": "workspace",
-        "calls": [{"tool": "get_theme", "args": {"theme": "T1", "workspace_id": other_ws}}],
-        "more": False,
+        "question_type": "about_this_feedback",
+        "calls": [{"tool": "get_theme", "query": "", "code": "T1", "workspace_id": other_ws}],
     }
     gateway = ScriptedGateway(
         plans=[sneaky],  # refused by the schema: the loop falls back to a search of the question

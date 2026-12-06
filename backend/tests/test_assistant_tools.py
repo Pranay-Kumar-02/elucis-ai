@@ -7,11 +7,10 @@ workspace taken from the context only.
 
 from __future__ import annotations
 
-import json
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from pydantic import ValidationError
@@ -21,6 +20,7 @@ from sqlalchemy.orm import Session
 from elucis.core.config import Settings
 from elucis.db.engine import workspace_scope
 from elucis.db.models import Workspace
+from elucis.modules.assistant.prompts import ToolName
 from elucis.modules.assistant.tools import (
     NUMBER,
     TOOLS,
@@ -32,7 +32,6 @@ from elucis.modules.assistant.tools import (
     SearchRecordsArgs,
     Toolbox,
     ToolError,
-    tool_specs,
 )
 from elucis.modules.identity.context import WorkspaceContext
 from tests.conftest import SIGNED_IN, ApiClient
@@ -196,12 +195,10 @@ def test_codes_resolve_only_to_rows_this_toolbox_read_from_its_own_workspace(
         )
 
 
-def test_every_tool_is_listed_for_the_prompt_with_its_arguments() -> None:
-    specs = tool_specs()
+def test_no_tool_takes_a_workspace_and_every_tool_is_in_the_plan_schema() -> None:
+    plan_tools = set(get_args(ToolName))
     for name, tool in TOOLS.items():
-        assert f"- {name}(" in specs
+        assert name in plan_tools
         assert tool.label
         assert not any("workspace" in f for f in tool.args.model_fields)
-    assert "sentiment?: positive|neutral|negative|mixed" in specs
-    assert "get_theme(theme: T-code)" in specs
-    json.dumps(specs)
+    assert plan_tools == set(TOOLS)
