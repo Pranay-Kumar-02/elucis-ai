@@ -9,6 +9,7 @@ export const reviewKeys = {
   queue: (ws: string, filters: ReviewFilters) => ["review", ws, "queue", filters] as const,
   item: (ws: string, id: string) => ["review", ws, "item", id] as const,
   agreement: (ws: string) => ["review", ws, "agreement"] as const,
+  flagged: (ws: string) => ["review", ws, "flagged"] as const,
 };
 
 /** The queue, 50 records at a time: issue or request disagreements first, then the least
@@ -20,6 +21,14 @@ export function useReviewQueue(ws: string | undefined, filters: ReviewFilters) {
     initialPageParam: 0,
     getNextPageParam: (last) => last.next_offset ?? undefined,
     enabled: Boolean(ws),
+  });
+}
+
+/** Records excluded as spam or AI instructions, with the reason (IMP-67). */
+export function useFlagged(ws: string) {
+  return useQuery({
+    queryKey: reviewKeys.flagged(ws),
+    queryFn: ({ signal }) => api.flagged(ws, signal),
   });
 }
 

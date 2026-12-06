@@ -444,6 +444,7 @@ export interface RecordDetailOut {
   exclusion_reason: string | null;
   spam_status: string;
   spam_score: number | null;
+  spam_reason?: string | null;
   duplicate_of: string | null;
   near_duplicate_of: string | null;
   pii_counts: Record<string, number>;
@@ -638,6 +639,21 @@ export interface ReviewItemOut {
   human: HumanLabelOut | null;
   /** Two labelling sheets disagree and no one has settled it here. */
   conflict: boolean;
+}
+
+/** A record the spam rules excluded (IMP-67): stored and shown, analysed nowhere. */
+export interface FlaggedItemOut {
+  record_id: string;
+  text: string | null;
+  reason: string | null;
+  score: number | null;
+  source_type: string;
+  occurred_at: string | null;
+}
+
+export interface FlaggedOut {
+  items: FlaggedItemOut[];
+  total: number;
 }
 
 export interface ReviewQueueOut {

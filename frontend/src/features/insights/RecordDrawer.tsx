@@ -85,11 +85,16 @@ function RecordBody({ record }: { record: RecordDetailOut }) {
       )}
 
       {!record.analysable && (
-        <Badge variant="warning">
-          Not analysed
-          {record.exclusion_reason &&
-            `: ${filteredLabels[record.exclusion_reason] ?? record.exclusion_reason}`}
-        </Badge>
+        <div className="space-y-1">
+          <Badge variant="warning">
+            Not analysed
+            {record.exclusion_reason &&
+              `: ${filteredLabels[record.exclusion_reason] ?? record.exclusion_reason}`}
+          </Badge>
+          {record.spam_reason && (
+            <p className="text-small text-ink-2">Flagged for {record.spam_reason}.</p>
+          )}
+        </div>
       )}
 
       <Facts

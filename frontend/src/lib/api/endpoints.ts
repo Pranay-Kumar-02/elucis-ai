@@ -10,6 +10,7 @@ import type {
   DocumentEditIn,
   DocumentOut,
   FilePreviewOut,
+  FlaggedOut,
   HealthOut,
   ImportOut,
   InsightsFilters,
@@ -288,6 +289,10 @@ export const api = {
     }),
 
   // ---- review queue (IMP-59)
+  flagged: (ws: string, signal?: AbortSignal) =>
+    apiRequest<FlaggedOut>(`/workspaces/${ws}/review/flagged?limit=100`, {
+      ...(signal && { signal }),
+    }),
   reviewQueue: (ws: string, filters: ReviewFilters, offset: number, signal?: AbortSignal) =>
     apiRequest<ReviewQueueOut>(`/workspaces/${ws}/review?${reviewQuery(filters, offset)}`, {
       ...(signal && { signal }),

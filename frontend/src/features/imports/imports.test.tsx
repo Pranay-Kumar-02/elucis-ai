@@ -38,7 +38,7 @@ const finished = {
     flags: { occurred_at_unparseable: 1 },
     pii_masked: { EMAIL: 2 },
     date_range: { from: "2026-10-02T00:00:00Z", to: "2026-10-09T00:00:00Z" },
-    not_checked: ["language", "spam"],
+    not_checked: ["language"],
   },
 };
 
@@ -75,7 +75,7 @@ describe("import report (UI-04)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Email addresses: 2")).toBeInTheDocument();
     expect(screen.getByText("Date couldn't be read: 1")).toBeInTheDocument();
-    expect(screen.getByText(/Not checked in this version: language and spam/)).toBeInTheDocument();
+    expect(screen.getByText(/Not checked in this version: language./)).toBeInTheDocument();
     const table = await screen.findByRole("table");
     expect(within(table).getByText("Empty feedback text")).toBeInTheDocument();
 

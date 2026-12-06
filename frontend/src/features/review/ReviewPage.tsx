@@ -20,6 +20,7 @@ import {
   useReviewQueue,
   useSaveLabel,
 } from "@/features/review/queries";
+import { FlaggedRecords } from "@/features/review/Flagged";
 import { ConflictNotice, LabellingSheets } from "@/features/review/Sheets";
 import { sourceTypes } from "@/features/sources/fields";
 import { useActiveWorkspace } from "@/features/workspaces/active";
@@ -187,6 +188,7 @@ export function ReviewPage() {
         <div className="h-full rounded-full bg-lagoon" style={{ width: `${String(share)}%` }} />
       </div>
       <LabellingSheets ws={active.workspace_id} canEdit={canEdit} />
+      <FlaggedRecords ws={active.workspace_id} />
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
         <div className="w-56">
