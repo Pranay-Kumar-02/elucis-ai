@@ -42,17 +42,21 @@ from elucis.modules.assistant.prompts import (
     FIX,
     MAX_STATEMENTS,
     PLAN,
+    RELEVANCE,
     Cp09Answer,
     Cp09Chart,
     Cp09Fix,
     Cp09Plan,
+    Cp09Relevance,
     Cp09Statement,
     PlanCall,
 )
 from elucis.modules.assistant.stream import StatementStream
 from elucis.modules.assistant.tools import (
+    QUOTE_CHARS,
     TOOLS,
     Evidence,
+    Pending,
     Toolbox,
     ToolError,
 )
@@ -75,6 +79,10 @@ OUT_OF_SCOPE = (
 INSUFFICIENT = "Not enough evidence in this workspace to answer that."
 UNAVAILABLE = "AI is unavailable right now. Try again in a moment."
 Kind = Literal["answer", "insufficient", "out_of_scope", "error"]
+ABOUT_FEEDBACK = re.compile(
+    r"\b(?:customers?|users?|people|reviewers?|reviews?|feedback|complain\w*)\b", re.IGNORECASE
+)
+WORKSPACES = re.compile(r"\bworkspaces?\b", re.IGNORECASE)
 Failed = list[tuple[Cp09Statement, list[str]]]
 
 
@@ -171,11 +179,13 @@ def ask(
         ).scalar_one_or_none()
         if run_id is None:
             raise NoAnalysisError
-        box = Toolbox(ctx, run_id, embed=lambda q: gateway.embed([q]).vectors[0])
+        box = Toolbox(
+            ctx, run_id, embed=lambda q: gateway.embed([q]).vectors[0], question=run.question
+        )
         index = box.index(db, INDEX_ITEMS)
         history = _history(db, ctx, session_id)
         _add_message(db, ctx, session_id, role="user", content=run.question)
-        prompts = register_prompts(db, PLAN, ANSWER, FIX)
+        prompts = register_prompts(db, PLAN, ANSWER, FIX, RELEVANCE)
     kind: Kind
     try:
         kind = yield from _work(run, box, gateway, sessions, index=index, history=history)
@@ -205,8 +215,13 @@ def _work(
     """Plan, read, answer and check; returns what kind of reply this is."""
     plan = _plan(run, gateway, index=index, history=history)
     if plan.question_type == "unrelated":
-        return "out_of_scope"
-    yield from _run_tools(run, box, sessions, plan)
+        if not _about_feedback(run.question):
+            return "out_of_scope"
+        # The planner sometimes calls a question about customers unrelated when its topic is
+        # not in the index ("printer support"); search it, so the reply says what was found.
+        search = PlanCall(tool="search_records", query=run.question[:200], code="")
+        plan = Cp09Plan(question_type="about_this_feedback", calls=[search])
+    yield from _run_tools(run, box, sessions, plan, gateway)
     if not box.evidence:
         return "insufficient"
     with sessions() as db:
@@ -268,6 +283,40 @@ def _plan(
         return Cp09Plan(question_type="about_this_feedback", calls=[search])
     _logged(run, PLAN, "ok", stats, [PLAN.system, user])
     return plan
+
+
+def _relevant(run: _Run, gateway: AssistantGateway, pending: Pending) -> set[int]:
+    """Which of a search's records are about the person's question (IMP-68); the planner's
+    search phrase is not shown, as it may have dropped the question's subject. Fails closed:
+    an unusable reply keeps none, so the answer says there is not enough evidence."""
+    listed = "\n".join(
+        f"{i}. {json.dumps(row.text[:QUOTE_CHARS], ensure_ascii=False)}"
+        for i, (row, _, _) in enumerate(pending.rows, 1)
+    )
+    user = f"Question: {run.question}\n\nRecords:\n{listed}"
+    messages = [
+        {"role": "system", "content": RELEVANCE.system},
+        {"role": "user", "content": user},
+    ]
+    try:
+        found, stats = gateway.chat_json(
+            messages,
+            Cp09Relevance,
+            model=run.model,
+            num_predict=RELEVANCE.max_output_tokens,
+            timeout_s=run.budget(),
+        )
+    except InvalidModelOutputError:
+        _logged(run, RELEVANCE, "invalid_output", None, [RELEVANCE.system, user])
+        return set()
+    _logged(run, RELEVANCE, "ok", stats, [RELEVANCE.system, user])
+    return found.kept()
+
+
+def _about_feedback(question: str) -> bool:
+    """Plainly about this workspace's customers or feedback (IMP-68), and not about other
+    workspaces, which stays out of scope."""
+    return ABOUT_FEEDBACK.search(question) is not None and not WORKSPACES.search(question)
 
 
 def _arguments(
@@ -453,7 +502,9 @@ def _fix(
 
 
 # ---------------------------------------------------------------- tools
-def _run_tools(run: _Run, box: Toolbox, sessions: Sessions, plan: Cp09Plan) -> Iterator[Event]:
+def _run_tools(
+    run: _Run, box: Toolbox, sessions: Sessions, plan: Cp09Plan, gateway: AssistantGateway
+) -> Iterator[Event]:
     names = {item.title.lower(): code for code, item in box.items.items()}
     seen = {(t.tool_name, json.dumps(t.arguments, sort_keys=True)) for t in run.tools}
     for call in plan.calls:
@@ -477,6 +528,9 @@ def _run_tools(run: _Run, box: Toolbox, sessions: Sessions, plan: Cp09Plan) -> I
             args = tool.args.model_validate(arguments)  # AGR-09, again on the server
             with sessions() as db:
                 result = tool.run(box, db, args)
+            if box.pending is not None:  # checked after the session closes (IMP-37)
+                yield Event("status", {"phase": "tool", "label": "Checking the records fit"})
+                result = box.settle(_relevant(run, gateway, box.pending))
         except ValidationError as exc:
             outcome, error = "invalid_args", str(exc.errors()[0]["msg"])
         except ToolError as exc:

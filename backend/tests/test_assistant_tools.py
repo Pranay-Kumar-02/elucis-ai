@@ -119,7 +119,9 @@ def test_counts_match_sql_and_search_finds_the_closest_records(
 ) -> None:
     with toolbox(api_engine, ready["ws"]) as (db, box):
         counted = box.count_records(db, CountRecordsArgs(contains="excel"))
-        found = box.search_records(db, SearchRecordsArgs(query="checkout payment fails", k=4))
+        waiting = box.search_records(db, SearchRecordsArgs(query="checkout payment fails", k=4))
+        assert waiting["results"] == [] and box.pending is not None  # until checked (IMP-68)
+        found = box.settle({1, 2, 3, 4})
     expected = _rows(
         owner_engine,
         ready["ws"],
@@ -148,6 +150,7 @@ def test_search_never_returns_a_record_excluded_after_it_was_embedded(
     query = SearchRecordsArgs(query="checkout payment fails", k=4)
     with toolbox(api_engine, ready["ws"]) as (db, box):
         box.search_records(db, query)
+        box.settle(set(range(1, 9)))
         top = box.evidence["E1"].record_id
     with owner_engine.begin() as conn:
         bind(conn, uuid.UUID(ready["ws"]))
@@ -160,8 +163,32 @@ def test_search_never_returns_a_record_excluded_after_it_was_embedded(
         )
     with toolbox(api_engine, ready["ws"]) as (db, box):
         box.search_records(db, query)
+        box.settle(set(range(1, 9)))
         found = {e.record_id for e in box.evidence.values()}
     assert top not in found and len(found) == 4
+
+
+def test_a_search_becomes_evidence_only_for_the_records_its_check_keeps(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """IMP-68: nothing is coded until ``settle``; kept records are coded from E1 in rank
+    order, and a search with none kept shows its nearest records as closest only."""
+    query = SearchRecordsArgs(query="checkout payment fails", k=4)
+    with toolbox(api_engine, ready["ws"]) as (db, box):
+        box.search_records(db, query)
+        assert box.pending is not None and box.evidence == {}
+        ranked = [row.record_id for row, _, _ in box.pending.rows]
+        kept = box.settle({2, 4})
+        assert [r["code"] for r in kept["results"]] == ["E1", "E2"]
+        assert [box.evidence[c].record_id for c in ("E1", "E2")] == [ranked[1], ranked[3]]
+        assert box.pending is None and box.closest == []
+        with pytest.raises(ToolError, match="no search is waiting"):
+            box.settle({1})
+    with toolbox(api_engine, ready["ws"]) as (db, box):
+        box.search_records(db, query)
+        none = box.settle(set())
+        assert none["results"] == [] and box.evidence == {}
+        assert [e.record_id for e in box.closest] == ranked[:3]
 
 
 def test_request_groups_priorities_and_a_missing_prd(
