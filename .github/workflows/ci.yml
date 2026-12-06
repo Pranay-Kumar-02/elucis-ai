@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: ci-superuser
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Throwaway passwords for a database that exists only inside this job.
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci-superuser
+      ELUCIS_OWNER_PASSWORD: ci-owner
+      ELUCIS_API_PASSWORD: ci-api
+      ELUCIS_WORKER_PASSWORD: ci-worker
+      DATABASE_MIGRATION_URL: postgresql://app_owner:ci-owner@localhost:5432/elucis_dev
+      TEST_DATABASE_URL: postgresql://app_owner:ci-owner@localhost:5432/elucis_test
+      TEST_DATABASE_API_URL: postgresql://app_api:ci-api@localhost:5432/elucis_test
+      TEST_DATABASE_WORKER_URL: postgresql://app_worker:ci-worker@localhost:5432/elucis_test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies from the lockfile
+        run: uv sync --locked
+
+      - name: Create roles and databases (database/bootstrap)
+        working-directory: database/bootstrap
+        run: psql -v ON_ERROR_STOP=1 -f 01_roles_and_databases.sql
+
+      - name: Migrations (upgrade to head)
+        run: uv run alembic upgrade head
+
+      - name: ruff format
+        run: uv run ruff format --check .
+
+      - name: ruff check
+        run: uv run ruff check .
+
+      - name: mypy
+        run: uv run mypy
+
+      - name: pytest (tests needing Ollama or the local GPU run only in 90-verify)
+        run: uv run pytest -m "not ollama"
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies from the lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: pnpm verify (typecheck, lint, format, tests, build)
+        run: pnpm verify
