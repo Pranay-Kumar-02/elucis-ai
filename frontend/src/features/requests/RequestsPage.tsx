@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { EmptyState } from "@/components/layout/EmptyState";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
@@ -106,6 +106,8 @@ function RequestsView({
   requests: RequestOut[];
   ranks: Map<string, number>;
 }) {
+  const [params] = useSearchParams();
+  const linked = params.get("group") ?? undefined; // ?group=<id> opens that group (Assistant links)
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("records");
   const [openRecord, setOpenRecord] = useState<string | null>(null);
@@ -170,6 +172,7 @@ function RequestsView({
         heading="Request groups"
         rankedBy={sortLabels[sort]}
         showAll
+        openId={linked}
         empty="No request groups match. Try another word, or clear the search."
         meta={(r) =>
           [

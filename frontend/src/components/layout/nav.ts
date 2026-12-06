@@ -36,7 +36,7 @@ export const mainNav: NavItem[] = [
   { label: "Priorities", icon: Target, to: "/priorities" },
   { label: "PRDs", icon: FileText, to: "/prds" },
   { label: "Roadmap", icon: Map, to: "/roadmap" },
-  { label: "Assistant", icon: Bot },
+  { label: "Assistant", icon: Bot, to: "/assistant" },
 ];
 
 export const footerNav: NavItem[] = [

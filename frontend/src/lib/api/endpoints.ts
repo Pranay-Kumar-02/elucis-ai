@@ -1,7 +1,9 @@
-import { apiRequest, apiUrl } from "@/lib/api/client";
+import { apiEventStream, apiRequest, apiUrl, type StreamEvent } from "@/lib/api/client";
 import type {
   AgreementOut,
   AnalysisStatusOut,
+  ChatMessageOut,
+  ChatSessionOut,
   ColumnMapping,
   DatabaseHealthOut,
   DocumentDetailOut,
@@ -314,6 +316,36 @@ export const api = {
   recordDetail: (ws: string, id: string, signal?: AbortSignal) =>
     apiRequest<RecordDetailOut>(`/workspaces/${ws}/feedback/${id}`, {
       ...(signal && { signal }),
+    }),
+
+  // ---- assistant (API-74 to API-77, IMP-64)
+  chatSessions: (ws: string, signal?: AbortSignal) =>
+    apiRequest<{ items: ChatSessionOut[] }>(`/workspaces/${ws}/chat/sessions`, {
+      ...(signal && { signal }),
+    }),
+  createChatSession: (ws: string) =>
+    apiRequest<ChatSessionOut>(`/workspaces/${ws}/chat/sessions`, { method: "POST", body: {} }),
+  chatMessages: (ws: string, session: string, signal?: AbortSignal) =>
+    apiRequest<{ items: ChatMessageOut[] }>(`/workspaces/${ws}/chat/sessions/${session}/messages`, {
+      ...(signal && { signal }),
+    }),
+  ask: (
+    ws: string,
+    session: string,
+    content: string,
+    onEvent: (event: StreamEvent) => void,
+    signal?: AbortSignal,
+  ) =>
+    apiEventStream(
+      `/workspaces/${ws}/chat/sessions/${session}/messages`,
+      { content },
+      onEvent,
+      signal,
+    ),
+  chatFeedback: (ws: string, message: string, feedback: "helpful" | "incorrect") =>
+    apiRequest<null>(`/workspaces/${ws}/chat/messages/${message}/feedback`, {
+      method: "POST",
+      body: { feedback },
     }),
 };
 

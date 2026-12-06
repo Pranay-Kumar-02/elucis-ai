@@ -86,10 +86,11 @@ describe("application shell", () => {
       "href",
       "/requests",
     );
-    for (const planned of ["Assistant"]) {
-      expect(within(nav).queryByRole("link", { name: planned })).toBeNull();
-      expect(within(nav).getByText(planned)).toHaveAttribute("aria-disabled", "true");
-    }
+    expect(within(nav).getByRole("link", { name: "Assistant" })).toHaveAttribute(
+      "href",
+      "/assistant",
+    );
+    expect(within(nav).queryByText("Coming next")).toBeNull(); // every section is built
   });
 
   it("marks Settings as the current section on every settings tab", async () => {

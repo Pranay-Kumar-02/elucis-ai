@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { EmptyState } from "@/components/layout/EmptyState";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
@@ -79,6 +79,8 @@ function ThemeExtras({ ws, theme }: { ws: string; theme: ThemeOut }) {
 }
 
 function ThemesView({ ws, themes }: { ws: string; themes: ThemeOut[] }) {
+  const [params] = useSearchParams();
+  const linked = params.get("theme") ?? undefined; // ?theme=<id> opens that theme (Assistant links)
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("records");
   const [openRecord, setOpenRecord] = useState<string | null>(null);
@@ -148,6 +150,7 @@ function ThemesView({ ws, themes }: { ws: string; themes: ThemeOut[] }) {
           heading="Themes"
           aside={`${shown.length.toLocaleString()} of ${themes.length.toLocaleString()} themes`}
           rankedBy={sortLabels[sort]}
+          defaultId={linked}
           extra={(theme) => <ThemeExtras key={theme.id} ws={ws} theme={theme} />}
         />
       )}

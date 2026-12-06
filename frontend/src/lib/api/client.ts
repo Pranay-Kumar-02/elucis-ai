@@ -138,3 +138,81 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     requestId,
   );
 }
+
+/** One Server-Sent Event: its name and parsed JSON data. */
+export interface StreamEvent {
+  event: string;
+  data: unknown;
+}
+
+/**
+ * POST a JSON body and read the Server-Sent Events reply as it arrives (the assistant,
+ * API-76). A non-2xx reply is thrown as ApiError like any other request; comment lines
+ * (keep-alives) are skipped. There is no client timeout: the server's deadline bounds it.
+ */
+export async function apiEventStream(
+  path: string,
+  body: object,
+  onEvent: (event: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const headers = new Headers({ Accept: "text/event-stream", "Content-Type": "application/json" });
+  if (csrfToken) headers.set("X-CSRF-Token", csrfToken);
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      credentials: "include",
+      signal: signal ?? null,
+    });
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
+    throw new ApiError(0, "network_error", "The server could not be reached.");
+  }
+  const requestId = response.headers.get("x-request-id");
+  if (!response.ok || !response.body) {
+    const text = await response.text();
+    let data: unknown;
+    try {
+      data = JSON.parse(text) as unknown;
+    } catch {
+      data = null;
+    }
+    if (isErrorEnvelope(data)) {
+      const { code, message, details, request_id } = data.error;
+      throw new ApiError(response.status, code, message, details ?? [], request_id ?? requestId);
+    }
+    throw new ApiError(
+      response.status,
+      "unexpected_response",
+      `Unexpected response (HTTP ${String(response.status)}).`,
+      [],
+      requestId,
+    );
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  const flush = (block: string) => {
+    let name = "message";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event: ")) name = line.slice(7);
+      else if (line.startsWith("data: ")) data.push(line.slice(6));
+    }
+    if (data.length > 0) onEvent({ event: name, data: JSON.parse(data.join("\n")) as unknown });
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value.replaceAll("\r\n", "\n");
+    let end = buffer.indexOf("\n\n");
+    while (end >= 0) {
+      flush(buffer.slice(0, end));
+      buffer = buffer.slice(end + 2);
+      end = buffer.indexOf("\n\n");
+    }
+  }
+  if (buffer.trim()) flush(buffer);
+}

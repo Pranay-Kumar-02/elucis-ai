@@ -180,6 +180,16 @@ describe("Themes (IMP-61)", () => {
     expect(urls.some((u) => u.includes("theme_id=t2") && u.includes("cursor=2"))).toBe(true);
   });
 
+  it("opens the theme a link names (?theme=, from the Assistant)", async () => {
+    serve();
+    await renderSignedIn("/themes?theme=t3");
+    await screen.findByRole("tablist", { name: "Themes" });
+    expect(screen.getByRole("tab", { name: /Slow exports/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("says when a theme is not ranked and has no PRD or roadmap place", async () => {
     serve();
     await renderSignedIn("/themes");

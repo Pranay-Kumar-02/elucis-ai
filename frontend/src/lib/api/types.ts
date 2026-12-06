@@ -702,3 +702,113 @@ export interface ReviewFilters {
   disagreement: "" | ReviewDisagreement;
   status: ReviewStatus;
 }
+
+// ---- assistant (API-74 to API-77, IMP-64)
+export interface ChatSessionOut {
+  id: string;
+  title: string | null;
+  created_at: string;
+  last_active_at: string;
+}
+
+export interface ChatCitation {
+  code: string;
+  record_id: string;
+}
+
+export interface ChatStatement {
+  index: number;
+  text: string;
+  quote: string | null;
+  citations: ChatCitation[];
+}
+
+export interface ChatEvidence {
+  code: string;
+  record_id: string;
+  text: string;
+  source_type: string;
+  occurred_at: string | null;
+  /** The exact phrase a statement quoted from this record, for the highlight. */
+  phrase: string | null;
+  cited: boolean;
+}
+
+export interface ChatChartItem {
+  code: string;
+  kind: "theme" | "request";
+  id: string;
+  label: string;
+  record_count?: number;
+}
+
+export interface ChatChart {
+  kind: "counts" | "trend";
+  items: ChatChartItem[];
+  weekly?: WeekOut[];
+}
+
+export interface ChatLink {
+  code: string;
+  kind: "theme" | "request" | "prd";
+  id: string;
+  title: string;
+  rank: number | null;
+}
+
+export interface ChatToolCall {
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  outcome: string;
+  duration_ms: number;
+  records: number;
+  error: string | null;
+}
+
+export type ChatAnswerKind = "answer" | "insufficient" | "out_of_scope" | "error";
+
+/** A checked answer, as streamed at the end and as stored on the message. */
+export interface ChatAnswer {
+  kind: ChatAnswerKind;
+  text: string;
+  statements: ChatStatement[];
+  evidence: ChatEvidence[];
+  chart: ChatChart | null;
+  links: ChatLink[];
+  insufficient: boolean;
+  complete: boolean;
+  incomplete_reason: string | null;
+  removed: number;
+  tools: ChatToolCall[];
+  model_calls: { call_id: string; outcome: string; ms: number | null }[];
+  timings: { total_ms: number; first_statement_ms: number | null };
+  model: string;
+  message_id?: string;
+}
+
+export interface ChatMessageOut {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  status: "complete" | "partial" | "failed";
+  insufficient: boolean;
+  feedback: "helpful" | "incorrect" | null;
+  answer: ChatAnswer | null;
+  created_at: string;
+}
+
+export type ChatEvent =
+  | { event: "status"; data: { phase: string; label: string } }
+  | {
+      event: "tool";
+      data: {
+        tool_name: string;
+        outcome: string;
+        duration_ms: number;
+        records: number;
+        label: string;
+      };
+    }
+  | { event: "statement"; data: ChatStatement }
+  | { event: "answer"; data: ChatAnswer & { message_id: string } }
+  | { event: "error"; data: { code: string; message: string; message_id?: string } };

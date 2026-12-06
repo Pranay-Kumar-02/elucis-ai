@@ -10,6 +10,9 @@ export const RegisterPage = lazy(() =>
 export const SignInPage = lazy(() =>
   import("@/features/auth/SignInPage").then((m) => ({ default: m.SignInPage })),
 );
+export const AssistantPage = lazy(() =>
+  import("@/features/assistant/AssistantPage").then((m) => ({ default: m.AssistantPage })),
+);
 export const DashboardPage = lazy(() =>
   import("@/features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );

@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { Navigate, type RouteObject } from "react-router";
 
 import {
+  AssistantPage,
   DashboardPage,
   ImportDetailPage,
   ImportsPage,
@@ -54,6 +55,7 @@ export const routes: RouteObject[] = [
       { path: "prds", element: <PrdsPage />, handle: handle("PRDs") },
       { path: "prds/:docId", element: <PrdPage />, handle: handle("PRD") },
       { path: "roadmap", element: <RoadmapPage />, handle: handle("Roadmap") },
+      { path: "assistant", element: <AssistantPage />, handle: handle("Assistant") },
       { path: "imports", element: <ImportsPage />, handle: handle("Imports") },
       { path: "imports/:importId", element: <ImportDetailPage />, handle: handle("Import") },
       { path: "workspaces", element: <WorkspacesPage />, handle: handle("Workspaces") },

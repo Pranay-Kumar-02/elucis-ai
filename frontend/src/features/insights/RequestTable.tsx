@@ -28,6 +28,7 @@ function RequestRow({
   maxShare,
   meta,
   extra,
+  defaultOpen = false,
 }: {
   request: RequestOut;
   rank: number;
@@ -37,8 +38,9 @@ function RequestRow({
   maxShare: number;
   meta?: ReactNode;
   extra?: ReactNode;
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const detail = useRequestDetail(ws, request.id, filters, open);
   const others = request.asks.filter((a) => a.ask !== request.title).slice(0, 3);
   return (
@@ -131,6 +133,7 @@ export function RequestTable({
   showAll = false,
   meta,
   extra,
+  openId,
 }: {
   requests: RequestOut[];
   identities: boolean;
@@ -146,6 +149,8 @@ export function RequestTable({
   meta?: (request: RequestOut) => ReactNode;
   /** More sections when a group is opened. */
   extra?: (request: RequestOut) => ReactNode;
+  /** A group to show opened (a link to it, from the Assistant). */
+  openId?: string | undefined;
 }) {
   const [all, setAll] = useState(showAll);
   const shown = all ? requests : requests.slice(0, TOP_REQUESTS);
@@ -194,6 +199,7 @@ export function RequestTable({
                     maxShare={maxShare}
                     meta={meta?.(r)}
                     extra={extra?.(r)}
+                    defaultOpen={r.id === openId}
                   />
                 ))}
               </ul>

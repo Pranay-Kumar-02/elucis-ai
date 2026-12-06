@@ -147,6 +147,15 @@ describe("Requests (IMP-62)", () => {
     expect(within(records).getByText("Please add an Excel export")).toBeVisible();
   });
 
+  it("opens the group a link names (?group=, from the Assistant)", async () => {
+    mockFetch(handlers());
+    await renderSignedIn("/requests?group=g2");
+    const table = await screen.findByRole("region", { name: "Request groups" });
+    const row = within(table).getByRole("heading", { name: "Export to Excel" }).closest("li");
+    if (!row) throw new Error("no row");
+    expect(within(row).getByRole("list", { name: "Asks in this group" })).toBeVisible();
+  });
+
   it("gives Viewers the same page without the PRD button", async () => {
     mockFetch(
       handlers({
