@@ -131,3 +131,53 @@ def test_cosine() -> None:
     assert cosine([1, 0], [1, 0]) == pytest.approx(1.0)
     assert cosine([1, 0], [0, 1]) == pytest.approx(0.0)
     assert cosine([0, 0], [1, 1]) == 0.0
+
+
+def _ndjson(pieces: list[dict[str, Any]]) -> bytes:
+    return b"".join(json.dumps(p).encode() + b"\n" for p in pieces)
+
+
+def test_chat_stream_yields_text_then_stats_with_thinking_off() -> None:
+    sent: list[dict[str, Any]] = []
+
+    def handler(req: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(req.content))
+        pieces = [
+            {"message": {"content": '{"a":'}, "done": False},
+            {"message": {"content": ""}, "done": False},
+            {"message": {"content": " 1}"}, "done": False},
+            {**_chat_reply(""), "done": True},
+        ]
+        return httpx2.Response(200, content=_ndjson(pieces))
+
+    out = list(_client(handler).chat_stream([{"role": "user", "content": "hi"}], timeout_s=5))
+    assert out[:2] == ['{"a":', " 1}"]
+    assert out[2].output_tokens == 10  # type: ignore[union-attr]
+    assert sent[0]["stream"] is True
+    assert sent[0]["think"] is False
+
+
+@pytest.mark.parametrize(
+    ("status", "pieces", "error"),
+    [
+        (500, [], ModelUnavailableError),
+        (200, [{"error": "model crashed"}], InvalidModelOutputError),
+        (200, [{"message": {"content": "{"}, "done": False}], InvalidModelOutputError),
+    ],
+)
+def test_chat_stream_failures_raise(
+    status: int, pieces: list[dict[str, Any]], error: type[Exception]
+) -> None:
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(status, content=_ndjson(pieces) or b"{}")
+
+    with pytest.raises(error):
+        list(_client(handler).chat_stream([{"role": "user", "content": "hi"}]))
+
+
+def test_chat_stream_timeout_is_model_unavailable() -> None:
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadTimeout("slow")
+
+    with pytest.raises(ModelUnavailableError):
+        list(_client(handler).chat_stream([{"role": "user", "content": "hi"}], timeout_s=1))
