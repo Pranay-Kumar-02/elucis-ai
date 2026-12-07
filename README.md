@@ -35,7 +35,7 @@ customer text does not leave the laptop unless an owner turns on the optional cl
 
 ## Contents
 
-[The problem](#the-problem) · [What Elucis does](#what-elucis-does) · [Features](#features) · [What makes it different](#what-makes-it-different) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Accuracy and evaluation](#accuracy-and-evaluation) · [Getting started](#getting-started-windows) · [Using Elucis](#using-elucis) · [Project structure](#project-structure) · [Development](#development) · [Security and privacy](#security-and-privacy) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Acknowledgements](#acknowledgements) · [License](#license)
+[The problem](#the-problem) · [What Elucis does](#what-elucis-does) · [Features](#features) · [What makes it different](#what-makes-it-different) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Accuracy and evaluation](#accuracy-and-evaluation) · [Getting started](#getting-started-windows) · [Docker Compose](#run-with-docker-compose) · [Using Elucis](#using-elucis) · [Project structure](#project-structure) · [Development](#development) · [Security and privacy](#security-and-privacy) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## The problem
 
@@ -335,6 +335,35 @@ uv run python scripts/generate_synthetic_feedback.py --n 10000 --subset 600
 performance*). If jobs stop after the laptop sleeps, WSL may have hung: restart it and the
 services. Both, and more, in [WINDOWS_SETUP › Troubleshooting](docs/setup/WINDOWS_SETUP.md#6-troubleshooting).
 
+## Run with Docker Compose
+
+PostgreSQL with pgvector, the migrations, the API, the worker and the web app run in containers
+with one command. Ollama stays on the host, because it needs the GPU, and the containers reach
+it at `host.docker.internal`.
+
+**Prerequisites.** Docker with Compose v2, and Ollama on the host with the two models pulled
+(`ollama pull qwen3:4b` and `ollama pull qwen3-embedding:0.6b`). On Linux, start Ollama with
+`OLLAMA_HOST=0.0.0.0` so the containers can reach it.
+
+```sh
+git clone https://github.com/Pranay-Kumar-02/elucis-ai.git && cd elucis-ai
+sh scripts/docker/new-env.sh        # .env from .env.example, every CHANGE_ME a new random value
+docker compose up --build           # then open http://localhost:8080
+```
+
+- **Settings** come from `.env`. Compose passes the containers only what they need and builds
+  the database URLs itself; the images hold no secrets. A `.env` made by `setup.ps1` before
+  this change needs the "Docker Compose only" lines from `.env.example` added, with values.
+- **Data** is kept in two volumes: `pgdata` (the database) and `uploads` (imported files).
+  `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **First start.** The database roles are created with the passwords in `.env` the first time
+  the `pgdata` volume starts. Changing those passwords later needs a new volume.
+- **Check it.** `python scripts/docker/smoke.py` checks the web app, the database and the
+  worker, then signs up a throwaway account and creates a workspace. CI runs the same check on
+  every pull request, from a clean checkout, without Ollama.
+- Only the web app is published, on `127.0.0.1:8080` (`WEB_PORT` in `.env`). The API and the
+  database stay on the Compose network.
+
 ## Using Elucis
 
 1. **Create a workspace** for one product, and add teammates (who have an account) as Owner,
@@ -409,6 +438,8 @@ frontend/               React web app (pnpm)
 database/               role and database bootstrap SQL, WSL installer
 scripts/windows/        setup, daily-run and verification scripts
 .github/                CI workflow and pull-request template
+compose.yaml            Docker Compose: database, migrations, API, worker, web app
+scripts/docker/         .env generator and smoke test for the Compose stack
 docs/                   requirements, design, decisions, evaluation, setup, walkthrough
 ```
 
