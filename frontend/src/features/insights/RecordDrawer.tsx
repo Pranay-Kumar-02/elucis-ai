@@ -5,6 +5,7 @@ import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { canHighlight } from "@/components/evidence/highlight";
 import { PullQuote } from "@/components/evidence/PullQuote";
 import { categoryLabels } from "@/features/analysis/queries";
 import { filteredLabels, formatDay, piiLabels } from "@/features/imports/labels";
@@ -62,6 +63,10 @@ function Facts({ title, items }: { title: string; items: [string, ReactNode][] }
 
 function RecordBody({ record }: { record: RecordDetailOut }) {
   const pii = Object.entries(record.pii_counts).filter(([, n]) => n > 0);
+  // Marked only when the cited words are really in the text (API-27, IMP-69).
+  const phrase = record.cited_phrase;
+  const cited =
+    record.processed_text && canHighlight(record.processed_text, phrase) ? (phrase ?? null) : null;
   return (
     <div className="space-y-6">
       {record.processed_text === null ? (
@@ -73,12 +78,19 @@ function RecordBody({ record }: { record: RecordDetailOut }) {
           compact
           className="whitespace-pre-line"
           text={record.processed_text}
+          highlight={cited}
           caption={
             <>
               {sourceLabel(record.source_type)}
               {record.occurred_at && <> · {formatDay(record.occurred_at)}</>}
               {record.rating !== null && <> · {record.rating} of 5 stars</>} ·{" "}
               {record.customer_ref ?? "Unknown customer"} · personal data masked
+              {cited && (
+                <>
+                  {" "}
+                  · <span className="font-medium text-ink-2">Cited in the theme name</span>
+                </>
+              )}
             </>
           }
         />

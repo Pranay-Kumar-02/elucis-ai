@@ -438,6 +438,8 @@ export interface RecordDetailOut {
   human_label?: HumanLabelOut | null;
   theme_id: string | null;
   theme_name: string | null;
+  /** The words of this record the theme's name cites (CP-03), an exact part of processed_text. */
+  cited_phrase?: string | null;
   request_id: string | null;
   request_title: string | null;
   analysable: boolean;
