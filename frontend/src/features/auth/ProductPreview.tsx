@@ -74,7 +74,7 @@ export function ProductPreview() {
               <span
                 className={cn(
                   "text-heading leading-6 font-semibold",
-                  i === 0 ? "text-lagoon" : "text-ink-3/70",
+                  i === 0 ? "text-lagoon" : "text-ink-3",
                 )}
               >
                 {i + 1}

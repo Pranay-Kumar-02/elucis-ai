@@ -194,14 +194,21 @@ function Ledger({ data }: { data: InsightsOut }) {
   );
 }
 
+/** The headline's place above the filters, so the filters do not move when it arrives. */
+function LoadingHeadline() {
+  return (
+    <div className="max-w-4xl space-y-3" aria-hidden>
+      <Skeleton className="h-4 w-56" />
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-2/3" />
+      <Skeleton className="h-6 w-3/4" />
+    </div>
+  );
+}
+
 function LoadingInsights() {
   return (
     <div className="space-y-8" aria-label="Loading insights">
-      <div className="max-w-4xl space-y-3">
-        <Skeleton className="h-4 w-56" />
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-10 w-2/3" />
-      </div>
       <Skeleton className="h-[124px] w-full rounded-xl" />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <Skeleton className="h-80 rounded-xl" />
@@ -244,9 +251,10 @@ export function InsightsView({ ws, rerunning }: { ws: string; rerunning: boolean
             onRetry={() => void insights.refetch()}
           />
         )}
-        {insights.isPending && <LoadingInsights />}
+        {insights.isPending && <LoadingHeadline />}
         {data && <Headline data={data} themes={themes} />}
         <FilterBar filters={filters} data={data} onChange={setFilters} />
+        {insights.isPending && <LoadingInsights />}
         {data && (
           <div
             className={cn(

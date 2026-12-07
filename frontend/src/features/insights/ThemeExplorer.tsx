@@ -142,7 +142,7 @@ function RankedRow({
       <span
         className={cn(
           "text-title leading-none font-semibold tracking-[-0.02em]",
-          selected ? "text-lagoon" : "text-ink-3/70",
+          selected ? "text-lagoon" : "text-ink-3",
         )}
       >
         {rank}
@@ -227,7 +227,7 @@ function ThemeDossier({
   const negative = theme.sentiment["negative"] ?? 0;
   const dated = theme.weekly.some((w) => w.n > 0);
   return (
-    <article
+    <section
       role="tabpanel"
       id={id}
       aria-labelledby={labelledBy}
@@ -346,7 +346,7 @@ function ThemeDossier({
         </Card>
         {extra}
       </div>
-    </article>
+    </section>
   );
 }
 

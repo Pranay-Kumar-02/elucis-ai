@@ -240,7 +240,9 @@ function AssistantView({
             <MessageSquarePlus className="size-4" aria-hidden /> New conversation
           </Button>
           {sessions.isPending && (
-            <Skeleton className="h-24 w-full" aria-label="Loading conversations" />
+            // As tall as the recent list on small screens, where the list sits above the
+            // conversation, so the conversation does not jump down when it arrives.
+            <Skeleton className="h-24 w-full max-lg:h-76" aria-label="Loading conversations" />
           )}
           {sessions.isError && (
             <ErrorAlert

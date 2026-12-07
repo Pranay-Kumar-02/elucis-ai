@@ -43,7 +43,7 @@ export function Stat({
       >
         {value}
       </dd>
-      {hint && <p className="text-small text-ink-3">{hint}</p>}
+      {hint && <dd className="text-small text-ink-3">{hint}</dd>}
     </div>
   );
 }

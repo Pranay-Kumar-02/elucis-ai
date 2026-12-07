@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isActive, useAnalysisStatus } from "@/features/analysis/queries";
 import { InsightsView } from "@/features/insights/InsightsView";
+import { useInsights } from "@/features/insights/queries";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 
 /**
@@ -15,6 +16,9 @@ import { useActiveWorkspace } from "@/features/workspaces/active";
 export function InsightsPage() {
   const { active } = useActiveWorkspace();
   const analysis = useAnalysisStatus(active?.workspace_id);
+  // Start the unfiltered insights now, beside the status check, rather than after it: the
+  // view below reads the same cached query. With no analysis the API answers empty.
+  useInsights(active?.workspace_id, {});
 
   if (!active) {
     return (
