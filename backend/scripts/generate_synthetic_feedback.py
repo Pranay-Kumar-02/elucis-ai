@@ -10,7 +10,7 @@ and messages naming a real brand are dropped and refilled in further rounds.
 Outputs (in ``data/synthetic/``, git-ignored; every record has ``"synthetic": true``)::
 
     elucis-synthetic-<N>.jsonl            all records
-    elucis-synthetic-<N>-truth.csv        ground truth in the labelling-sheet format + theme
+    elucis-synthetic-<N>-truth.csv        ground truth in the labels CSV format + theme
     parts/elucis-synthetic-<N>-<source>.jsonl   one file per source, for import
     (the same three for the --subset size, a stratified sample of the full set)
 

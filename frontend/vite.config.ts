@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
       css: true,
       restoreMocks: true,
       // userEvent types one key at a time; the sign-in and workspace tests take 4-5 s on
-      // the team laptop, right at Vitest's 5 s default, so they failed whenever it was busy.
+      // the development laptop, right at Vitest's 5 s default, so they failed whenever it was busy.
       testTimeout: 15_000,
       coverage: { provider: "v8", include: ["src/**/*.{ts,tsx}"], exclude: ["src/test/**"] },
     },

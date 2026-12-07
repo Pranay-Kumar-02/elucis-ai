@@ -203,7 +203,7 @@ def write_report(results: list[Result], versions: dict[str, str]) -> str:
     lines = [
         "# Model benchmark: CP-02, CP-03, CP-04 (F-01, milestone 2 step 7)",
         "",
-        f"Measured {datetime.now(UTC).strftime('%d %b %Y %H:%M UTC')} on the team laptop "
+        f"Measured {datetime.now(UTC).strftime('%d %b %Y %H:%M UTC')} on the development laptop "
         f"(RTX 4060 8 GB), Ollama {versions.get('ollama', '?')}, with `scripts/benchmark_models.py`.",
         "",
         "**Input:** 50 records of the validation split of the approved evaluation dataset "

@@ -1,8 +1,8 @@
-"""EXP-06: tune theme clustering and request grouping on the team's labels (IMP-40).
+"""EXP-06: tune theme clustering and request grouping on labelled groups (IMP-40).
 
 Reads the current analysis run of one workspace (record vectors, request memberships and
-their canonical asks) and a labels CSV in the labelling-sheet format
-(docs/evaluation/LABELLING_GUIDE.md: ``theme_group`` and ``request_group``), splits the
+their canonical asks) and a labels CSV (``record_id`` with ``theme_group`` and/or ``request_group``: records with the
+same name belong together), splits the
 labels into a tuning part and a held-out part (``modules/evaluation/split.py``), runs the
 sweeps (``modules/evaluation/sweep.py``) and writes ``docs/evaluation/TUNING_REPORT.md``.
 
@@ -175,7 +175,7 @@ def build_report(
     if len(labelled) < 2 or len(set(labelled.values())) < 2:
         lines += [
             "**Not measured:** no `theme_group` labels for records of this run (at least two "
-            "groups are needed). Label a theme sample with LABELLING_GUIDE.md.",
+            "groups are needed). Add `theme_group` names to a labels CSV.",
             "",
             "Label-free coverage of a few settings (**no selection: coverage alone is not quality**; "
             "a setting can cover everything by merging unrelated records):",
@@ -251,7 +251,7 @@ def build_report(
     if len(rlabelled) < 2 or len(set(rlabelled.values())) < 2:
         lines.append(
             "**Not measured:** no `request_group` labels for request records of this run. "
-            "Label request groups with LABELLING_GUIDE.md."
+            "Add `request_group` names to a labels CSV."
         )
     else:
         keep = [i for i, rid in enumerate(request_ids) if rid in rlabelled]
