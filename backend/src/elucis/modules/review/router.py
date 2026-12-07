@@ -1,25 +1,21 @@
-"""Review API (IMP-59 and IMP-60, proposed for D09): the queue, one record, a person's label,
-labelling-sheet import, agreement between labellers, export."""
+"""Review API (IMP-59, proposed for D09): the queue, one record, a person's label, export."""
 
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Query, Response
 
 from elucis.ai.prompts import Category
 from elucis.api.auth import DbDep, EditorDep, ViewerDep
-from elucis.modules.review import service, sheets
+from elucis.modules.review import service
 from elucis.modules.review.schemas import (
-    AgreementOut,
     Disagreement,
     FlaggedOut,
     LabelIn,
     Method,
     ReviewDetailOut,
     ReviewQueueOut,
-    SheetImportOut,
     Status,
 )
 
@@ -76,29 +72,6 @@ def export(*, ctx: ViewerDep, db: DbDep) -> Response:
         media_type="application/x-ndjson; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
-
-
-@router.post(
-    "/review/sheets",
-    summary="Import a completed labelling sheet as human labels (rejected rows are reported)",
-)
-def import_sheet(
-    *,
-    file: Annotated[UploadFile, File(description="A labelling sheet as CSV UTF-8, up to 2 MB")],
-    sheet_id: Annotated[
-        str | None,
-        Form(description="sheet-<number>; taken from a file name like sheet-3.csv when absent"),
-    ] = None,
-    ctx: EditorDep,
-    db: DbDep,
-) -> SheetImportOut:
-    content = file.file.read(sheets.MAX_BYTES + 1)
-    return service.import_sheet(db, ctx, file.filename or "", content, sheet_id or None)
-
-
-@router.get("/review/agreement", summary="Cohen's kappa per field between labelling sheets")
-def agreement(*, ctx: ViewerDep, db: DbDep) -> AgreementOut:
-    return service.agreement(db, ctx)
 
 
 @router.get("/review/{record_id}", summary="One record: labels, how they came about, history")
