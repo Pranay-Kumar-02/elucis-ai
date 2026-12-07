@@ -488,10 +488,11 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [SRS v1.0](docs/requirements/SRS_v1.0.md) | Requirements, acceptance criteria, scope |
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
+| [Technical design](docs/architecture/TECHNICAL_DESIGN.md) | How each core part works and why: pipeline, PII masking, classification, clustering, RLS and vector search, job queue, RICE, PRDs, roadmap, Assistant, measurement |
 | [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD and Assistant quality |
 | [Windows setup](docs/setup/WINDOWS_SETUP.md) | Setup, daily commands, troubleshooting |
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |
-| [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | How a request and a job move through the code |
+| [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | Every module step by step: function calls, common errors, and how to debug with SQL and logs |
 | [Contributing](CONTRIBUTING.md) | Branches, pull requests, CI and review |
 
 ## Acknowledgements
