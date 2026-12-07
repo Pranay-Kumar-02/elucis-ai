@@ -5,13 +5,19 @@ analysis run with the fake gateway. Checks the figures against the known test in
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from typing import Any
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session
 
 from elucis.core.config import Settings
+from elucis.db.engine import workspace_scope
+from elucis.db.models import RequestMembership
+from elucis.modules.insights import service
+from elucis.modules.insights.stats import Filters
 from tests.conftest import ApiClient
 from tests.fakes import FakeGateway
 from tests.test_themes import _run, _work, analysed  # noqa: F401 - shared fixture
@@ -113,3 +119,33 @@ def test_theme_and_request_detail_return_more_evidence(run: dict[str, Any]) -> N
     req = _get(run, f"/requests/{requests[0]['id']}").json()
     assert len(req["evidence"]) == 10
     assert _get(run, f"/themes/{requests[0]['id']}").status_code == 404  # not a theme
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("limit", [3, 10])
+@pytest.mark.parametrize("filters", [Filters(), Filters(source_type="review")])
+def test_request_evidence_in_one_query_matches_one_query_per_group(
+    run: dict[str, Any], owner_engine: Engine, limit: int, filters: Filters
+) -> None:
+    """The batched evidence (one query for every request group) gives the same records in
+    the same order as the per-group query it replaced."""
+    ws, run_id = uuid.UUID(run["ws"]), uuid.UUID(run["run_id"])
+    with Session(owner_engine) as db, db.begin():
+        workspace_scope(db, ws)
+        batched = service._recent_evidence(db, ws, run_id, filters, limit=limit)
+        groups = (
+            db.execute(
+                select(RequestMembership.request_id)
+                .where(RequestMembership.analysis_run_id == run_id)
+                .distinct()
+            )
+            .scalars()
+            .all()
+        )
+        assert groups
+        for group in groups:
+            one = service._evidence(
+                db, ws, run_id, RequestMembership, RequestMembership.request_id, group,
+                filters=filters, first=[], by_centroid=False, limit=limit,
+            )  # fmt: skip
+            assert batched.get(group, []) == one

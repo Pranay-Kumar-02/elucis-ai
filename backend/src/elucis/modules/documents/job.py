@@ -111,7 +111,7 @@ def _prepare(ctx: JobContext, doc_id: uuid.UUID) -> Prepared | None:
             doc.status = "generation_failed"  # the item is not in the current analysis
             return None
         if item.kind == "theme":
-            theme, cited = db.execute(
+            _theme, cited = db.execute(
                 select(Theme, ThemeRunStats.cited_record_ids)
                 .outerjoin(
                     ThemeRunStats,
@@ -125,14 +125,14 @@ def _prepare(ctx: JobContext, doc_id: uuid.UUID) -> Prepared | None:
             ).one()
             evidence = insights._evidence(
                 db, ws, ranking.run_id, ThemeMembership, ThemeMembership.theme_id, item.id,
-                filters=Filters(), first=list(cited or []), centroid=theme.centroid,
+                filters=Filters(), first=list(cited or []), by_centroid=True,
                 limit=prd.PACK_SIZE,
             )  # fmt: skip
         else:
             rm = RequestMembership
             evidence = insights._evidence(
                 db, ws, ranking.run_id, rm, rm.request_id, item.id,
-                filters=Filters(), first=[], centroid=None, limit=prd.PACK_SIZE,
+                filters=Filters(), first=[], by_centroid=False, limit=prd.PACK_SIZE,
             )  # fmt: skip
         pack = prd.pack_items(evidence)
         fact_lines = prd.facts(item, len(ranking.items))
