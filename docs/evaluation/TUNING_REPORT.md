@@ -6,7 +6,7 @@ Method: every configuration clusters all records; labels only score. Selection u
 
 ## Themes
 
-**Not measured:** no `theme_group` labels for records of this run (at least two groups are needed). Label a theme sample with LABELLING_GUIDE.md.
+**Not measured:** no `theme_group` labels for records of this run (at least two groups are needed). Add `theme_group` names to a labels CSV.
 
 Label-free coverage of a few settings (**no selection: coverage alone is not quality**; a setting can cover everything by merging unrelated records):
 
@@ -19,4 +19,4 @@ Label-free coverage of a few settings (**no selection: coverage alone is not qua
 
 ## Request grouping
 
-**Not measured:** no `request_group` labels for request records of this run. Label request groups with LABELLING_GUIDE.md.
+**Not measured:** no `request_group` labels for request records of this run. Add `request_group` names to a labels CSV.

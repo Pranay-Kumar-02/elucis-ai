@@ -1,6 +1,6 @@
 # Model benchmark: CP-02, CP-03, CP-04 (F-01, milestone 2 step 7)
 
-Measured 28 Nov 2026 14:32 UTC on the team laptop (RTX 4060 8 GB), Ollama 0.40.4, with `scripts/benchmark_models.py`.
+Measured 28 Nov 2026 14:32 UTC on the development laptop (RTX 4060 8 GB), Ollama 0.40.4, with `scripts/benchmark_models.py`.
 
 **Input:** 50 records of the validation split of the approved evaluation dataset (Farah, Kabir, Ahmed, Zenodo, DOI 10.5281/zenodo.15852840, CC BY 4.0): 20 labelled bug report, 20 feature request, 10 irrelevant, chosen with a fixed seed, cleaned and PII-masked like any import. The prompts, schemas and limits are the production ones; `think: false`, temperature 0. Each model ran 2 passes of 5 CP-02 batches of 10, 4 CP-03 namings of 8 records and 2 CP-04 batches of 10, after one uncounted warm-up call.
 

@@ -190,10 +190,6 @@ def test_a_review_is_versioned_audited_and_leaves_model_output_alone(
         "is_issue": item["model"]["is_issue"],
         "is_request": item["model"]["is_request"],
         "decision": "accepted",
-        "source": "review",
-        "sheet_id": None,
-        "theme_group": None,
-        "request_group": None,
         "reviewed_by": None,
         "reviewed_at": None,
     }

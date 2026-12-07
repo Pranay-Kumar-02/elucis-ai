@@ -34,7 +34,7 @@ D03 (EXP-06) asks for at least 70% of records in a theme; many groups with one o
 
 ## Feature grouping
 
-**Not measured:** these labels have no `request_group`. Grouping accuracy needs the team's labelling sheet (LABELLING_GUIDE.md); no number is estimated.
+**Not measured:** these labels have no `request_group`. Grouping accuracy needs labels with request groups; no number is estimated.
 
 ## Records without a label (description only, not scored)
 

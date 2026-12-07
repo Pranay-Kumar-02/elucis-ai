@@ -8,7 +8,6 @@ export const reviewKeys = {
   all: (ws: string) => ["review", ws] as const,
   queue: (ws: string, filters: ReviewFilters) => ["review", ws, "queue", filters] as const,
   item: (ws: string, id: string) => ["review", ws, "item", id] as const,
-  agreement: (ws: string) => ["review", ws, "agreement"] as const,
   flagged: (ws: string) => ["review", ws, "flagged"] as const,
 };
 
@@ -50,26 +49,6 @@ export function useSaveLabel(ws: string) {
       client.setQueryData(reviewKeys.item(ws, detail.record_id), detail);
       void client.invalidateQueries({ queryKey: [...reviewKeys.all(ws), "queue"] });
       void client.invalidateQueries({ queryKey: insightsKeys.record(ws, detail.record_id) });
-    },
-  });
-}
-
-/** Agreement between labelling sheets (IMP-60): Cohen's kappa per field. */
-export function useAgreement(ws: string | undefined) {
-  return useQuery({
-    queryKey: reviewKeys.agreement(ws ?? "none"),
-    queryFn: ({ signal }) => api.reviewAgreement(ws ?? "", signal),
-    enabled: Boolean(ws),
-  });
-}
-
-/** Import one labelling sheet; the queue, records and agreement reload. */
-export function useImportSheet(ws: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (file: File) => api.importSheet(ws, file),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: reviewKeys.all(ws) });
     },
   });
 }

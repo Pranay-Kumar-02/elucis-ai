@@ -6,7 +6,6 @@ import pytest
 
 from elucis.modules.evaluation.metrics import (
     binary_scores,
-    cohen_kappa,
     pairwise_scores,
     purity,
     theme_scores,
@@ -37,13 +36,6 @@ def test_pairwise_scores_and_purity() -> None:
     assert s.precision == pytest.approx(0.5)
     assert s.recall == pytest.approx(1 / 3)
     assert purity(truth, predicted) == pytest.approx(3 / 4)  # group 1: 2 of 2; group 2: 1 of 2
-
-
-def test_cohen_kappa() -> None:
-    assert cohen_kappa(["y", "n", "y", "n"], ["y", "n", "y", "n"]) == pytest.approx(1.0)
-    # observed 0.5, expected 0.5 -> 0
-    assert cohen_kappa(["y", "y", "n", "n"], ["y", "n", "y", "n"]) == pytest.approx(0.0)
-    assert cohen_kappa([], []) is None
 
 
 def test_theme_scores_coverage_and_purity_over_labelled_records() -> None:

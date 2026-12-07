@@ -1,6 +1,6 @@
 # Windows development setup
 
-This guide is for the team laptops (Windows 11, NVIDIA GPU). Every step is scripted, safe to re-run and writes a JSON report to `.setup-reports\`. That folder is git-ignored and never contains secrets.
+This guide is for Windows 11 laptops with an NVIDIA GPU. Every step is scripted, safe to re-run and writes a JSON report to `.setup-reports\`. That folder is git-ignored and never contains secrets.
 
 ## 1. Before you start
 
@@ -96,7 +96,7 @@ To rotate database passwords: edit the three URLs in `.env`, then run `30-setup-
 
 ## 7. Moving the project out of OneDrive
 
-Done on the team laptop on 28 Nov 2026 (IMP-39): the project now lives in `C:\dev\elucis-ai`. The same steps work for any copy:
+Done on the development laptop on 28 Nov 2026 (IMP-39): the project now lives in `C:\dev\elucis-ai`. The same steps work for any copy:
 
 1. Stop the API, worker and web app running from the old folder.
 2. `git clone https://github.com/Pranay-Kumar-02/elucis-ai.git C:\dev\elucis-ai`.

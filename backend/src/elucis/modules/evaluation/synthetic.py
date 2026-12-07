@@ -450,11 +450,11 @@ def to_jsonl_row(r: Planned) -> dict[str, object]:
 
 
 TRUTH_COLUMNS = ("record_id", "text", "is_issue", "category", "is_feature_request",
-                 "request_group", "labeller", "notes", "theme")  # fmt: skip
+                 "request_group", "label_source", "notes", "theme")  # fmt: skip
 
 
 def truth_csv(records: list[Planned]) -> str:
-    """Ground truth in the labelling-sheet format (LABELLING_GUIDE.md) plus ``theme``."""
+    """Ground truth in the labels CSV format ``scripts/evaluate.py`` reads, plus ``theme``."""
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
     writer.writerow(TRUTH_COLUMNS)

@@ -1,6 +1,6 @@
 # Code walkthrough: how Elucis AI works, and how to debug it yourself
 
-For the team. Read it with the code open. Every section follows one request or job from start to finish: which function calls which, what goes in and out, which errors can happen, and how to find the cause **with SQL and logs, without asking an AI**.
+For contributors. Read it with the code open. Every section follows one request or job from start to finish: which function calls which, what goes in and out, which errors can happen, and how to find the cause **with SQL and logs, without asking an AI**.
 
 Paths are relative to `backend/src/elucis/` (backend) and `frontend/src/` (frontend).
 
@@ -273,7 +273,7 @@ If they differ only with a filter, check the dates: undated records drop out of 
 ```text
 scripts/tune_clustering.py
   load_run(engine, workspace)        vectors of classified records, request asks (current run)
-  load_labels(csv)                   theme_group / request_group from the labelling sheet
+  load_labels(csv)                   theme_group / request_group from a labels CSV
   split.split_records(labels)        tuning 60% / held-out 40%, fixed hash
   sweep.sweep_themes(...)            every ThemeParams in the grid -> themes.cluster_with
        score(...) on the tuning part: coverage, ARI, purity, pairwise P/R/F1

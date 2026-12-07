@@ -8,7 +8,7 @@ Writes, next to the downloaded split (all under the git-ignored ``data/``):
 
 * ``<split>-import.csv``: ``record_id,review`` to upload in an "Evaluation" workspace
   (map Feedback text = review, Record ID = record_id);
-* ``<split>-labels.csv``: the labelling-sheet format (docs/evaluation/labelling_sheet.csv)
+* ``<split>-labels.csv``: the labels CSV format ``scripts/evaluate.py`` reads,
   derived from the authors' labels. Label 2 is left *unlabelled* for issue and request
   detection, because "privacy-irrelevant" says nothing about other bugs or requests.
 
@@ -34,7 +34,7 @@ LABEL_COLUMNS = [
     "category",
     "is_feature_request",
     "request_group",
-    "labeller",
+    "label_source",
     "notes",
 ]
 
@@ -63,7 +63,7 @@ def main() -> int:
             text, label = row["Review"], row["Label"].strip()
             w_import.writerow([record_id, text])
             entry = dict.fromkeys(LABEL_COLUMNS, "")
-            entry.update(record_id=record_id, text=text, labeller="dataset authors")
+            entry.update(record_id=record_id, text=text, label_source="dataset authors")
             if label == "1":
                 entry.update(is_issue="yes", category="bug_report", is_feature_request="no")
             elif label == "0":

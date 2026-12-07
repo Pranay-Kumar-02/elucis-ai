@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Identity, Index, Integer, Text, Uuid, text
+from sqlalchemy import BigInteger, Identity, Index, Integer, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -79,9 +79,6 @@ class EvaluationItem(StdColumns, Base):
     text_masked: Mapped[str] = mapped_column(Text)
     split: Mapped[str] = mapped_column(Text)
     gold: Mapped[dict[str, Any]] = mapped_column(Json)
-    labeller_a: Mapped[dict[str, Any] | None] = mapped_column(Json)
-    labeller_b: Mapped[dict[str, Any] | None] = mapped_column(Json)
-    adjudicated: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class EvaluationRun(StdColumns, Base):

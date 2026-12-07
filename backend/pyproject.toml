@@ -52,7 +52,7 @@ build-backend = "hatchling.build"
 packages = ["src/elucis"]
 
 [tool.uv]
-# Team members must use a uv new enough to read uv.lock.
+# Contributors must use a uv new enough to read uv.lock.
 required-version = ">=0.9"
 # Supply-chain cooldown: resolve only releases published at least 14 days before the lock
 # was made (also for transitive packages). Move this date forward deliberately when updating.
