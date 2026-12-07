@@ -131,6 +131,8 @@ Jira and connectors are called with timeouts (30 s), retries only for reads, and
 
 ### 8.1 Labelled data process
 
+> **Withdrawn:** the team labelling plan was removed (see IMP-60 in `docs/architecture/FOUNDATION_NOTES.md`). Step 3 and the Cohen's kappa row below are not in use, and `evaluation_items.labeller_a`, `labeller_b` and `adjudicated` were dropped by migration 0015.
+
 1. **Dataset.** A public review or support-ticket dataset whose licence permits use (A-01, B-01); licence recorded in `evaluation_datasets.description`.
 2. **Sample.** At least 300 records (SRS §11.1), stratified by rating and source type, plus seeded cases: duplicates, spam, sarcasm, non-English, PII and prompt-injection strings.
 3. **Labelling.** Two team members label category (SRS taxonomy, which also expresses intent; there is no separate intent label), sentiment, theme group, duplicate group and request group independently, using a written guideline with examples; Cohen's kappa is computed per field; disagreements are adjudicated and recorded.

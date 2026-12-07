@@ -1038,6 +1038,8 @@ Numeric targets are stated only where they follow from a constraint or a determi
 
 ### 11.1 Evaluation data
 
+> **Withdrawn:** the team labelling plan was removed (see IMP-60 in `docs/architecture/FOUNDATION_NOTES.md`). Accuracy is measured on the public Zenodo labels and the synthetic ground truth; reviewed labels come from the Review page.
+
 - A hand-labelled set of at least 300 records drawn from the chosen public dataset, labelled independently by two team members for category, sentiment, theme group and duplicates. Agreement between labellers is measured with Cohen's kappa; disagreements are resolved and documented (team proposal).
 - The set includes seeded cases the brief requires to be handled (SRC-1 §6, question 7): duplicates, spam, sarcasm, non-English text, personal information, and prompt-injection strings.
 - A fixed set of about 30 assistant questions (answerable, unanswerable and adversarial) and a team-produced manual ranking of opportunities for comparison.

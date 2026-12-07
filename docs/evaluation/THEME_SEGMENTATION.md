@@ -1,7 +1,8 @@
 # Theme segmentation (IMP-44): evaluated, not adopted
 
 **Decision (owner, 2 Dec 2026):** keep `THEME_SEGMENTATION` off by default. Revisit after the
-clustering is tuned on the team's labels (IMP-40, [TUNING_REPORT.md](TUNING_REPORT.md)).
+clustering is tuned (IMP-40, [TUNING_REPORT.md](TUNING_REPORT.md)); clustering tuning needs a
+labelled CSV with theme/request group names.
 
 ## What was tried
 

@@ -122,8 +122,8 @@ requests.
   1.0.0.
 - **Flash attention** and **embedding batch size**: measured on 5 Dec 2026, not adopted (next
   section).
-- **Classifier-first routing** (D04) would cut CP-02 calls the most, but it needs the team's
-  labels (IMP-40).
+- **Classifier-first routing** (D04) would cut CP-02 calls the most; it can be improved with reviewed labels from the Review page
+  (IMP-40).
 
 A 10,000-record analysis now finishes in under an hour on this laptop. Getting near 15 minutes
 would need fewer model calls (classifier-first routing) rather than more parallelism. With 4
@@ -356,8 +356,8 @@ trained on, so it is used here for timing only; accuracy is scored on the test p
   cannot be checked on real reviews. On the label-2 validation rows it accepts, it agrees with
   CP-02 on sentiment 96% of the time.
 
-To reconsider: retrain on the team's labels (IMP-40, which cover all categories and
-sentiment on real feedback) with the same script and threshold rule.
+To reconsider: the classifier can be improved with reviewed labels from the Review page (they cover all categories and sentiment
+on real feedback); retrain with the same script and threshold rule (IMP-40).
 
 ### Tried and not kept
 
