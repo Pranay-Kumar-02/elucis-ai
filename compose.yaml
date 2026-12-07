@@ -51,7 +51,8 @@ services:
       ELUCIS_WORKER_PASSWORD: ${ELUCIS_WORKER_PASSWORD:?set ELUCIS_WORKER_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql
-      - ./database/bootstrap/01_roles_and_databases.sql:/docker-entrypoint-initdb.d/01_roles_and_databases.sql:ro
+      - ./database/bootstrap:/bootstrap:ro
+      - ./database/docker-init.sh:/docker-entrypoint-initdb.d/10-elucis-bootstrap.sh:ro
     healthcheck:
       # Over TCP: the temporary server that runs the bootstrap script listens on the socket only.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d elucis_dev"]
