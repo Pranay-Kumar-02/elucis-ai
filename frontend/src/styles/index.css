@@ -33,7 +33,7 @@
   --rail-raised: #134a53;
   --rail-border: #1b5560;
   --rail-text: #cfe3e6;
-  --rail-muted: #86a9af;
+  --rail-muted: #9bb9be;
   --signal: #5cc6d2;
   /* Status dots on the rail: bright enough for the dark rail in both modes. */
   --rail-ok: #45c08a;
@@ -93,7 +93,7 @@
   --rail-raised: #123e47;
   --rail-border: #2a5a64;
   --rail-text: #cfe3e6;
-  --rail-muted: #86a9af;
+  --rail-muted: #9bb9be;
   --signal: #5cc6d2;
   --marigold: #f2c14e;
   --highlight: #5a4512;

@@ -129,6 +129,13 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-svh">
+      {/* Keyboard users skip the navigation; hidden until it has focus. */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-ink focus:shadow-md focus:outline-2 focus:outline-ring"
+      >
+        Skip to main content
+      </a>
       <Sidebar className="sticky top-0 hidden h-svh md:flex" />
       {menuOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
@@ -176,7 +183,11 @@ export function AppShell() {
           </div>
         </header>
         <AiRuntimeBanner />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 md:px-10 md:py-10">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none md:px-10 md:py-10"
+        >
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>
