@@ -23,6 +23,7 @@ from elucis.db.models import (
     SourceFile,
     Theme,
     ThemeMembership,
+    ThemeRunStats,
 )
 from elucis.modules.feedback.schemas import RecordDetailOut, RecordOut
 from elucis.modules.identity.context import WorkspaceContext
@@ -33,6 +34,12 @@ from elucis.modules.review.service import newest_label
 def customer_ref(key: bytes | None) -> str | None:
     """A short, stable reference to a customer: 8 hex digits of the keyed hash (never the ID)."""
     return f"C-{key.hex()[:8]}" if key else None
+
+
+def cited_phrase(text: str | None, phrase: str | None) -> str | None:
+    """The phrase the theme name cited from this record (CP-03, IMP-46), only while it is still
+    an exact part of the masked text: a highlight is never invented."""
+    return phrase if text and phrase and phrase in text else None
 
 
 def record_detail(
@@ -56,6 +63,7 @@ def record_detail(
 
     run = _run(db, ws, run_id)
     cls = theme = request = None
+    phrase: str | None = None
     if run is not None:
         cls = db.execute(
             select(RecordClassification).where(
@@ -76,6 +84,15 @@ def record_detail(
                 ThemeMembership.record_id == record_id,
             )
         ).first()
+        if theme is not None:
+            phrases = db.execute(
+                select(ThemeRunStats.cited_phrases).where(
+                    ThemeRunStats.workspace_id == ws,
+                    ThemeRunStats.analysis_run_id == run.id,
+                    ThemeRunStats.theme_id == theme.id,
+                )
+            ).scalar_one_or_none()
+            phrase = cited_phrase(record.processed_text, (phrases or {}).get(str(record.id)))
         request = db.execute(
             select(AggregatedRequest.id, AggregatedRequest.title)
             .join(
@@ -109,6 +126,7 @@ def record_detail(
         confidence=cls.confidence if cls else None,
         theme_id=theme.id if theme else None,
         theme_name=theme.name if theme else None,
+        cited_phrase=phrase,
         request_id=request.id if request else None,
         request_title=request.title if request else None,
         analysable=record.analysable,

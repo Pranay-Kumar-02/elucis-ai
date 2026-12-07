@@ -1,6 +1,7 @@
 """API-27 response (D09 §4 RecordDetailOut). Masked text by default; the original text only
 for Owners (A-22). ``theme_name``, ``request_title``, ``source_record_id`` and
-``source_filename`` are additions for the evidence drawer (IMP-43, proposed for D09)."""
+``source_filename`` are additions for the evidence drawer (IMP-43, proposed for D09), and
+``cited_phrase`` too (IMP-69, proposed for D09)."""
 
 from __future__ import annotations
 
@@ -51,6 +52,11 @@ class RecordDetailOut(BaseModel):
     )
     theme_id: uuid.UUID | None
     theme_name: str | None
+    cited_phrase: str | None = Field(
+        default=None,
+        description="The words of this record the theme's name cites (CP-03), an exact part of "
+        "processed_text; null when the theme name did not cite this record",
+    )
     request_id: uuid.UUID | None
     request_title: str | None
     # Flags and provenance.

@@ -10,8 +10,8 @@ const MAX_HIGHLIGHT_SHARE = 0.8;
  * at least 80% of its characters is not marked either.
  */
 export function withHighlight(text: string, phrase?: string | null): ReactNode {
-  const at = phrase ? text.toLowerCase().indexOf(phrase.toLowerCase()) : -1;
-  if (!phrase || at < 0 || phrase.length >= MAX_HIGHLIGHT_SHARE * text.length) return text;
+  if (!phrase || !canHighlight(text, phrase)) return text;
+  const at = text.toLowerCase().indexOf(phrase.toLowerCase());
   return (
     <>
       {text.slice(0, at)}
@@ -19,4 +19,11 @@ export function withHighlight(text: string, phrase?: string | null): ReactNode {
       {text.slice(at + phrase.length)}
     </>
   );
+}
+
+/** Whether `withHighlight` would mark `phrase` in `text`, so a caption can say so honestly. */
+export function canHighlight(text: string, phrase?: string | null): boolean {
+  if (!phrase) return false;
+  const at = text.toLowerCase().indexOf(phrase.toLowerCase());
+  return at >= 0 && phrase.length < MAX_HIGHLIGHT_SHARE * text.length;
 }
