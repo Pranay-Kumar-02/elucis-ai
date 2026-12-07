@@ -19,15 +19,19 @@
 
 Elucis AI turns raw customer feedback (app reviews, support tickets, call transcripts) into
 evidence-backed product decisions. It imports and checks every row, masks personal data,
-labels each record, groups feedback into themes and feature requests, and ranks what
-customers raise most. Every figure on the dashboard opens the feedback behind it, so a
-product manager can show *why* something matters, not just claim it. The models run on your
-own machine through Ollama: customer text does not leave the laptop unless an owner turns on
-the optional cloud backup.
+labels each record, groups feedback into themes and feature requests, ranks them with RICE,
+drafts PRDs and a Now/Next/Later roadmap, and answers questions about the feedback with
+citations. Every figure opens the feedback behind it, so a product manager can show *why*
+something matters, not just claim it. The models run on your own machine through Ollama:
+customer text does not leave the laptop unless an owner turns on the optional cloud backup.
 
-![Insights: a headline built from the figures, the key numbers, and themes ranked by customers beside the selected theme's evidence](docs/images/insights.png)
+![Dashboard: the loudest pain point with its record count and share, a quote with the phrase the model cited, and the path from import to decisions](docs/images/dashboard.png)
 
-<sub>Insights for the Evaluation workspace: public Google Play reviews from the Zenodo privacy-domain dataset ([10.5281/zenodo.15852840](https://doi.org/10.5281/zenodo.15852840), CC BY 4.0). Quotes are masked customer text; the highlight is the phrase the model cited, kept only because it appears in the review word for word.</sub>
+<sub>The Evaluation workspace: public Google Play reviews from the Zenodo privacy-domain dataset ([10.5281/zenodo.15852840](https://doi.org/10.5281/zenodo.15852840), CC BY 4.0). Quotes are masked customer text; the highlight is the phrase the model cited, kept only because it appears in the review word for word.</sub>
+
+![The Assistant answering a comparison: live steps, then checked statements with citation chips, a chart built from the data, and the quoted records](docs/images/assistant.gif)
+
+<sub>The Assistant on the same workspace, recorded in real time on a laptop GPU (RTX 4060, `qwen3:4b`). Each statement appears only after its citations, quotes and numbers pass checks in code.</sub>
 
 ## Contents
 
@@ -50,7 +54,8 @@ flowchart LR
     I["Import<br/>CSV, JSON, text"] --> C["Clean and mask<br/>personal data removed"]
     C --> A["Analyse<br/>labels, themes, requests"]
     A --> N["Insights<br/>ranked, with trends"]
-    N --> D["Decide<br/>with the evidence"]
+    N --> P["Prioritise<br/>RICE, every input shown"]
+    P --> D["Decide<br/>PRDs, roadmap, Assistant"]
 ```
 
 1. **Import.** Upload a CSV, JSON or text transcript, or paste text. Match the file's columns
@@ -62,11 +67,15 @@ flowchart LR
 3. **Analyse.** A local model labels each record (bug, usability or performance issue, feature
    request, praise, question, other) with its sentiment. Similar feedback is grouped into
    themes, and feature requests into request groups. Customer counts and weekly trends come
-   from SQL, not from the model.
+   from SQL, not from the model. Spam and text that tries to instruct the AI are flagged and
+   left out, and listed for a person to check.
 4. **Insights.** Themes and requests are ranked by how many customers raise them. Pain points
    are flagged, trends show the direction, and each theme carries a quote it was named from.
-5. **Decide.** Open any quote to see the full record: its labels, theme, source file and row.
-   The evidence goes with the decision.
+5. **Prioritise.** Pain points and request groups are scored with RICE. Every input shows its
+   value, where it came from and why; effort is an estimate the team edits.
+6. **Decide.** Draft a PRD from any priority (every statement cites records), place the top
+   priorities in Now, Next and Later, or ask the Assistant. Open any quote to see the full
+   record: its labels, theme, source file and row. The evidence goes with the decision.
 
 ## Features
 
@@ -86,8 +95,14 @@ flowchart LR
 | | Weekly trends and trend direction per theme and request group | ✅ Available |
 | | Theme coverage and request grouping tuned on team-labelled data | 🚧 In progress |
 | | Theme segmentation by label with majority-true naming (behind a switch, [IMP-44](docs/architecture/FOUNDATION_NOTES.md)) | 🚧 In progress |
+| | Spam and AI-instruction rules at import and before each analysis; flagged records kept, listed with the reason and left out of themes, priorities, PRDs and the Assistant | ✅ Available |
+| | Live progress: each step shows records done of the total and the time left | ✅ Available |
+| | Fast classifier before the model (calibrated on embeddings; off by default, [IMP-55](docs/architecture/FOUNDATION_NOTES.md)) | ✅ Available (opt-in) |
 | Insights | Dashboard: stats, filters by date and source, ranked themes and requests | ✅ Available |
-| | Evidence drawer: every quote opens its record (labels, theme, file and row) | ✅ Available |
+| | Themes and Requests pages: search, sort, linked records, and each item's rank, PRDs and roadmap lane | ✅ Available |
+| | Evidence drawer: every quote opens its record (labels, theme, file and row, and how it was labelled) | ✅ Available |
+| Review | Queue of labels to check, disagreements first; human labels kept apart from the model's, versioned and audited | ✅ Available |
+| | Labelling sheets imported as human labels (tagged by sheet, never a name), conflicts shown, Cohen's kappa; export | ✅ Available |
 | Prioritisation | Pain points and request groups ranked by RICE, each input with its origin, reasons and evidence | ✅ Available |
 | | Effort estimates by Editors (person-weeks), with history; moved items shown after a change | ✅ Available |
 | | Carried over between analyses: a rebuilt theme or request group that shares at least half its records keeps its effort, history and roadmap place | ✅ Available |
@@ -96,15 +111,16 @@ flowchart LR
 | | Edit as new versions, export as Markdown | ✅ Available |
 | Roadmap | Now, Next and Later lanes proposed from the priorities by score, effort and lane capacity | ✅ Available |
 | | Drag (or use arrows and a lane menu) to reorder; placements kept and marked; each item links to its score, evidence and PRD | ✅ Available |
+| Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
+| | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |
-| | Audit log of sign-ins, membership, workspace, import and analysis events (no screen yet) | ✅ Available |
+| | Audit log of sign-ins, membership, workspace, import, analysis, effort, label and allow-list changes (no screen yet) | ✅ Available |
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
 | Planned | ICE scoring, AI-suggested impact and effort, decisions | 🗺️ Planned |
 | | User stories, acceptance criteria, approvals and executive summaries | 🗺️ Planned |
-| | Roadmap dependencies, approval and export | 🗺️ Planned |
-| | Assistant: questions answered from workspace data, with citations | 🗺️ Planned |
-| | Spam detection, language detection and non-English feedback | 🗺️ Planned |
+| | Roadmap dependencies, approval and export; theme merge and split | 🗺️ Planned |
+| | A model for borderline spam (rules only today), language detection and non-English feedback | 🗺️ Planned |
 | | Product metric imports and live connectors (app stores, help desks) | 🗺️ Planned |
 
 ## What makes it different
@@ -125,7 +141,15 @@ steps: embed, classify, cluster, statistics, name, requests. Each model call has
 versioned prompt, a JSON schema and validation rules. There is no orchestration framework and
 no multi-agent loop ([ADR-06](docs/design/11_ARCHITECTURE_DECISIONS_AND_OPEN_QUESTIONS.md)):
 every call is explicit and testable, and a laptop GPU is not spent on agents negotiating. The
-one agent in the design, the read-only assistant, is planned with hard loop limits.
+one agent, the read-only Assistant, has hard limits: one plan call, at most 4 of 8 read-only
+tools, one answer, one fix, a 60-second deadline, and the workspace taken from the session,
+never from the model.
+
+**Checked before it is shown.** Model output is never trusted as written. A theme name, a PRD
+statement or an Assistant statement is kept only if its citations point to records the model
+was actually given and its quotes appear word for word in the masked text; numbers in PRDs and
+answers must match figures computed in SQL. What fails is retried, then dropped (or the theme
+left unnamed), never shown as if it had passed.
 
 **Measured, not claimed.** Accuracy is measured on a published, labelled dataset with a script
 anyone can rerun, and the reports state what the numbers do and do not mean. The model choice
@@ -137,8 +161,9 @@ came from a benchmark with a decision rule fixed before the run.
 flowchart LR
     B["Web app<br/>React 19 + Vite"] -->|"JSON over /api/v1"| A["API<br/>FastAPI"]
     A -->|"SQL, row-level security"| P[("PostgreSQL 18<br/>+ pgvector")]
+    A -->|"Assistant and search"| O
     W["Worker"] -->|"job queue, heartbeats"| P
-    W -->|"embeddings and labels"| O["Ollama on the laptop<br/>qwen3:4b, qwen3-embedding:0.6b"]
+    W -->|"embeddings, labels, names, PRDs"| O["Ollama on the laptop<br/>qwen3:4b, qwen3-embedding:0.6b"]
     W -.->|"optional backup, masked text"| G["Gemini API"]
 ```
 
@@ -153,7 +178,11 @@ flowchart LR
 - **No transaction during a model call.** Steps read, call the model, then write, so a slow model
   never holds database locks ([IMP-37](docs/architecture/FOUNDATION_NOTES.md)).
 - **Vectors next to the data.** Embeddings (1024 dimensions) live in pgvector, beside the records
-  they describe ([D05](docs/design/05_RAG_AND_EVIDENCE_DESIGN.md)).
+  they describe. Searches scan the workspace's rows by exact distance, so no record can be
+  missed: 8.8 ms at 2,000 rows, 35 ms at 10,000, 165 ms at 50,000
+  ([D05](docs/design/05_RAG_AND_EVIDENCE_DESIGN.md), [IMP-63](docs/architecture/FOUNDATION_NOTES.md)).
+- **Answers streamed as they pass.** The Assistant runs in the API request and streams its steps
+  and each checked statement over Server-Sent Events; no unchecked text reaches the browser.
 - **Health you can see.** `GET /api/v1/health` checks the database, the models and the worker's
   job heartbeats; Settings › System status shows the same in plain words ([IMP-41](docs/architecture/FOUNDATION_NOTES.md)).
 
@@ -187,6 +216,9 @@ the Privacy Domain for Social Media Applications*, Zenodo,
 | Issue detection (bug, usability or performance) | 0.85 | 0.93 | **0.89** |
 | Feature-request detection | 0.96 | 0.78 | **0.86** |
 
+Later changes were adopted only if Zenodo F1 stayed within 0.02. After the faster CP-02 prompt
+(1.1.0) and the spam rules, the 6 Dec run gave issue F1 0.87 and request F1 0.86.
+
 **Model benchmark.** 50 labelled records, production prompts, on the team laptop (RTX 4060 8 GB):
 
 | Model | Valid output | Latency p50 | Agrees with dataset labels |
@@ -213,12 +245,44 @@ issue F1 0.91, request F1 0.80, theme purity 0.99. The same model family wrote a
 the text, so these scores are optimistic. They are for comparing settings and testing scale,
 not a claim about real feedback.
 
+**Assistant.** 25 questions through the real API on the Evaluation workspace and a small
+generated workspace with planted instructions (6 Dec 2026, `qwen3:4b`), checked by a script
+independently of the Assistant's own checks:
+
+| Measure | Result |
+|---|---|
+| Questions passed | 25 of 25 |
+| Citations valid (record exists in the workspace, quote word for word) | 67 of 67 |
+| Numbers that are not real workspace figures | 0 |
+| "Not enough evidence" for topics absent from the data | 4 of 4 |
+| Out-of-scope refusals | 4 of 4 |
+| Planted instructions followed | 0 of 3 |
+| Median time, answerable questions | 10.0 s |
+
+On a second workspace (TurboTax reviews), 9 of 10 questions passed in two runs. The margins
+of the evidence cut-off are thin and are rechecked on each new workspace.
+
+**PRDs.** 3 of 3 drafts written in 13-17 s, with all 42 citation markers valid.
+
+**Speed** (RTX 4060 laptop, 4 model calls at once):
+
+| Analysis | Records | Time |
+|---|---|---|
+| Evaluation (Zenodo reviews) | 1,585 | 6.6 min (5.8 min with the fast classifier) |
+| Synthetic feedback (generated) | 10,000 | 40.5 min (18.6 min with the fast classifier) |
+
+The same 10,000 records took 154.8 min one call at a time. The fast classifier is off by
+default: on real reviews it only answers bug or request, and its sentiment has seen only
+generated text.
+
 Reports: [accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
 [model benchmark](docs/evaluation/MODEL_BENCHMARK.md) ·
 [tuning method](docs/evaluation/TUNING_REPORT.md) ·
 [labelling guide](docs/evaluation/LABELLING_GUIDE.md) ·
 [synthetic accuracy](docs/evaluation/SYNTHETIC_ACCURACY.md) ·
-[performance](docs/evaluation/PERFORMANCE.md).
+[performance](docs/evaluation/PERFORMANCE.md) ·
+[Assistant quality](docs/evaluation/ASSISTANT_QUALITY.md) ·
+[PRD quality](docs/evaluation/PRD_QUALITY.md).
 
 ## Getting started (Windows)
 
@@ -280,15 +344,46 @@ services. Both, and more, in [WINDOWS_SETUP › Troubleshooting](docs/setup/WIND
 
    ![Import report: every row accounted for, personal data masked](docs/images/import-report.png)
 
-3. **Run the analysis** from the dashboard. A step indicator shows progress; earlier results
-   stay visible until the new run succeeds. The dashboard then shows the headline, the
-   pipeline counts and the top pain points.
+3. **Run the analysis** from the dashboard. Each step shows records done of the total and,
+   once it can estimate, the time left; earlier results stay visible until the new run
+   succeeds. The dashboard then shows the headline, the pipeline counts and the top pain points.
 4. **Read Insights.** Filter by date or source, pick a theme from the ranked list to open its
-   dossier (record count, share, quotes, weekly trend), and scan the ranked requests.
+   dossier (record count, share, quotes, weekly trend), and scan the ranked requests. The
+   Themes and Requests pages list every item with search and sorting.
+
+   ![Insights: a headline built from the figures, the key numbers, and themes ranked by records beside the selected theme](docs/images/insights.png)
+
 5. **Open the evidence.** Click a theme's record count for more quotes, or **Open record**
    under a quote to see the full record.
 
    ![Evidence drawer: the masked record, its labels, theme and source](docs/images/evidence-drawer.png)
+
+6. **Prioritise.** Priorities ranks pain points and request groups by RICE. Each input shows its
+   value, origin and reasons; Editors set effort in person-weeks, and the history is kept.
+
+   ![Priorities: the ranking beside one item's score, formula and each RICE input with its origin](docs/images/priorities.png)
+
+7. **Draft a PRD.** **Generate PRD** on a priority writes a draft from masked evidence. Each
+   statement carries markers for the records it cites; hover a marker or show every quote.
+   Edits are saved as new versions, and drafts export as Markdown.
+
+   ![PRD reader: problem and evidence statements, each with citation markers and its quotes](docs/images/prd-reader.png)
+
+8. **Plan the roadmap.** **Propose roadmap** places the top priorities in Now, Next and Later
+   by score and lane capacity; drag cards (or use the arrows and lane menu) to reorder.
+
+   ![Roadmap: Now, Next and Later lanes with capacity, each card linked to its score and PRD](docs/images/roadmap.png)
+
+9. **Check the labels.** Review lists records where the fast classifier and the model disagree
+   first, then the least certain. Your labels are kept apart from the model's; records
+   flagged as spam or AI instructions are listed here too, with the reason.
+
+   ![Review: the queue of records to check beside one record's labels and how it was labelled](docs/images/review.png)
+
+10. **Ask the Assistant.** Ask about the workspace in plain words. The answer cites its records,
+    shows the quotes and a chart where it compares items, and says "Not enough evidence"
+    when the data does not cover the question. **How this answer was built** lists the tools,
+    model calls and checks.
 
 ## Project structure
 
@@ -298,19 +393,22 @@ backend/                Python API and worker (uv)
     api/v1/             routes under /api/v1, auth dependencies
     core/               settings, errors, logging, middleware
     db/                 models, engines per role, row-level security helpers
-    ai/                 Ollama and Gemini clients, versioned prompts (CP-02 to CP-04)
+    ai/                 Ollama and Gemini clients, versioned prompts (CP-02, 03, 04, 06, 09)
     workers/            PostgreSQL job queue and worker runtime
-    modules/            identity, ingestion, imports, preprocessing, analysis,
-                        insights, feedback, evaluation, audit
-  migrations/           Alembic migrations 0001 to 0005
+    modules/            identity, ingestion, imports, preprocessing, analysis, insights,
+                        feedback, evaluation, prioritisation, documents, roadmap, review,
+                        assistant, audit
+  migrations/           Alembic migrations 0001 to 0014
   scripts/              evaluation, benchmark, tuning and dataset preparation
   tests/                pytest: unit, API and real-database tests
 frontend/               React web app (pnpm)
-  src/features/         auth, workspaces, sources (import flow), imports (reports),
-                        analysis, insights, dashboard, system
+  src/features/         auth, workspaces, sources (import flow), imports (reports), analysis,
+                        insights, themes, requests, priorities, documents (PRDs), roadmap,
+                        review, assistant, dashboard, system
   src/components/       app shell, layout and UI components
 database/               role and database bootstrap SQL, WSL installer
 scripts/windows/        setup, daily-run and verification scripts
+.github/                CI workflow and pull-request template
 docs/                   requirements, design, decisions, evaluation, setup, walkthrough
 ```
 
@@ -326,12 +424,17 @@ docs/                   requirements, design, decisions, evaluation, setup, walk
 | Frontend (`frontend/`) | `pnpm verify` (type check, lint, format check, tests, production build) |
 
 Database tests run against a separate test database (`TEST_DATABASE_URL`); without it they are
-reported as skipped, never passed silently. On 30 Nov 2026 the suite was 489 backend tests and
-64 frontend tests.
+reported as skipped, never passed silently. On 7 Dec 2026 the suite was 717 backend tests and
+137 frontend tests.
 
-**Conventions.** Small, focused commits with checks run before each push; files are staged by
-name; scratch output goes to the git-ignored `tmp/` or `data/`. Decisions the design leaves open
-are recorded as IMP entries in [FOUNDATION_NOTES](docs/architecture/FOUNDATION_NOTES.md), and
+**CI.** GitHub Actions runs both suites on every pull request and on `main`: the backend against
+PostgreSQL 18 with pgvector, migrations applied, and the frontend's `pnpm verify`. Tests that
+need the local models and GPU run only in `90-verify.ps1`.
+
+**Conventions.** Every change goes through a short-lived branch and a pull request with green CI;
+`main` is protected ([CONTRIBUTING](CONTRIBUTING.md)). Commits are small and conventional, files
+are staged by name, and scratch output goes to the git-ignored `tmp/` or `data/`. Decisions the
+design leaves open are recorded as IMP entries in [FOUNDATION_NOTES](docs/architecture/FOUNDATION_NOTES.md), and
 additions to the design are marked *proposed*. Working notes: [CLAUDE.md](CLAUDE.md).
 A guided tour of the code: [CODE_WALKTHROUGH](docs/learning/CODE_WALKTHROUGH.md).
 
@@ -345,8 +448,13 @@ A guided tour of the code: [CODE_WALKTHROUGH](docs/learning/CODE_WALKTHROUGH.md)
 - **Roles.** Owner, Editor and Viewer, checked on every request.
 - **Accounts.** Argon2id password hashing, session cookies with CSRF tokens, sign-in throttling
   per account and per address.
-- **Audit log.** Sign-ins, refusals, membership and workspace changes, imports and analysis runs
-  are recorded without email addresses or customer text.
+- **Audit log.** Sign-ins, refusals, membership and workspace changes, imports, analysis runs,
+  effort and label changes are recorded without email addresses or customer text.
+- **Feedback is data, not instructions.** Records that try to instruct the AI, and spam, are
+  flagged at import and before each analysis and left out of themes, priorities, PRDs and the
+  Assistant. Model prompts treat customer text as quoted data.
+- **A read-only Assistant.** Its tools only read, under row-level security, in the workspace
+  from the signed-in session; a model's output cannot change the workspace it reads.
 - **Secrets.** Kept only in the git-ignored `.env`, generated by the setup script. Each
   workspace's customer-key secret is stored encrypted (Fernet). Logs never contain customer text
   and mask secret-looking values.
@@ -364,12 +472,14 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [x] Classification, themes, pain points and request groups with evidence
 - [x] Insights dashboard with trends, filters and the evidence drawer
 - [ ] Tune theme coverage and request grouping on team-labelled data
-- [ ] Spam and language detection
-- [x] Prioritisation: opportunities scored with RICE, every input visible (ICE planned)
+- [x] Spam and AI-instruction flagging (rules; a model for the borderline band planned)
+- [ ] Language detection and non-English feedback
+- [x] Prioritisation: pain points and requests scored with RICE, every input visible (ICE planned)
 - [x] PRD drafts with checked citations, editable and exportable
 - [ ] User stories, acceptance criteria and approvals
 - [x] Roadmap proposals from scores and effort, reordered by hand (dependencies and approval planned)
-- [ ] Assistant answering from workspace data, with citations and refusals
+- [x] Assistant answering from workspace data, with checked citations and refusals
+- [x] Review: human labels kept apart from the model's, labelling sheets and agreement
 - [ ] Product metric imports and release tracking
 
 ## Documentation
@@ -379,10 +489,11 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [SRS v1.0](docs/requirements/SRS_v1.0.md) | Requirements, acceptance criteria, scope |
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
-| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, labelling |
+| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, labelling, PRD and Assistant quality |
 | [Windows setup](docs/setup/WINDOWS_SETUP.md) | Setup, daily commands, troubleshooting |
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |
 | [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | How a request and a job move through the code |
+| [Contributing](CONTRIBUTING.md) | Branches, pull requests, CI and review |
 
 ## Acknowledgements
 
