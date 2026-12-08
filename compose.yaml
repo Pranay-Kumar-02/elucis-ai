@@ -1,0 +1,101 @@
+# Elucis AI in containers: PostgreSQL with pgvector, migrations, the API, the worker and the web
+# app, started with one command. Ollama stays on the host (it needs the GPU) and is reached at
+# host.docker.internal. Settings come from .env (copy .env.example); nothing secret is in here.
+#
+#   docker compose up --build        then open http://localhost:8080
+#
+# The database lives in the "pgdata" volume and uploaded files in "uploads";
+# `docker compose down` keeps both.
+name: elucis
+
+x-backend: &backend
+  build: ./backend
+  image: elucis-backend:local
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - uploads:/data/uploads
+  environment:
+    APP_ENV: development
+    ENABLE_DEV_ENDPOINTS: "true"
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    LOG_FORMAT: json
+    API_CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+    DATABASE_URL: postgresql://app_api:${ELUCIS_API_PASSWORD:?set ELUCIS_API_PASSWORD in .env}@db:5432/elucis_dev
+    DATABASE_WORKER_URL: postgresql://app_worker:${ELUCIS_WORKER_PASSWORD:?set ELUCIS_WORKER_PASSWORD in .env}@db:5432/elucis_dev
+    DATABASE_MIGRATION_URL: postgresql://app_owner:${ELUCIS_OWNER_PASSWORD:?set ELUCIS_OWNER_PASSWORD in .env}@db:5432/elucis_dev
+    OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3:4b}
+    OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
+    OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-4096}
+    EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-1024}
+    ANALYSIS_CONCURRENCY: ${ANALYSIS_CONCURRENCY:-4}
+    FAST_CLASSIFIER: "false"
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+    SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+    APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?set APP_ENCRYPTION_KEY in .env}
+    CUSTOMER_KEY_SECRET: ${CUSTOMER_KEY_SECRET:?set CUSTOMER_KEY_SECRET in .env}
+    UPLOAD_DIR: /data/uploads
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Read by database/bootstrap/01_roles_and_databases.sql on first start only.
+      ELUCIS_OWNER_PASSWORD: ${ELUCIS_OWNER_PASSWORD:?set ELUCIS_OWNER_PASSWORD in .env}
+      ELUCIS_API_PASSWORD: ${ELUCIS_API_PASSWORD:?set ELUCIS_API_PASSWORD in .env}
+      ELUCIS_WORKER_PASSWORD: ${ELUCIS_WORKER_PASSWORD:?set ELUCIS_WORKER_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./database/bootstrap:/bootstrap:ro
+      - ./database/docker-init.sh:/docker-entrypoint-initdb.d/10-elucis-bootstrap.sh:ro
+    healthcheck:
+      # Over TCP: the temporary server that runs the bootstrap script listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d elucis_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *backend
+    command: ["elucis-worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build: ./frontend
+    image: elucis-web:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:
