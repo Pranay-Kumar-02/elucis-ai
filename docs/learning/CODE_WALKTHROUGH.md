@@ -4,6 +4,43 @@ For contributors. Read it with the code open. Every section follows one request 
 
 Paths are relative to `backend/src/elucis/` (backend) and `frontend/src/` (frontend).
 
+## Folder map
+
+Top level:
+
+- `backend/`: the Python API and worker (FastAPI, SQLAlchemy, uv). One package, `elucis`, starts as two processes: the API (`uvicorn`) and the worker (`elucis-worker`).
+- `frontend/`: the React web app (Vite, TypeScript, pnpm). In development it proxies `/api` to the API on port 8000.
+- `database/`: one-time PostgreSQL setup, run before any migration. `bootstrap/` creates the roles (`app_owner`, `app_api`, `app_worker`), the databases and the pgvector extension. `wsl/` installs PostgreSQL in WSL.
+- `scripts/windows/`: PowerShell scripts for setup (`00`–`40`), daily use (`dev-db`, `dev-api`, `dev-worker`, `dev-web`, `run-local`) and checks (`90-verify`).
+- `docs/`: requirements (`requirements/`), design D00–D12 (`design/`), decisions and the technical design (`architecture/`), measurements (`evaluation/`), setup (`setup/`), this guide (`learning/`) and README screenshots (`images/`).
+- `.github/`: CI (`workflows/ci.yml`: Backend and Frontend jobs on every pull request) and the PR template.
+- `data/`, `tmp/`: git-ignored. `data/` holds uploaded files and local evaluation inputs; `tmp/` holds scratch output. Never commit either.
+
+Backend (`backend/`):
+
+- `src/elucis/main.py`: builds the FastAPI app and mounts every module router under `/api/v1`.
+- `src/elucis/core/`: settings from the environment (`config.py`), the error envelope, logging and middleware. Everything else imports from here.
+- `src/elucis/db/`: SQLAlchemy models (`models/`, one file per area, matching D07), engines per role and the RLS helper `workspace_scope` that binds a transaction to a workspace (`engine.py`).
+- `src/elucis/api/`: shared route plumbing: one database transaction per request, the session cookie, CSRF, workspace access and role checks (`auth.py`), pagination.
+- `src/elucis/modules/`: the features, one folder each (`router.py` for HTTP, `service.py` for logic, `schemas.py` for Pydantic types). Sections 2–14 below follow them.
+- `src/elucis/ai/`: the Ollama and Gemini clients and the versioned prompts with their output schemas (`prompts.py`). Modules call models only through these.
+- `src/elucis/workers/`: the worker process. `queue.py` is the PostgreSQL job queue, `runtime.py` claims jobs and runs the heartbeat, and `main.py` maps job types to handlers in `modules/`.
+- `src/elucis/security/`: password hashing, encryption of workspace secrets (Fernet), session tokens.
+- `migrations/`: Alembic migrations, `versions/0001`–`0015`. A migration is a numbered Python file that changes the database schema one step (tables, columns, RLS policies, grants), with an `upgrade` and a `downgrade`. `uv run alembic upgrade head` applies the missing ones in order, connected as `app_owner` (`DATABASE_MIGRATION_URL`). The API and worker roles cannot change the schema.
+- `tests/`: pytest. Database tests run as the real roles on `elucis_test`, in a throwaway schema per session. `fakes.py` replaces the models so no GPU is needed.
+- `scripts/`: dev and evaluation tools run by hand (`evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `evaluate_assistant.py` and others). The app never imports them.
+
+**How the worker reaches the database.** It reads the same settings as the API and connects as the `app_worker` role (`DATABASE_WORKER_URL`, falling back to `DATABASE_URL`) through `db/engine.get_engine("worker")`. It talks to the API only through the database. The API inserts a row in `jobs`. The worker polls `jobs` every 2 s and claims one row with `FOR UPDATE SKIP LOCKED`. It binds each transaction to the job's workspace, so RLS applies to it as it does to the API, then writes results and progress back to the same tables the API reads (§3).
+
+Frontend (`frontend/src/`):
+
+- `app/`: the route table (`routes.tsx`), providers and the TanStack Query client.
+- `features/`: one folder per screen or area (`priorities`, `documents`, `roadmap`, `assistant`, …), each with its page components and `queries.ts`.
+- `lib/api/`: the only way to call the backend: `client.ts` (CSRF header, error envelope → `ApiError`), `endpoints.ts`, and `types.ts`, which mirror the backend schemas.
+- `components/`: shared UI: `ui/` (buttons, inputs, tables), `layout/` (app shell, navigation, empty and error states), `evidence/` (quote cards, highlighting), `brand/`.
+- `config/product.ts`: the product name, the only place it is set on the frontend.
+- `test/`: test setup and helpers, including the guard that keeps internal labels out of the UI.
+
 For the design reasons behind each part (why HDBSCAN, why RLS, why a bounded Assistant), read [TECHNICAL_DESIGN.md](../architecture/TECHNICAL_DESIGN.md) first.
 
 ---
