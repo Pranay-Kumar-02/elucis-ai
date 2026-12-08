@@ -29,16 +29,24 @@ Follow the SRS and design. Do not silently change a design decision or the stack
 - Ask before installing system-level software. Do not assume Docker exists.
 - Keep approved package versions. Dependency cooldown: releases at least 14 days old (`exclude-newer` in uv, `minimumReleaseAge` in pnpm).
 
-## Workflow (since 7 Dec 2026, owner's instruction)
+## Workflow (since 8 Dec 2026, owner's instruction)
 
-`main` is protected: it changes only by merged pull requests with green CI. Details in `CONTRIBUTING.md`.
+Branch flow: feature branches → `develop` → `staging` → `main`. All three long-lived branches are protected (PR required, `Backend` and `Frontend` checks green, branch up to date, no force-push or deletion, admins included). `develop` is the default branch. Details in `CONTRIBUTING.md`.
 
-- Branch from an up-to-date `main` as `type/area-short-description` (`feat/ai-…`, `fix/ui-…`, `chore/infra-…`); conventional commits, small and frequent.
-- Before the pull request: the relevant checks pass locally, plus `90-verify.ps1` for any backend change. Bring a branch up to date with a merge from `main`, never a rebase of pushed commits.
+```text
+feature ──PR──▶ develop ──release PR──▶ staging ──release PR──▶ main ──tag v0.x.0
+                   ▲   (regression + smoke)                      │
+                   └──────────────── back-merge PR ──────────────┘
+```
+
+- Branch from an up-to-date `develop` as `type/area-short-description` (`feat/ai-…`, `fix/ui-…`, `chore/infra-…`); conventional commits, small and frequent. PRs target `develop`.
+- Before the pull request: the relevant checks pass locally, plus `90-verify.ps1` for any backend change. Bring a branch up to date with a merge from `develop`, never a rebase of pushed commits.
 - `gh pr create` with the template filled in and labels: one or more `area:` (ai, backend, frontend, ui-ux, data, security, docs, infra) and one `type:` (feat, fix, perf, refactor, test, chore).
 - Wait for CI (`Backend`, `Frontend` in `.github/workflows/ci.yml`; tests marked `ollama` run only locally). Fix on the branch with new commits.
-- Merge with a merge commit or rebase merge, never squash; delete the branch afterwards. Self-merge is allowed once CI is green, except pull requests with a migration, a security/RLS/masking change or a design-decision change: label those `needs-owner-review` and wait for the owner.
-- Never push directly to `main`, never force-push, never merge with failing checks. One pull request per logical change.
+- Merge commits only (squash and rebase merges are off in the repository settings); delete the feature branch afterwards. Self-merge is allowed once CI is green, except pull requests with a migration, a security/RLS/masking change or a design-decision change: label those `needs-owner-review` and wait for the owner.
+- Release to staging: PR `develop` → `staging`. Before merging, run the full regression (full backend suite, `pnpm verify`, `90-verify.ps1`) and a smoke test (app starts, sign-in, Dashboard, Insights, Priorities, PRDs, Roadmap and Assistant load on the Evaluation workspace); record the results in the PR.
+- Release to main: PR `staging` → `main`, with `staging` exactly what is released. After merging, tag `v0.x.0` on `main` with short release notes (`gh release create`), then a back-merge PR `main` → `develop`.
+- Never push directly to `develop`, `staging` or `main`, never force-push, never merge with failing checks. One pull request per logical change.
 
 ## Stack
 
