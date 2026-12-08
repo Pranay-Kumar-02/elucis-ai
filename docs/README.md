@@ -3,7 +3,7 @@
 Start here to find the right document.
 
 ## Using the app
-- [User guide](../USER_GUIDE.md): how to use each page
+- [User guide](USER_GUIDE.md): how to use each page
 - [Glossary](GLOSSARY.md): key terms explained
 
 ## How it works
