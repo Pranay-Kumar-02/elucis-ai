@@ -24,7 +24,7 @@ Never push directly to `main`, never force-push, and never merge with failing ch
 
 `.github/workflows/ci.yml` runs on every pull request and push to `main`:
 
-- **Backend:** Python 3.12 with uv, PostgreSQL 18 with pgvector (`pgvector/pgvector:pg18`), the roles and databases from `database/bootstrap/`, migrations to head, ruff, mypy and pytest.
+- **Backend:** Python 3.12 with uv, PostgreSQL 18 with pgvector (`pgvector/pgvector:0.8.7-pg18`, the pinned version), the roles and databases from `database/bootstrap/`, migrations to head, ruff, mypy and pytest.
 - **Frontend:** Node 22 with pnpm, `pnpm verify`.
 
 Tests marked `ollama` need the local models and GPU; CI skips them, and they run locally in 90-verify.
