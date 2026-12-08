@@ -1,0 +1,17 @@
+# Elucis AI documentation
+
+Start here to find the right document.
+
+## Using the app
+- [User guide](../USER_GUIDE.md): how to use each page
+- [Glossary](GLOSSARY.md): key terms explained
+
+## How it works
+- [Technical design](architecture/TECHNICAL_DESIGN.md): the core logic of each part
+- [Code walkthrough](learning/CODE_WALKTHROUGH.md): module flow and debugging
+- [Decision log](architecture/FOUNDATION_NOTES.md): design decisions and findings
+
+## Quality and accuracy
+- [Accuracy report](evaluation/ACCURACY_REPORT.md)
+- [Model benchmark](evaluation/MODEL_BENCHMARK.md)
+- [Assistant quality](evaluation/ASSISTANT_QUALITY.md)
