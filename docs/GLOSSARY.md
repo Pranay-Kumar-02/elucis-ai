@@ -8,7 +8,7 @@ Key terms used in Elucis AI. For each term, write 1–2 lines in your own words:
 A separate space for one product's feedback. It stores that product's feedback, analysis results and team details.
 
 **Import**
-Uploading customer feedback files like CSV and Excel into the system
+Uploading customer feedback files like CSV, JSON, JSON Lines or plain text into the system.
 
 **Personal data masking**
 Hiding private details like names, phone numbers and email addresses.
