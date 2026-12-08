@@ -48,6 +48,28 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
 - Release to main: PR `staging` → `main`, with `staging` exactly what is released. After merging, tag `v0.x.0` on `main` with short release notes (`gh release create`), then a back-merge PR `main` → `develop`.
 - Never push directly to `develop`, `staging` or `main`, never force-push, never merge with failing checks. One pull request per logical change.
 
+### First release: paused (owner, 8 Dec 2026)
+
+Where it stopped:
+- **Done:**
+  - `develop` and `staging` created from `main` at `aab0806`;
+  - `develop` made the default branch;
+  - all three branches protected;
+  - squash and rebase merges switched off.
+- **Branches:** `develop` holds PRs #10 (flow docs and folder map), #11 (CI pgvector pin) and #12 (F-18). `staging` and `main` are both still `aab0806`.
+- **Not done:**
+  - no release PR is open;
+  - no tag exists;
+  - no regression or smoke results are recorded. A `90-verify` run on `c7abbac` was stopped by the pause during pytest, after ruff and mypy had passed, so it does not count.
+- **Resume on the then-current `develop`:**
+  1. Full regression plus `90-verify`. If the dev worker is running, it locks `elucis-worker.exe`, so run from a separate worktree with its own `.venv` and a temporary copy of `.env`, deleted afterwards. 90-verify's API uses port 8765.
+  2. The smoke test from CONTRIBUTING "Releases".
+  3. PR `develop` → `staging` with the results.
+  4. PR `staging` → `main`.
+  5. Tag `v0.1.0` (the package version) with release notes.
+  6. Back-merge PR `main` → `develop`.
+- **Teammates:** their merged commits go out with this release.
+
 ## Stack
 
 Backend: Python 3.12 (uv-managed), FastAPI 0.162.2, Pydantic 2.14, SQLAlchemy 2.1 (sync) + psycopg 3, Alembic, cryptography (Fernet, IMP-29), Presidio + spaCy en_core_web_sm (PII, IMP-31), scikit-learn (PCA, HDBSCAN, agglomerative), PostgreSQL 18.7 + pgvector 0.8.7 (in WSL2 Ubuntu, IMP-01), PostgreSQL job queue for the worker. Frontend: React 19, TypeScript 6.0.3, Vite 8, Tailwind 4, shadcn-style components, TanStack Query, React Router 8, pnpm 12.16.1, Node 22.22 or newer. AI: Ollama, `qwen3:4b` (generation, kept after the benchmark), `qwen3-embedding:0.6b` (embeddings, `vector(1024)`); optional Gemini backup over plain HTTP (IMP-38).
