@@ -113,6 +113,7 @@ Open findings:
 - F-15 Ollama runners: stopping `ollama.exe` leaves `llama-server` holding the GPU (stop them too, WINDOWS_SETUP §6); the embedding runner can drop a call, now retried (DR-38).
 - F-16 (superseded by IMP-63) an HNSW scan under RLS could return fewer rows than its LIMIT; the `hnsw.iterative_scan` setting is gone with the index.
 - F-17 (resolved by IMP-63) vectors pointing away from all other data could be unreachable in the shared HNSW graph (a search returned 0 of 5; no scan setting helped).
+- F-18 (resolved, PR #11) the unpinned CI image `pgvector/pgvector:pg18` moved to pgvector 1.0.0 and failed every build; CI uses `0.8.7-pg18`. Rule: pin every container image to an exact tag.
 - Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
 
 Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07, CP-08 and CP-10 (summaries) and their screens; roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, metric imports, a second local fallback model.
