@@ -8,8 +8,7 @@ Plain functions on plain values, tested on hand-computable cases in ``tests/test
   same predicted group count as a "same" decision);
 * ``purity``: share of records whose predicted group's majority label matches theirs;
 * ``theme_scores``: coverage (share of labelled records in any predicted theme) and purity
-  of the assigned ones;
-* ``cohen_kappa``: agreement between two labellers, beyond chance.
+  of the assigned ones.
 """
 
 from __future__ import annotations
@@ -87,16 +86,6 @@ def theme_scores(
         return None, None
     assigned = {k: predicted[k] for k in truth if predicted.get(k) is not None}
     return len(assigned) / len(truth), purity({k: truth[k] for k in assigned}, assigned)
-
-
-def cohen_kappa(a: Sequence[Hashable], b: Sequence[Hashable]) -> float | None:
-    if len(a) != len(b) or not a:
-        return None
-    n = len(a)
-    observed = sum(1 for x, y in zip(a, b, strict=True) if x == y) / n
-    ca, cb = Counter(a), Counter(b)
-    expected = sum(ca[k] * cb[k] for k in set(ca) | set(cb)) / (n * n)
-    return 1.0 if expected == 1 else (observed - expected) / (1 - expected)
 
 
 def adjusted_rand(truth: Mapping[Any, Any], predicted: Mapping[Any, Any]) -> float | None:

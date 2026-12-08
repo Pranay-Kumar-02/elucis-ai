@@ -5,12 +5,13 @@ import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { canHighlight } from "@/components/evidence/highlight";
 import { PullQuote } from "@/components/evidence/PullQuote";
 import { categoryLabels } from "@/features/analysis/queries";
 import { filteredLabels, formatDay, piiLabels } from "@/features/imports/labels";
 import { useRecordDetail } from "@/features/insights/queries";
 import { sourceTypes } from "@/features/sources/fields";
-import type { HumanLabelOut, RecordDetailOut } from "@/lib/api/types";
+import type { RecordDetailOut } from "@/lib/api/types";
 
 const sentimentLabels: Record<string, string> = {
   positive: "Positive",
@@ -26,21 +27,6 @@ const labelMethods: Record<string, string> = {
 };
 
 const sourceLabel = (v: string) => sourceTypes.find((t) => t.value === v)?.label ?? v;
-
-/** A person's label in one line; a labelling-sheet label names its sheet, never a person. */
-function personLabel(label: HumanLabelOut): string {
-  const parts = [
-    label.category && (categoryLabels[label.category] ?? label.category),
-    label.sentiment && (sentimentLabels[label.sentiment] ?? label.sentiment),
-    label.theme_group && `theme “${label.theme_group}”`,
-    label.request_group && `request “${label.request_group}”`,
-  ].filter(Boolean);
-  const how =
-    label.source === "labelling_sheet"
-      ? `labelling sheet ${label.sheet_id ?? ""}`
-      : (label.decision ?? "saved");
-  return `${parts.join(", ")} (version ${String(label.version)}, ${how})`;
-}
 
 function Facts({ title, items }: { title: string; items: [string, ReactNode][] }) {
   const shown = items.filter(([, v]) => v !== null && v !== undefined && v !== "");
@@ -62,6 +48,10 @@ function Facts({ title, items }: { title: string; items: [string, ReactNode][] }
 
 function RecordBody({ record }: { record: RecordDetailOut }) {
   const pii = Object.entries(record.pii_counts).filter(([, n]) => n > 0);
+  // Marked only when the cited words are really in the text (API-27, IMP-69).
+  const phrase = record.cited_phrase;
+  const cited =
+    record.processed_text && canHighlight(record.processed_text, phrase) ? (phrase ?? null) : null;
   return (
     <div className="space-y-6">
       {record.processed_text === null ? (
@@ -73,12 +63,19 @@ function RecordBody({ record }: { record: RecordDetailOut }) {
           compact
           className="whitespace-pre-line"
           text={record.processed_text}
+          highlight={cited}
           caption={
             <>
               {sourceLabel(record.source_type)}
               {record.occurred_at && <> · {formatDay(record.occurred_at)}</>}
               {record.rating !== null && <> · {record.rating} of 5 stars</>} ·{" "}
               {record.customer_ref ?? "Unknown customer"} · personal data masked
+              {cited && (
+                <>
+                  {" "}
+                  · <span className="font-medium text-ink-2">Cited in the theme name</span>
+                </>
+              )}
             </>
           }
         />
@@ -113,7 +110,14 @@ function RecordBody({ record }: { record: RecordDetailOut }) {
             "Confidence",
             record.confidence !== null ? `${String(Math.round(record.confidence * 100))}%` : null,
           ],
-          ["Reviewed by a person", record.human_label ? personLabel(record.human_label) : null],
+          [
+            "Reviewed by a person",
+            record.human_label
+              ? `${categoryLabels[record.human_label.category] ?? record.human_label.category}, ${
+                  sentimentLabels[record.human_label.sentiment] ?? record.human_label.sentiment
+                } (version ${String(record.human_label.version)}, ${record.human_label.decision})`
+              : null,
+          ],
           ["Theme", record.theme_name],
           ["Request", record.request_title],
           [

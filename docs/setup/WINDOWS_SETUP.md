@@ -1,6 +1,6 @@
 # Windows development setup
 
-This guide is for the team laptops (Windows 11, NVIDIA GPU). Every step is scripted, safe to re-run and writes a JSON report to `.setup-reports\`. That folder is git-ignored and never contains secrets.
+This guide is for Windows 11 laptops with an NVIDIA GPU. Every step is scripted, safe to re-run and writes a JSON report to `.setup-reports\`. That folder is git-ignored and never contains secrets.
 
 ## 1. Before you start
 
@@ -60,7 +60,7 @@ PostgreSQL 18.7 and pgvector 0.8.7 are fixed by the design (D07). On Windows we 
 | Option | Result |
 |---|---|
 | Native Windows installer + pgvector | pgvector publishes no Windows binaries. Building it needs Visual Studio Build Tools (about 6–8 GB, admin) and `nmake`, and must be repeated for each pgvector update |
-| Docker Desktop (`pgvector/pgvector:pg18` image) | Docker Desktop is not installed. It needs a licence check for larger organisations and adds about 2–4 GB of RAM use on a 16 GB laptop that already runs models |
+| Docker Desktop (`pgvector/pgvector:0.8.7-pg18` image) | Docker Desktop is not installed. It needs a licence check for larger organisations and adds about 2–4 GB of RAM use on a 16 GB laptop that already runs models |
 | **WSL2 Ubuntu + official PostgreSQL apt repository (PGDG)** | **Chosen.** Ubuntu on WSL2 is already installed. PGDG ships `postgresql-18` 18.7 and `postgresql-18-pgvector` 0.8.7 as signed packages. No Windows admin rights are needed. Data lives in the WSL disk, never in OneDrive |
 
 How it works:
@@ -96,7 +96,7 @@ To rotate database passwords: edit the three URLs in `.env`, then run `30-setup-
 
 ## 7. Moving the project out of OneDrive
 
-Done on the team laptop on 28 Nov 2026 (IMP-39): the project now lives in `C:\dev\elucis-ai`. The same steps work for any copy:
+Done on the development laptop on 28 Nov 2026 (IMP-39): the project now lives in `C:\dev\elucis-ai`. The same steps work for any copy:
 
 1. Stop the API, worker and web app running from the old folder.
 2. `git clone https://github.com/Pranay-Kumar-02/elucis-ai.git C:\dev\elucis-ai`.

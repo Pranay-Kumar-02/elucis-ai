@@ -249,7 +249,7 @@ function TopPainPoints({ data }: { data: InsightsOut }) {
             const quote = t.evidence.find((e) => e.cited) ?? t.evidence[0];
             return (
               <li key={t.id} className="flex gap-4 px-6 py-4">
-                <span className="text-title leading-none font-semibold text-ink-3/70">{i + 1}</span>
+                <span className="text-title leading-none font-semibold text-ink-3">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">{t.name}</span>
@@ -442,6 +442,9 @@ export function DashboardPage() {
   const aiReason = aiPausedReason(health.data?.checks["model_runtime"]);
   const { active } = useActiveWorkspace();
   const analysis = useAnalysisStatus(dbReady ? active?.workspace_id : undefined);
+  // The overview's headline needs the unfiltered insights: fetch them beside the health and
+  // status checks instead of after both (the overview reads the same cached query).
+  useInsights(dbReady ? active?.workspace_id : undefined, {});
   const currentRun = analysis.data?.current_run;
 
   if (active && currentRun) return <Overview membership={active} />;

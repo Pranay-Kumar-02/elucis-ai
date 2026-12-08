@@ -1,7 +1,8 @@
 """Accuracy evaluation of a workspace's current analysis against human labels (step 8).
 
-Reads a labels CSV in the labelling-sheet format (docs/evaluation/LABELLING_GUIDE.md), or
-the Review page's JSON Lines export (``.jsonl``, IMP-59), and the current analysis run of one
+Reads a labels CSV (columns ``record_id``, ``is_issue`` and ``is_feature_request`` as yes or
+no, ``category``, ``request_group``, ``theme``; empty means not labelled), or the Review
+page's JSON Lines export of reviewed labels (``.jsonl``, IMP-59), and the current analysis run of one
 workspace, joins them on the record ID from the source file
 (``feedback_records.source_record_id``, else the record's own ID), and writes ``docs/evaluation/ACCURACY_REPORT.md``:
 
@@ -63,7 +64,7 @@ SOURCES = {
         "https://doi.org/10.5281/zenodo.15852840. Licence CC BY 4.0. Labels by the dataset "
         "authors (two annotators, Cohen's kappa 0.87 as published)."
     ),
-    "team": "Labels by the Elucis AI team, using docs/evaluation/LABELLING_GUIDE.md.",
+    "reviewed": "Labels reviewed on the Review page (its JSON Lines export, IMP-59).",
     "synthetic": (
         "Ground truth built into the synthetic dataset for the fictional product Brindlewick "
         "(`scripts/generate_synthetic_feedback.py`, IMP-48): each record's theme, category and "
@@ -78,7 +79,7 @@ CAVEATS = {
         "the set has no customer IDs or dates. Treat the figures as an indicative public "
         "benchmark, not as accuracy on our customers' feedback."
     ),
-    "team": "",
+    "reviewed": "",
     "synthetic": (
         "**Synthetic data: indicative only, not a real-world accuracy claim.** The text was "
         "written by `qwen3:4b`, the same model family that classifies it, from one brief per "
@@ -95,21 +96,17 @@ def yes_no(value: str) -> bool | None:
 
 
 def load_labels(path: Path) -> list[dict[str, str]]:
-    """Labelling-sheet CSV rows, or the in-app review export (``.jsonl``, IMP-59) mapped to
+    """Labels CSV rows, or the in-app review export (``.jsonl``, IMP-59) mapped to
     the same columns."""
     if path.suffix == ".jsonl":
         with path.open(encoding="utf-8") as handle:
             rows = [json.loads(line) for line in handle if line.strip()]
-        # A labelling-sheet label (IMP-60) can leave fields null: empty, so left out of scores.
-        yes_no = {True: "yes", False: "no", None: ""}
         return [
             {
                 "record_id": str(r["id"]),
-                "is_issue": yes_no[r.get("is_issue")],
-                "is_feature_request": yes_no[r.get("is_request")],
+                "is_issue": "yes" if r["is_issue"] else "no",
+                "is_feature_request": "yes" if r["is_request"] else "no",
                 "category": r.get("category") or "",
-                "request_group": r.get("request_group") or "",
-                "theme_group": r.get("theme_group") or "",
             }
             for r in rows
         ]
@@ -184,7 +181,7 @@ def main() -> int:  # noqa: PLR0912, PLR0915 - one linear report
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--labels", type=Path, required=True)
-    parser.add_argument("--source", choices=sorted(SOURCES), default="team")
+    parser.add_argument("--source", choices=sorted(SOURCES), default="reviewed")
     parser.add_argument("--out", type=Path, default=REPORT)
     args = parser.parse_args()
 
@@ -299,8 +296,8 @@ def main() -> int:  # noqa: PLR0912, PLR0915 - one linear report
         ]
     else:
         lines.append(
-            "**Not measured:** these labels have no `request_group`. Grouping accuracy needs the "
-            "team's labelling sheet (LABELLING_GUIDE.md); no number is estimated."
+            "**Not measured:** these labels have no `request_group`. Grouping accuracy needs "
+            "labels with request groups; no number is estimated."
         )
     if truth_themes:
         coverage, pure = theme_scores(truth_themes, predicted_themes)

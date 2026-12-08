@@ -46,7 +46,7 @@ function RequestRow({
   return (
     <li className="px-5 py-4">
       <div className={GRID}>
-        <span className="text-heading font-semibold text-ink-3/70">{rank}</span>
+        <span className="text-heading font-semibold text-ink-3">{rank}</span>
         <div className="min-w-0">
           <h3 className="text-body font-semibold text-ink">{request.title}</h3>
           <p className="mt-0.5 text-small text-ink-3">

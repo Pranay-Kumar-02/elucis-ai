@@ -93,7 +93,7 @@ flowchart LR
 | | Pain points (a theme where most records are issues or negative) | ✅ Available |
 | | Feature-request grouping with a canonical ask per group | ✅ Available |
 | | Weekly trends and trend direction per theme and request group | ✅ Available |
-| | Theme coverage and request grouping tuned on team-labelled data | 🚧 In progress |
+| | Theme coverage and request grouping tuning (EXP-06 dev tool; needs a labelled CSV with theme/request group names) | 🚧 In progress |
 | | Theme segmentation by label with majority-true naming (behind a switch, [IMP-44](docs/architecture/FOUNDATION_NOTES.md)) | 🚧 In progress |
 | | Spam and AI-instruction rules at import and before each analysis; flagged records kept, listed with the reason and left out of themes, priorities, PRDs and the Assistant | ✅ Available |
 | | Live progress: each step shows records done of the total and the time left | ✅ Available |
@@ -102,7 +102,7 @@ flowchart LR
 | | Themes and Requests pages: search, sort, linked records, and each item's rank, PRDs and roadmap lane | ✅ Available |
 | | Evidence drawer: every quote opens its record (labels, theme, file and row, and how it was labelled) | ✅ Available |
 | Review | Queue of labels to check, disagreements first; human labels kept apart from the model's, versioned and audited | ✅ Available |
-| | Labelling sheets imported as human labels (tagged by sheet, never a name), conflicts shown, Cohen's kappa; export | ✅ Available |
+| | Reviewed labels exported as JSON Lines, ready for evaluation and for retraining the fast classifier | ✅ Available |
 | Prioritisation | Pain points and request groups ranked by RICE, each input with its origin, reasons and evidence | ✅ Available |
 | | Effort estimates by Editors (person-weeks), with history; moved items shown after a change | ✅ Available |
 | | Carried over between analyses: a rebuilt theme or request group that shares at least half its records keeps its effort, history and roadmap place | ✅ Available |
@@ -219,7 +219,7 @@ the Privacy Domain for Social Media Applications*, Zenodo,
 Later changes were adopted only if Zenodo F1 stayed within 0.02. After the faster CP-02 prompt
 (1.1.0) and the spam rules, the 6 Dec run gave issue F1 0.87 and request F1 0.86.
 
-**Model benchmark.** 50 labelled records, production prompts, on the team laptop (RTX 4060 8 GB):
+**Model benchmark.** 50 labelled records, production prompts, on the development laptop (RTX 4060 8 GB):
 
 | Model | Valid output | Latency p50 | Agrees with dataset labels |
 |---|---|---|---|
@@ -230,9 +230,9 @@ Later changes were adopted only if Zenodo F1 stayed within 0.02. After the faste
 - The dataset covers privacy-related bugs and requests in social media apps. Treat the scores as
   an indicative public benchmark, not as accuracy on your customers' feedback.
 - Theme coverage is low: 19% of records fall into a theme against a design target of 70%, and
-  request grouping splits near-synonyms (265 groups for 379 requests). Both are being tuned on
-  team-labelled data; no setting changes until the results are approved.
-- Grouping accuracy is not measured yet, because it needs the team's labels. No number is
+  request grouping splits near-synonyms (265 groups for 379 requests). Clustering tuning needs a
+  labelled CSV with theme/request group names; no setting changes until the results are approved.
+- Grouping accuracy is not measured yet, because it needs labelled request groups. No number is
   estimated in its place.
 
 **Synthetic dataset (generated, fictional).** For scale tests, `scripts/generate_synthetic_feedback.py`
@@ -278,7 +278,6 @@ generated text.
 Reports: [accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
 [model benchmark](docs/evaluation/MODEL_BENCHMARK.md) ·
 [tuning method](docs/evaluation/TUNING_REPORT.md) ·
-[labelling guide](docs/evaluation/LABELLING_GUIDE.md) ·
 [synthetic accuracy](docs/evaluation/SYNTHETIC_ACCURACY.md) ·
 [performance](docs/evaluation/PERFORMANCE.md) ·
 [Assistant quality](docs/evaluation/ASSISTANT_QUALITY.md) ·
@@ -502,7 +501,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [x] Ingestion with checks, reconciliation and masking
 - [x] Classification, themes, pain points and request groups with evidence
 - [x] Insights dashboard with trends, filters and the evidence drawer
-- [ ] Tune theme coverage and request grouping on team-labelled data
+- [ ] Tune theme coverage and request grouping (needs a labelled CSV with theme/request group names)
 - [x] Spam and AI-instruction flagging (rules; a model for the borderline band planned)
 - [ ] Language detection and non-English feedback
 - [x] Prioritisation: pain points and requests scored with RICE, every input visible (ICE planned)
@@ -510,7 +509,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [ ] User stories, acceptance criteria and approvals
 - [x] Roadmap proposals from scores and effort, reordered by hand (dependencies and approval planned)
 - [x] Assistant answering from workspace data, with checked citations and refusals
-- [x] Review: human labels kept apart from the model's, labelling sheets and agreement
+- [x] Review: human labels kept apart from the model's, versioned, exported as JSON Lines
 - [ ] Product metric imports and release tracking
 
 ## Documentation
@@ -520,10 +519,11 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [SRS v1.0](docs/requirements/SRS_v1.0.md) | Requirements, acceptance criteria, scope |
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
-| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, labelling, PRD and Assistant quality |
+| [Technical design](docs/architecture/TECHNICAL_DESIGN.md) | How each core part works and why: pipeline, PII masking, classification, clustering, RLS and vector search, job queue, RICE, PRDs, roadmap, Assistant, measurement |
+| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD and Assistant quality |
 | [Windows setup](docs/setup/WINDOWS_SETUP.md) | Setup, daily commands, troubleshooting |
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |
-| [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | How a request and a job move through the code |
+| [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | Every module step by step: function calls, common errors, and how to debug with SQL and logs |
 | [Contributing](CONTRIBUTING.md) | Branches, pull requests, CI and review |
 
 ## Acknowledgements

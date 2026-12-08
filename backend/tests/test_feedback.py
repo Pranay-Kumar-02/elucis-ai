@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import Engine
 
 from elucis.core.config import Settings
-from elucis.modules.feedback.service import customer_ref
+from elucis.modules.feedback.service import cited_phrase, customer_ref
 from tests.conftest import ApiClient
 from tests.fakes import FakeGateway
 from tests.test_themes import _run, _work, analysed  # noqa: F401 - shared fixture
@@ -21,6 +21,16 @@ Browser = Callable[[], ApiClient]
 def test_customer_ref_is_short_and_never_the_key() -> None:
     assert customer_ref(bytes.fromhex("1a2b3c4d5e6f")) == "C-1a2b3c4d"
     assert customer_ref(None) is None
+
+
+def test_cited_phrase_is_kept_only_while_it_is_part_of_the_text() -> None:
+    text = "Checkout fails when I tap pay on my phone."
+    assert cited_phrase(text, "fails when I tap pay") == "fails when I tap pay"
+    assert cited_phrase(text, "crashes at checkout") is None  # not in the text: never shown
+    assert cited_phrase(text, "FAILS WHEN I TAP PAY") is None  # exact, as stored by CP-03
+    assert cited_phrase(text, None) is None
+    assert cited_phrase(text, "") is None
+    assert cited_phrase(None, "fails when I tap pay") is None  # masking failed: no text
 
 
 @pytest.fixture
@@ -97,3 +107,23 @@ def test_an_unknown_record_is_not_found(analysed: dict[str, Any]) -> None:  # no
     r = owner.call("GET", f"/workspaces/{ws}/feedback/00000000-0000-4000-8000-000000000000")
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "not_found"
+
+
+@pytest.mark.db
+def test_the_phrase_the_theme_name_cites_comes_with_the_record(run: dict[str, Any]) -> None:
+    """The fake CP-03 cites two records: an exact phrase from one (kept) and an invented one
+    for the other (dropped). The record API returns the kept phrase, as the theme's evidence
+    does, and nothing for the other or for a record the name did not cite."""
+    ws, owner = run["ws"], run["owner"]
+    theme = _checkout_evidence(run)["theme"]
+    evidence = owner.call("GET", f"/workspaces/{ws}/themes/{theme['id']}").json()["evidence"]
+    with_phrase = [e for e in evidence if e["phrase"]]
+    without = [e for e in evidence if not e["phrase"]]
+    assert with_phrase and without
+    for e in with_phrase:
+        body = owner.call("GET", f"/workspaces/{ws}/feedback/{e['record_id']}").json()
+        assert body["cited_phrase"] == e["phrase"]
+        assert body["cited_phrase"] in body["processed_text"]
+    for e in without:
+        body = owner.call("GET", f"/workspaces/{ws}/feedback/{e['record_id']}").json()
+        assert body["cited_phrase"] is None

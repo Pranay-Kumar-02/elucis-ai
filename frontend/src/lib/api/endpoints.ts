@@ -1,6 +1,5 @@
 import { apiEventStream, apiRequest, apiUrl, type StreamEvent } from "@/lib/api/client";
 import type {
-  AgreementOut,
   AnalysisStatusOut,
   ChatMessageOut,
   ChatSessionOut,
@@ -33,7 +32,6 @@ import type {
   LabelIn,
   ReviewDetailOut,
   ReviewFilters,
-  SheetImportOut,
   ReviewQueueOut,
   RoadmapSummaryOut,
   RequestOut,
@@ -304,17 +302,6 @@ export const api = {
   saveLabel: (ws: string, recordId: string, body: LabelIn) =>
     apiRequest<ReviewDetailOut>(`/workspaces/${ws}/review/${recordId}`, { method: "PUT", body }),
   /** A plain link: the browser downloads the JSON Lines with the session cookie. */
-  importSheet: (ws: string, file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-    return apiRequest<SheetImportOut>(`/workspaces/${ws}/review/sheets`, {
-      method: "POST",
-      body: form,
-      timeoutMs: 120_000,
-    });
-  },
-  reviewAgreement: (ws: string, signal?: AbortSignal) =>
-    apiRequest<AgreementOut>(`/workspaces/${ws}/review/agreement`, { ...(signal && { signal }) }),
   reviewExportUrl: (ws: string) => apiUrl(`/workspaces/${ws}/review/export`),
 
   // ---- feedback records (API-27)

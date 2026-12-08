@@ -96,12 +96,14 @@ def _evidence(  # noqa: PLR0917 - a membership table and one group in it
     *,
     filters: Filters,
     first: list[uuid.UUID],
-    centroid: list[float] | None,
+    by_centroid: bool,
     limit: int,
     phrases: dict[str, str] | None = None,
 ) -> list[EvidenceOut]:
-    """Cited records first, then the most central members (themes) or the most recent ones
-    (requests), all inside the filter. Masked text only."""
+    """Cited records first, then the most central members (themes, ``by_centroid``) or the most
+    recent ones (requests), all inside the filter. Masked text only. The theme's centroid is
+    read inside the query: sent as a 1024-number parameter it cost about 50 ms per query on the
+    WSL connection, though the query itself takes under 1 ms."""
     if limit == 0:
         return []  # figures only (the assistant's request list reads evidence for its top few)
     fr = FeedbackRecord
@@ -119,8 +121,13 @@ def _evidence(  # noqa: PLR0917 - a membership table and one group in it
         )
     )
     query = stats._filtered(query, filters)
-    if centroid is not None:
+    if by_centroid:
         emb = RecordEmbedding
+        centroid = (
+            select(Theme.centroid)
+            .where(Theme.workspace_id == ws, Theme.id == group_id)
+            .scalar_subquery()
+        )
         query = query.join(
             emb,
             and_(
@@ -154,6 +161,59 @@ def _evidence(  # noqa: PLR0917 - a membership table and one group in it
         )
         if len(out) == limit:
             break
+    return out
+
+
+def _recent_evidence(
+    db: Session,
+    ws: uuid.UUID,
+    run_id: uuid.UUID,
+    filters: Filters,
+    *,
+    limit: int,
+) -> dict[uuid.UUID, list[EvidenceOut]]:
+    """The ``limit`` most recent members of every request group inside the filter, in one
+    query: the same records and order as ``_evidence`` with no citations and no centroid,
+    which ran one query per group (290 on the Evaluation workspace)."""
+    if limit == 0:
+        return {}
+    fr, rm = FeedbackRecord, RequestMembership
+    rank = (
+        func.row_number()
+        .over(
+            partition_by=rm.request_id,
+            order_by=(fr.occurred_at.desc().nulls_last(), fr.id),
+        )
+        .label("rank")
+    )
+    ranked = stats._filtered(
+        select(
+            rm.request_id, fr.id, fr.processed_text, fr.occurred_at, fr.rating, fr.source_type, rank
+        )
+        .join(fr, and_(fr.workspace_id == rm.workspace_id, fr.id == rm.record_id))
+        .where(
+            rm.workspace_id == ws,
+            rm.analysis_run_id == run_id,
+            fr.processed_text.is_not(None),
+        ),
+        filters,
+    ).subquery()
+    rows = db.execute(
+        select(ranked).where(ranked.c.rank <= limit).order_by(ranked.c.request_id, ranked.c.rank)
+    ).all()
+    out: dict[uuid.UUID, list[EvidenceOut]] = {}
+    for r in rows:
+        out.setdefault(r.request_id, []).append(
+            EvidenceOut(
+                record_id=r.id,
+                text=r.processed_text or "",
+                occurred_at=r.occurred_at.astimezone(UTC) if r.occurred_at else None,
+                rating=r.rating,
+                source_type=r.source_type,
+                cited=False,
+                phrase=None,
+            )
+        )
     return out
 
 
@@ -208,7 +268,7 @@ def theme_list(
                     theme.id,
                     filters=filters,
                     first=list(cited or []),
-                    centroid=theme.centroid,
+                    by_centroid=True,
                     limit=evidence,
                     phrases=phrases,
                 ),
@@ -267,6 +327,7 @@ def request_list(
     for r in db.execute(stats._filtered(ask_query, filters)).all():
         asks.setdefault(r.request_id, []).append(AskOut(ask=r.canonical_ask, n=r.n))
         low[r.request_id] = low.get(r.request_id, 0) + int(r.low)
+    evidence_of = _recent_evidence(db, ws, run_id, filters, limit=evidence)
     out = []
     for request in db.execute(
         select(AggregatedRequest).where(
@@ -283,18 +344,7 @@ def request_list(
                 title=request.title,
                 asks=sorted(asks.get(request.id, []), key=lambda a: (-a.n, a.ask)),
                 low_confidence=low.get(request.id, 0),
-                evidence=_evidence(
-                    db,
-                    ws,
-                    run_id,
-                    rm,
-                    rm.request_id,
-                    request.id,
-                    filters=filters,
-                    first=[],
-                    centroid=None,
-                    limit=evidence,
-                ),
+                evidence=evidence_of.get(request.id, []),
             )
         )
     return sorted(out, key=lambda r: (-r.record_count, r.title))

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { cn } from "@/lib/utils";
+import { cn, scrollBehavior } from "@/lib/utils";
 
 describe("cn", () => {
   it("keeps a type-scale size next to a text colour", () => {
@@ -18,5 +18,22 @@ describe("cn", () => {
     expect(cn("font-serif text-voice", "text-ink-2")).toBe("font-serif text-voice text-ink-2");
     expect(cn("text-body", "text-voice-sm")).toBe("text-voice-sm");
     expect(cn("text-stat", "text-ember")).toBe("text-stat text-ember");
+  });
+});
+
+describe("scrollBehavior", () => {
+  const prefers = (reduce: boolean) =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: reduce && query === "(prefers-reduced-motion: reduce)",
+    }));
+
+  it("scrolls smoothly by default", () => {
+    prefers(false);
+    expect(scrollBehavior()).toBe("smooth");
+  });
+
+  it("jumps when the person asked for reduced motion", () => {
+    prefers(true);
+    expect(scrollBehavior()).toBe("auto");
   });
 });

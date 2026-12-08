@@ -14,7 +14,7 @@ import { KindBadge, PriorityDossier } from "@/features/priorities/PriorityDossie
 import { usePriorities } from "@/features/priorities/queries";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import type { PrioritiesOut, PriorityOut } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+import { cn, scrollBehavior } from "@/lib/utils";
 
 /** Items shown before "Show all": the head of the ranking, where decisions are made. */
 const TOP = 15;
@@ -59,7 +59,7 @@ function Row({
           selected ? "bg-lagoon-tint" : "hover:bg-mist",
         )}
       >
-        <span className="text-heading font-semibold text-ink-3/70 tabular-nums">{item.rank}</span>
+        <span className="text-heading font-semibold text-ink-3 tabular-nums">{item.rank}</span>
         <span className="min-w-0">
           <span className="block text-body font-semibold text-ink">{item.title}</span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-small text-ink-3">
@@ -132,7 +132,10 @@ function PrioritiesView({
                   setSelectedId(item.id);
                   // Below the lg breakpoint the dossier sits under the list: bring it into view.
                   if (window.matchMedia("(max-width: 1023px)").matches) {
-                    dossierRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    dossierRef.current?.scrollIntoView({
+                      behavior: scrollBehavior(),
+                      block: "start",
+                    });
                   }
                 }}
               />

@@ -12,7 +12,7 @@ import { useRequestDetail, useThemeDetail } from "@/features/insights/queries";
 import { EvidenceQuote, TrendLabel } from "@/features/insights/ThemeExplorer";
 import { useSetEffort } from "@/features/priorities/queries";
 import type { PriorityOut, ScoreInputOut } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+import { cn, scrollBehavior } from "@/lib/utils";
 
 const MAX_WEEKS = 104;
 const NO_FILTERS = {};
@@ -229,7 +229,7 @@ export function PriorityDossier({
             ))}
             <CitationChip
               onClick={() => {
-                evidenceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                evidenceRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
                 evidenceRef.current?.focus();
               }}
             >

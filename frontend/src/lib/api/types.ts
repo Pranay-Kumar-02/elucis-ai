@@ -438,6 +438,8 @@ export interface RecordDetailOut {
   human_label?: HumanLabelOut | null;
   theme_id: string | null;
   theme_name: string | null;
+  /** The words of this record the theme's name cites (CP-03), an exact part of processed_text. */
+  cited_phrase?: string | null;
   request_id: string | null;
   request_title: string | null;
   analysable: boolean;
@@ -595,7 +597,7 @@ export interface ProposeRoadmapIn {
 
 // ---- review queue (IMP-59)
 export type ReviewMethod = "llm" | "classifier";
-export type ReviewStatus = "open" | "reviewed" | "conflict" | "all";
+export type ReviewStatus = "open" | "reviewed" | "all";
 export type ReviewDisagreement = "issue_request" | "sentiment";
 
 export interface ModelLabelOut {
@@ -612,20 +614,13 @@ export interface ModelLabelOut {
   is_request: boolean;
 }
 
-/** A person's label. From a labelling sheet (IMP-60) it holds only what the sheet asked. */
 export interface HumanLabelOut {
   version: number;
-  category: string | null;
-  sentiment: string | null;
-  is_issue: boolean | null;
-  is_request: boolean | null;
-  decision: "accepted" | "corrected" | null;
-  source: "review" | "labelling_sheet";
-  /** The labelling sheet, e.g. sheet-2; never a person's name. */
-  sheet_id: string | null;
-  theme_group: string | null;
-  request_group: string | null;
-  /** Who saved it on the Review page; null for a sheet row. */
+  category: string;
+  sentiment: string;
+  is_issue: boolean;
+  is_request: boolean;
+  decision: "accepted" | "corrected";
   reviewed_by: string | null;
   reviewed_at: string;
 }
@@ -637,8 +632,6 @@ export interface ReviewItemOut {
   occurred_at: string | null;
   model: ModelLabelOut;
   human: HumanLabelOut | null;
-  /** Two labelling sheets disagree and no one has settled it here. */
-  conflict: boolean;
 }
 
 /** A record the spam rules excluded (IMP-67): stored and shown, analysed nowhere. */
@@ -661,7 +654,6 @@ export interface ReviewQueueOut {
   items: ReviewItemOut[];
   total: number;
   reviewed: number;
-  conflicts: number;
   next_offset: number | null;
 }
 
@@ -684,24 +676,6 @@ export interface ReviewDetailOut extends ReviewItemOut {
     classifier_request: number | null;
   };
   history: HumanLabelOut[];
-  /** The disagreeing sheet labels, one per sheet. */
-  conflicting: HumanLabelOut[];
-  conflict_fields: string[];
-}
-
-export interface SheetImportOut {
-  sheet_id: string;
-  rows: number;
-  imported: number;
-  unchanged: number;
-  empty: number;
-  rejected: { row: number; record_id: string; reason: string }[];
-}
-
-export interface AgreementOut {
-  sheets: string[];
-  records: number;
-  fields: { field: string; pairs: number; agreed: number; kappa: number | null }[];
 }
 
 export interface LabelIn {

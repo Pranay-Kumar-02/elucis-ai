@@ -26,7 +26,8 @@ except the artifact (``train`` step), which is a small table of numbers committe
 Labels from the Review page (IMP-59) are read with ``prepare --reviewed <export.jsonl>``,
 which writes the ``reviewed-train``, ``reviewed-val`` and ``reviewed-test`` sets (same row
 format, same hash split). ``train`` does not use them yet: how they join the training mix
-and the threshold rule is decided once there are enough team labels (IMP-40).
+and the threshold rule is decided once there are enough of them; the classifier can be
+improved with reviewed labels from the Review page.
 """
 
 from __future__ import annotations
@@ -121,9 +122,6 @@ def reviewed_rows(path: Path, part: str) -> list[dict[str, Any]]:
             row = json.loads(line)
             if synthetic_part(str(row["id"])) != part:
                 continue
-            fields = (row.get("category"), row.get("sentiment"), row.get("is_issue"))
-            if None in fields or row.get("is_request") is None:
-                continue  # a labelling-sheet label without every field (IMP-60)
             out.append(
                 {
                     "id": str(row["id"]),

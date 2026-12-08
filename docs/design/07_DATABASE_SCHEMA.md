@@ -349,25 +349,21 @@ UNIQUE (analysis_run_id, record_id).
 
 Index (workspace_id, status, kind).
 
-**human_labels** (STD, **proposed**, IMP-59 and IMP-60, migrations 0010 and 0012): a person's label for a record, kept apart from model output, saved on the Review page or read from a labelling sheet.
+**human_labels** (STD, **proposed**, IMP-59, migration 0010): a person's label for a record, kept apart from model output.
 
 | Column | Type | Null | Default | Constraints |
 |---|---|---|---|---|
 | record_id | uuid | No | | → feedback_records |
 | version | integer | No | | ≥ 1; UNIQUE (workspace_id, record_id, version) |
-| category | text | Yes (sheet rows only) | | CHECK as record_classifications.category |
-| sentiment | text | Yes (sheet rows only) | | CHECK as record_classifications.sentiment |
-| is_issue | boolean | Yes (sheet rows only) | | |
-| is_request | boolean | Yes (sheet rows only) | | |
-| decision | text | Yes (sheet rows only) | | CHECK in ('accepted','corrected'); null when a sheet row has nothing to compare |
-| source | text | No | 'review' | CHECK in ('review','labelling_sheet') (0012) |
-| sheet_id | text | Yes | | `sheet-N` on sheet rows, null on review rows; never a person's name (0012) |
-| theme_group | text | Yes | | 1–80 characters (0012) |
-| request_group | text | Yes | | 1–80 characters (0012) |
+| category | text | No | | CHECK as record_classifications.category |
+| sentiment | text | No | | CHECK as record_classifications.sentiment |
+| is_issue | boolean | No | | |
+| is_request | boolean | No | | |
+| decision | text | No | | CHECK in ('accepted','corrected') |
 | model_label | jsonb | Yes | | The model's labels when reviewed (run, category, sentiment, method, agreement) |
 | created_by | uuid | No | | → users |
 
-Insert-only (the app roles have SELECT and INSERT): each save is a new version and the newest is the record's label. No analysis run reads or writes it. A review row has every label field (CHECK `complete_review`); a sheet row has at least one (CHECK `sheet_has_label`). **record_classifications** gains three nullable `real` columns (0–1, **proposed**): `classifier_agreement` (migration 0010), the calibrated classifier's probability for the row's category; `classifier_disagreement` (0011), how strongly it contradicts the row on issue or request; and `classifier_sentiment_agreement` (0011), its probability for the row's sentiment. They order and filter the review queue and never change a label.
+Insert-only (the app roles have SELECT and INSERT): each save is a new version and the newest is the record's label. No analysis run reads or writes it. **record_classifications** gains three nullable `real` columns (0–1, **proposed**): `classifier_agreement` (migration 0010), the calibrated classifier's probability for the row's category; `classifier_disagreement` (0011), how strongly it contradicts the row on issue or request; and `classifier_sentiment_agreement` (0011), its probability for the row's sentiment. They order and filter the review queue and never change a label.
 
 ### 3.5 Product analytics
 
@@ -575,7 +571,7 @@ Application role granted INSERT and SELECT only (SEC-15). Index (workspace_id, c
 
 **evaluation_datasets** (STD): name; description; source_file_id → source_files; split_seed integer; frozen_at timestamptz.
 
-**evaluation_items** (STD): dataset_id → evaluation_datasets ON DELETE CASCADE; record_id → feedback_records NULL; text_masked text; split text CHECK in ('train','validation','test'); gold jsonb (category, sentiment, theme group, duplicate group, request group, relevant question IDs); labeller_a jsonb; labeller_b jsonb; adjudicated boolean default false.
+**evaluation_items** (STD): dataset_id → evaluation_datasets ON DELETE CASCADE; record_id → feedback_records NULL; text_masked text; split text CHECK in ('train','validation','test'); gold jsonb (category, sentiment, theme group, duplicate group, request group, relevant question IDs); labeller_a jsonb; labeller_b jsonb; adjudicated boolean default false. *(Withdrawn: labeller_a, labeller_b and adjudicated were dropped by migration 0015; see IMP-60.)*
 
 **evaluation_runs** (STD): dataset_id → evaluation_datasets; kind text CHECK in ('classification','themes','aggregation','retrieval','generation','assistant','injection','pii','performance'); config jsonb; config_hash text; metrics jsonb; started_at, finished_at timestamptz; notes text.
 

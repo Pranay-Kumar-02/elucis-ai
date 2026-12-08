@@ -3,14 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { formatAgreement } from "@/features/review/queries";
-import type {
-  FlaggedOut,
-  AgreementOut,
-  HumanLabelOut,
-  ReviewDetailOut,
-  ReviewItemOut,
-  ReviewQueueOut,
-} from "@/lib/api/types";
+import type { FlaggedOut, ReviewDetailOut, ReviewItemOut, ReviewQueueOut } from "@/lib/api/types";
 import {
   healthyResponse,
   json,
@@ -40,7 +33,6 @@ function item(n: number, over: Partial<ReviewItemOut> = {}): ReviewItemOut {
       is_request: false,
     },
     human: null,
-    conflict: false,
     ...over,
   };
 }
@@ -50,7 +42,6 @@ const queue: ReviewQueueOut = {
   items: [item(1), item(2)],
   total: 3,
   reviewed: 1,
-  conflicts: 0,
   next_offset: null,
 };
 
@@ -76,36 +67,14 @@ function detail(source: ReviewItemOut): ReviewDetailOut {
       classifier_request: 0.02,
     },
     history: source.human ? [source.human] : [],
-    conflicting: [],
-    conflict_fields: [],
   };
 }
-
-function sheetLabel(sheet: string, theme: string, version: number): HumanLabelOut {
-  return {
-    version,
-    category: null,
-    sentiment: null,
-    is_issue: null,
-    is_request: null,
-    decision: null,
-    source: "labelling_sheet",
-    sheet_id: sheet,
-    theme_group: theme,
-    request_group: null,
-    reviewed_by: null,
-    reviewed_at: "2026-12-05T09:00:00Z",
-  };
-}
-
-const noAgreement: AgreementOut = { sheets: [], records: 0, fields: [] };
 
 function handlers(saved: unknown[] = [], flagged: FlaggedOut = { items: [], total: 0 }) {
   return {
     [`${WS}/review/flagged`]: () => json(flagged),
     "/api/v1/health": () => json(healthyResponse),
     [`${WS}/review`]: () => json(queue),
-    [`${WS}/review/agreement`]: () => json(noAgreement),
     [`${WS}/review/r1`]: (_path: string, init?: RequestInit) => {
       if (init?.method === "PUT") {
         saved.push(jsonBody(init));
@@ -119,11 +88,7 @@ function handlers(saved: unknown[] = [], flagged: FlaggedOut = { items: [], tota
                 is_issue: true,
                 is_request: false,
                 decision: "accepted",
-                source: "review",
-                sheet_id: null,
-                theme_group: null,
-                request_group: null,
-                reviewed_by: "Reviewer One",
+                reviewed_by: "Priya",
                 reviewed_at: "2026-12-05T11:00:00Z",
               },
             }),
@@ -245,74 +210,6 @@ describe("Review (IMP-59)", () => {
     expect(formatAgreement(0)).toBe("0%");
     expect(formatAgreement(0.006)).toBe("1%");
     expect(formatAgreement(null)).toBeNull();
-  });
-
-  it("shows where two labelling sheets disagree, by sheet and never by name", async () => {
-    const disputed = item(1, {
-      conflict: true,
-      human: sheetLabel("sheet-2", "sign-in", 2),
-    });
-    mockFetch({
-      ...handlers(),
-      [`${WS}/review`]: () => json({ ...queue, conflicts: 1, items: [disputed, item(2)] }),
-      [`${WS}/review/r1`]: () =>
-        json({
-          ...detail(disputed),
-          history: [sheetLabel("sheet-2", "sign-in", 2), sheetLabel("sheet-1", "login", 1)],
-          conflicting: [sheetLabel("sheet-1", "login", 1), sheetLabel("sheet-2", "sign-in", 2)],
-          conflict_fields: ["theme_group"],
-        }),
-    });
-    await renderSignedIn("/review");
-    expect(await screen.findByText(/1 where labellers disagree/)).toBeVisible();
-    const list = screen.getByRole("region", { name: "Records to review" });
-    expect(within(list).getByText("Labellers disagree")).toBeVisible();
-    const panel = await screen.findByRole("region", { name: "Record under review" });
-    const table = await within(panel).findByRole("table", { name: "Each sheet's answer" });
-    expect(within(table).getByRole("columnheader", { name: "sheet-1" })).toBeVisible();
-    expect(within(table).getByRole("row", { name: /Theme group login sign-in/ })).toBeVisible();
-    expect(within(panel).getByText(/from labelling sheet sheet-2/)).toBeVisible();
-    expect(within(panel).queryByText(/Reviewed by a person/)).toBeNull();
-  });
-
-  it("imports a labelling sheet and lists the rejected rows with their reasons", async () => {
-    let uploaded: unknown = null;
-    mockFetch({
-      ...handlers(),
-      [`${WS}/review/sheets`]: (_path: string, init?: RequestInit) => {
-        uploaded = init?.body;
-        return json({
-          sheet_id: "sheet-3",
-          rows: 4,
-          imported: 2,
-          unchanged: 0,
-          empty: 1,
-          rejected: [
-            { row: 5, record_id: "fx-9", reason: "no record with this ID in the workspace" },
-          ],
-        });
-      },
-      [`${WS}/review/agreement`]: () =>
-        json({
-          sheets: ["sheet-1", "sheet-3"],
-          records: 12,
-          fields: [{ field: "theme_group", pairs: 12, agreed: 9, kappa: 0.6812 }],
-        }),
-    });
-    await renderSignedIn("/review");
-    const sheets = await screen.findByRole("region", { name: "Labelling sheets" });
-    expect(await within(sheets).findByRole("row", { name: "Theme group 12 9 0.68" })).toBeVisible();
-    const file = new File(["record_id,theme_group\nfx-1,checkout\n"], "sheet-3.csv", {
-      type: "text/csv",
-    });
-    await userEvent.upload(within(sheets).getByLabelText("Labelling sheet file"), file);
-    expect(await within(sheets).findByText("sheet-3: 2 imported")).toBeVisible();
-    expect(uploaded).toBeInstanceOf(FormData);
-    expect(
-      within(sheets).getByRole("row", {
-        name: "5 fx-9 no record with this ID in the workspace",
-      }),
-    ).toBeVisible();
   });
 
   it("lets Viewers read the queue but not save labels", async () => {

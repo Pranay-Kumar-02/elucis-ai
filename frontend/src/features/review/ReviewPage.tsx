@@ -21,7 +21,6 @@ import {
   useSaveLabel,
 } from "@/features/review/queries";
 import { FlaggedRecords } from "@/features/review/Flagged";
-import { ConflictNotice, LabellingSheets } from "@/features/review/Sheets";
 import { sourceTypes } from "@/features/sources/fields";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { api } from "@/lib/api/endpoints";
@@ -91,11 +90,7 @@ export function ReviewPage() {
       description="Check the labels the analysis gave: first where the fast classifier disagrees on issue or request, then the least certain. Your labels are kept apart from the model's, and no new analysis overwrites them."
       meta={
         first?.run_id
-          ? `${first.reviewed.toLocaleString()} of ${first.total.toLocaleString()} reviewed${
-              first.conflicts
-                ? ` · ${first.conflicts.toLocaleString()} where labellers disagree`
-                : ""
-            }`
+          ? `${first.reviewed.toLocaleString()} of ${first.total.toLocaleString()} reviewed`
           : undefined
       }
       actions={
@@ -187,7 +182,6 @@ export function ReviewPage() {
       >
         <div className="h-full rounded-full bg-lagoon" style={{ width: `${String(share)}%` }} />
       </div>
-      <LabellingSheets ws={active.workspace_id} canEdit={canEdit} />
       <FlaggedRecords ws={active.workspace_id} />
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
@@ -250,7 +244,6 @@ export function ReviewPage() {
           >
             <option value="open">To review</option>
             <option value="reviewed">Reviewed</option>
-            <option value="conflict">Labellers disagree</option>
             <option value="all">All</option>
           </NativeSelect>
         </div>
@@ -312,14 +305,10 @@ export function ReviewPage() {
                       {disagrees(item.model) && (
                         <Badge variant="warning">Classifier disagrees</Badge>
                       )}
-                      {item.conflict ? (
-                        <Badge variant="warning">Labellers disagree</Badge>
-                      ) : (
-                        item.human && (
-                          <Badge variant="success">
-                            <UserCheck aria-hidden /> Reviewed by a person
-                          </Badge>
-                        )
+                      {item.human && (
+                        <Badge variant="success">
+                          <UserCheck aria-hidden /> Reviewed by a person
+                        </Badge>
                       )}
                     </p>
                   </button>
@@ -406,17 +395,12 @@ function ReviewPanel({
   );
 }
 
-/** The form's starting labels: a person's where given (a sheet may leave some out), else the
- * model's. */
-function labelOf(
-  model: ModelLabelOut,
-  human?: HumanLabelOut | null,
-): Omit<LabelIn, "base_version"> {
+function labelOf(source: ModelLabelOut | HumanLabelOut): Omit<LabelIn, "base_version"> {
   return {
-    category: human?.category ?? model.category ?? "other",
-    sentiment: human?.sentiment ?? model.sentiment ?? "neutral",
-    is_issue: human?.is_issue ?? model.is_issue,
-    is_request: human?.is_request ?? model.is_request,
+    category: source.category ?? "other",
+    sentiment: source.sentiment ?? "neutral",
+    is_issue: source.is_issue,
+    is_request: source.is_request,
   };
 }
 
@@ -434,7 +418,7 @@ function ReviewDetail({
   onNext: (() => void) | undefined;
 }) {
   const save = useSaveLabel(ws);
-  const [draft, setDraft] = useState(labelOf(detail.model, detail.human));
+  const [draft, setDraft] = useState(labelOf(detail.human ?? detail.model));
   const base = detail.human?.version ?? 0;
   const { model, why, human } = detail;
 
@@ -483,19 +467,12 @@ function ReviewDetail({
           {sourceLabel(detail.source_type)}
           {detail.occurred_at && ` · ${formatDay(detail.occurred_at)}`} · personal data masked
         </p>
-        {human && !detail.conflict && (
+        {human && (
           <Badge variant="success">
             <UserCheck aria-hidden /> Reviewed by a person
           </Badge>
         )}
       </div>
-      {detail.conflict && (
-        <ConflictNotice
-          labels={detail.conflicting}
-          fields={detail.conflict_fields}
-          canEdit={canEdit}
-        />
-      )}
       <blockquote className="rounded-lg bg-mist/60 p-4 font-serif text-body whitespace-pre-wrap">
         {detail.text}
       </blockquote>
@@ -570,20 +547,8 @@ function ReviewDetail({
 
       {human && (
         <p className="text-small text-ink-2">
-          Version {human.version},{" "}
-          {human.source === "labelling_sheet"
-            ? `from labelling sheet ${human.sheet_id ?? ""}`
-            : `${human.decision === "corrected" ? "corrected" : "accepted"}${
-                human.reviewed_by ? ` by ${human.reviewed_by}` : ""
-              }`}{" "}
-          on {formatDay(human.reviewed_at)}.
-          {(human.theme_group ?? human.request_group) &&
-            ` Groups: ${[
-              human.theme_group && `theme “${human.theme_group}”`,
-              human.request_group && `request “${human.request_group}”`,
-            ]
-              .filter(Boolean)
-              .join(", ")}.`}
+          Version {human.version}, {human.decision === "accepted" ? "accepted" : "corrected"}
+          {human.reviewed_by && ` by ${human.reviewed_by}`} on {formatDay(human.reviewed_at)}.
           {detail.history.length > 1 && ` ${String(detail.history.length)} versions saved.`}
         </p>
       )}

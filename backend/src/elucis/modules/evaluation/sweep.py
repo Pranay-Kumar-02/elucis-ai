@@ -31,7 +31,7 @@ from elucis.modules.analysis.requests import DISTANCE_THRESHOLD, group_asks
 from elucis.modules.analysis.themes import ThemeParams, cluster_with
 from elucis.modules.evaluation.metrics import adjusted_rand, pairwise_scores, purity
 
-MIN_COVERAGE = 0.70  # D03 EXP-06 (team proposal)
+MIN_COVERAGE = 0.70  # D03 EXP-06 (design proposal)
 
 THEME_GRID: dict[str, Sequence[Any]] = {
     "pca_components": (20, 50, None),
