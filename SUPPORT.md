@@ -4,6 +4,7 @@
 - [Documentation index](docs/README.md): find the right guide
 - [User guide](docs/USER_GUIDE.md): how to use each page
 - [Glossary](docs/GLOSSARY.md): key terms explained
+- [FAQ](docs/FAQ.md): common questions answered
 
 ## Found a bug or have an idea?
 Open an issue on this repository and choose **Bug report** or **Feature request**.

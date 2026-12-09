@@ -5,6 +5,7 @@ Start here to find the right document.
 ## Using the app
 - [User guide](USER_GUIDE.md): how to use each page
 - [Glossary](GLOSSARY.md): key terms explained
+- [FAQ](FAQ.md): common questions answered
 
 ## How it works
 - [Technical design](architecture/TECHNICAL_DESIGN.md): the core logic of each part
