@@ -45,7 +45,7 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
 - Wait for CI (`Backend`, `Frontend` in `.github/workflows/ci.yml`; tests marked `ollama` run only locally). Fix on the branch with new commits.
 - Merge commits only (squash and rebase merges are off in the repository settings); delete the feature branch afterwards. Self-merge is allowed once CI is green, except pull requests with a migration, a security/RLS/masking change or a design-decision change: label those `needs-owner-review` and wait for the owner.
 - Release to staging: PR `develop` → `staging`. Before merging, run the full regression (full backend suite, `pnpm verify`, `90-verify.ps1`) and a smoke test (app starts, sign-in, Dashboard, Insights, Priorities, PRDs, Roadmap and Assistant load on the Evaluation workspace); record the results in the PR.
-- Release to main: PR `staging` → `main`, with `staging` exactly what is released. After merging, tag `v0.x.0` on `main` with short release notes (`gh release create`), then a back-merge PR `main` → `develop`.
+- Release to main: PR `staging` → `main`, with `staging` exactly what is released. After merging, tag `v0.x.0` on `main` and publish the release with that version's `CHANGELOG.md` section as its notes (`gh release create`), then a back-merge PR `main` → `develop`. Release notes live in `CHANGELOG.md` (Keep a Changelog): before the release PR to staging, move `[Unreleased]` under the version heading and add anything missing.
 - Never push directly to `develop`, `staging` or `main`, never force-push, never merge with failing checks. One pull request per logical change.
 
 ### First release: paused (owner, 8 Dec 2026)
@@ -66,7 +66,7 @@ Where it stopped:
   2. The smoke test from CONTRIBUTING "Releases".
   3. PR `develop` → `staging` with the results.
   4. PR `staging` → `main`.
-  5. Tag `v0.1.0` (the package version) with release notes.
+  5. Tag `v0.1.0` (the package version), with its `CHANGELOG.md` section as the release notes. Before step 3, complete `[Unreleased]`: it lacks the Glossary, docs index, SUPPORT.md, FAQ, the docs issue template and the issue config.
   6. Back-merge PR `main` → `develop`.
 - **Teammates:** their merged commits go out with this release.
 
