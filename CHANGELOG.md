@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Docker Compose: the database, migrations, API, worker and web app start with one command;
+  Ollama stays on the host
+
 ## [0.1.0] - 2026-12-13
 
 The first release. Everything runs on your own machine: PostgreSQL with pgvector for storage,
