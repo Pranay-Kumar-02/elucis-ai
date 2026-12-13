@@ -454,8 +454,8 @@ docs/                   requirements, design, decisions, evaluation, setup, walk
 | Frontend (`frontend/`) | `pnpm verify` (type check, lint, format check, tests, production build) |
 
 Database tests run against a separate test database (`TEST_DATABASE_URL`); without it they are
-reported as skipped, never passed silently. On 7 Dec 2026 the suite was 717 backend tests and
-137 frontend tests.
+reported as skipped, never passed silently. For the v0.1.0 release (13 Dec 2026) the suite was 707 backend tests and
+140 frontend tests, all passing.
 
 **CI.** GitHub Actions runs both suites on every pull request and on `main`: the backend against
 PostgreSQL 18 with pgvector, migrations applied, and the frontend's `pnpm verify`. Tests that
@@ -516,6 +516,10 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 
 | Document | What it covers |
 |---|---|
+| [Docs index](docs/README.md) | Where every document lives |
+| [User guide](docs/USER_GUIDE.md) | What each page of the app does and how to use it |
+| [Glossary](docs/GLOSSARY.md) and [FAQ](docs/FAQ.md) | Terms used in the app and the docs; common questions |
+| [Changelog](CHANGELOG.md) | What changed in each release |
 | [SRS v1.0](docs/requirements/SRS_v1.0.md) | Requirements, acceptance criteria, scope |
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
@@ -525,6 +529,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |
 | [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | Every module step by step: function calls, common errors, and how to debug with SQL and logs |
 | [Contributing](CONTRIBUTING.md) | Branches, pull requests, CI and review |
+| [Security](SECURITY.md), [Support](SUPPORT.md) and [Code of Conduct](CODE_OF_CONDUCT.md) | Reporting a vulnerability, getting help, and how we work together |
 
 ## Acknowledgements
 
