@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: pgvector/pgvector:pg18
+        image: pgvector/pgvector:0.8.7-pg18  # pinned: pg18 alone moved to pgvector 1.0.0 (docs/VERSIONS.md)
         env:
           POSTGRES_PASSWORD: ci-superuser
         ports:
