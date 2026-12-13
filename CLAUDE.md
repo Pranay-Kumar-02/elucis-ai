@@ -48,27 +48,14 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
 - Release to main: PR `staging` → `main`, with `staging` exactly what is released. After merging, tag `v0.x.0` on `main` and publish the release with that version's `CHANGELOG.md` section as its notes (`gh release create`), then a back-merge PR `main` → `develop`. Release notes live in `CHANGELOG.md` (Keep a Changelog): before the release PR to staging, move `[Unreleased]` under the version heading and add anything missing.
 - Never push directly to `develop`, `staging` or `main`, never force-push, never merge with failing checks. One pull request per logical change.
 
-### First release: paused (owner, 8 Dec 2026)
+### Releases
 
-Where it stopped:
-- **Done:**
-  - `develop` and `staging` created from `main` at `aab0806`;
-  - `develop` made the default branch;
-  - all three branches protected;
-  - squash and rebase merges switched off.
-- **Branches:** `develop` holds PRs #10 (flow docs and folder map), #11 (CI pgvector pin) and #12 (F-18). `staging` and `main` are both still `aab0806`.
-- **Not done:**
-  - no release PR is open;
-  - no tag exists;
-  - no regression or smoke results are recorded. A `90-verify` run on `c7abbac` was stopped by the pause during pytest, after ruff and mypy had passed, so it does not count.
-- **Resume on the then-current `develop`:**
-  1. Full regression plus `90-verify`. If the dev worker is running, it locks `elucis-worker.exe`, so run from a separate worktree with its own `.venv` and a temporary copy of `.env`, deleted afterwards. 90-verify's API uses port 8765.
-  2. The smoke test from CONTRIBUTING "Releases".
-  3. PR `develop` → `staging` with the results.
-  4. PR `staging` → `main`.
-  5. Tag `v0.1.0` (the package version), with its `CHANGELOG.md` section as the release notes. Before step 3, complete `[Unreleased]`: it lacks the Glossary, docs index, SUPPORT.md, FAQ, the docs issue template and the issue config.
-  6. Back-merge PR `main` → `develop`.
-- **Teammates:** their merged commits go out with this release.
+- **v0.1.0, 13 Dec 2026.**
+  - PRs: #30 (release notes), #31 (`develop` → `staging`), #32 (`staging` → `main`) and #33 (back-merge).
+  - Tag `v0.1.0` on `main` (`f5b5199`), GitHub release notes from `CHANGELOG.md`.
+  - Regression on `d3f9eb6`: 90-verify 13 of 13, 707 backend tests, 140 frontend tests. Smoke test on Evaluation: 0 failures (recorded in #31).
+  - Start Ollama before 90-verify: without it, `/health/model-runtime` fails and the live-model tests are skipped.
+- **Next release:** same steps (CONTRIBUTING "Releases"). Before the PR to `staging`, move `[Unreleased]` under the new version.
 
 ## Stack
 
