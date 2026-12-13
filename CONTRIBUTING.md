@@ -28,13 +28,13 @@ flowchart LR
 
 ## Releases
 
-1. **`develop` → `staging`.** Open a PR from `develop` into `staging`. Before merging, on the `develop` commit being released:
+1. **`develop` → `staging`.** In a PR into `develop` first, move the `[Unreleased]` entries in `CHANGELOG.md` under a new `[0.x.0] - YYYY-MM-DD` heading (Keep a Changelog), adding anything merged since that is missing. Then open a PR from `develop` into `staging`. Before merging, on the `develop` commit being released:
    - run the full regression: `uv run pytest` and `pnpm verify` in full, plus `.\scripts\windows\90-verify.ps1`;
    - run a smoke test: the app starts (`run-local.ps1`), sign-in works, and Dashboard, Insights, Priorities, PRDs, Roadmap and Assistant load on the Evaluation workspace.
 
    Record both results (counts, failures, anything not checked) in the PR, then merge once CI is green.
 2. **`staging` → `main`.** Open a PR from `staging` into `main`; `staging` must be exactly what is being released, with nothing merged into it since the regression. Merge once CI is green.
-3. **Tag.** Tag the merge commit on `main` as `v0.x.0` and publish short release notes: `gh release create v0.x.0 --target main --title "v0.x.0" --notes-file <notes>`.
+3. **Tag.** Tag the merge commit on `main` as `v0.x.0` and publish the release with that version's `CHANGELOG.md` section as its notes: `gh release create v0.x.0 --target main --title "v0.x.0" --notes-file <that section>`. `CHANGELOG.md` is the one place release notes are written.
 4. **Back-merge.** Open a PR from `main` into `develop` and merge it, so `develop` holds the release merge commits. The branch rules require a PR to be up to date with its base, so without this the next release PR would be blocked.
 
 ## Review
