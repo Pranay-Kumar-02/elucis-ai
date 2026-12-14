@@ -119,6 +119,9 @@ jobs:
       - name: Smoke test through the web container
         run: python3 -I scripts/docker/smoke.py http://127.0.0.1:8080
 
+      - name: Client addresses cannot be spoofed; the API is reachable only through nginx
+        run: python3 -I scripts/docker/check_client_addresses.py http://127.0.0.1:8080
+
       - name: Container logs
         if: failure()
         run: docker compose ps -a && docker compose logs --no-color --tail 200

@@ -360,8 +360,13 @@ docker compose up --build           # then open http://localhost:8080
 - **Check it.** `python scripts/docker/smoke.py` checks the web app, the database and the
   worker, then signs up a throwaway account and creates a workspace. CI runs the same check on
   every pull request, from a clean checkout, without Ollama.
-- Only the web app is published, on `127.0.0.1:8080` (`WEB_PORT` in `.env`). The API and the
-  database stay on the Compose network.
+- Only the web app is published, on `127.0.0.1:8080` (`WEB_PORT` in `.env`). The database
+  stays on the Compose network, and the API accepts connections from nginx only.
+- **Client addresses.** nginx replaces `X-Forwarded-For` and `X-Real-IP` with the address it
+  sees, and the API trusts that header from nginx's fixed address only. So each client keeps
+  its own sign-in limit, and a forged header changes nothing. The `edge` network uses
+  `10.231.98.0/29`. If that clashes with a local network, change it together with the
+  addresses in `compose.yaml`.
 
 ## Using Elucis
 
