@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Prioritisation frameworks per workspace. An Owner chooses RICE (the default), ICE, Value vs
+  Effort or weighted scoring with adjustable weights. Scores are recomputed from the same
+  evidence inputs. Every score shows its formula worked out, and every change is kept as a
+  version and audited.
+
 ## [0.1.0] - 2026-12-13
 
 The first release. Everything runs on your own machine: PostgreSQL with pgvector for storage,
