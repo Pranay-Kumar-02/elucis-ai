@@ -135,7 +135,7 @@ def _prepare(ctx: JobContext, doc_id: uuid.UUID) -> Prepared | None:
                 filters=Filters(), first=[], by_centroid=False, limit=prd.PACK_SIZE,
             )  # fmt: skip
         pack = prd.pack_items(evidence)
-        fact_lines = prd.facts(item, len(ranking.items))
+        fact_lines = prd.facts(item, len(ranking.items), ranking.scoring.name)
         product = db.execute(
             select(Workspace.product_name, Workspace.product_description).where(Workspace.id == ws)
         ).one()

@@ -82,7 +82,7 @@ def pack_items(records: Iterable[Any]) -> list[PackItem]:
     return out
 
 
-def facts(item: PriorityOut, total_items: int) -> list[str]:
+def facts(item: PriorityOut, total_items: int, framework: str = "RICE") -> list[str]:
     """Figures computed by the product; the only numbers the model may write (AIR-16)."""
     sources = ", ".join(f"{SOURCE_NAMES.get(k, k)}: {v:,}" for k, v in sorted(item.sources.items()))
     negative = next((r for r in item.impact.reasons if "negative" in r), "")
@@ -96,7 +96,7 @@ def facts(item: PriorityOut, total_items: int) -> list[str]:
         "Trend over recent weeks: not known, the records carry no dates"
         if item.trend == "undated"
         else f"Trend over recent weeks: {TREND_WORDS.get(item.trend, 'steady')}",
-        f"Priority: rank {item.rank} of {total_items} by RICE score {item.score:g}",
+        f"Priority: rank {item.rank} of {total_items} by {framework} score {item.score:g}",
     ]
     if negative:
         lines.append(f"Sentiment: {negative.split(',')[0]}")
