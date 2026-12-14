@@ -23,7 +23,7 @@ Code paths are relative to the repository root. `elucis/` means `backend/src/elu
 9. [Insights statistics](#9-insights-statistics)
 10. [Workspace isolation and exact vector search](#10-workspace-isolation-and-exact-vector-search)
 11. [The job queue and the worker](#11-the-job-queue-and-the-worker)
-12. [RICE prioritisation](#12-rice-prioritisation)
+12. [Prioritisation: RICE and the other frameworks](#12-prioritisation-rice-and-the-other-frameworks)
 13. [PRD generation and its checks (CP-06)](#13-prd-generation-and-its-checks-cp-06)
 14. [Roadmap and carry-over between runs](#14-roadmap-and-carry-over-between-runs)
 15. [The Assistant: a bounded agent (CP-09)](#15-the-assistant-a-bounded-agent-cp-09)
@@ -527,7 +527,7 @@ results. It's one less service to run on a laptop.
 
 ---
 
-## 12. RICE prioritisation
+## 12. Prioritisation: RICE and the other frameworks
 
 Code: [`elucis/modules/prioritisation/scoring.py`](../../backend/src/elucis/modules/prioritisation/scoring.py), [`service.py`](../../backend/src/elucis/modules/prioritisation/service.py) (IMP-50).
 
@@ -548,7 +548,45 @@ No model is involved. Every input carries its value, its origin and the reasons 
 **Why rules and not a model.** Prioritisation must be explainable and repeatable: the same
 inputs always give the same score (AC-PRI-01), and every input shows *why*.
 
-**Limits.** Impact comes from labels, not from business value, and ICE scoring is not built.
+### Frameworks per workspace (IMP-72)
+
+Code: `scoring.apply`, `service.set_scoring`; migration 0016.
+
+An Owner chooses the framework on the Priorities page (`PUT /workspaces/{ws}/scoring`). Each
+framework reads the **same evidence inputs** described above, so switching never changes what
+the evidence says. It changes only how the inputs are combined:
+
+| Framework | Score | Notes |
+|---|---|---|
+| **RICE** (default) | Reach × Impact × Confidence ÷ Effort | As above |
+| **ICE** | Impact × Confidence × Ease, each 1 to 10 | Impact {0.25, 0.5, 1, 2, 3} → {2, 4, 6, 8, 10}; Confidence × 10; no Reach |
+| **Value vs Effort** | (Reach × Impact) ÷ Effort | Confidence is not used |
+| **Weighted** | 100 × Σ weightᵢ × inputᵢ ÷ Σ weights | Inputs scaled 0 to 1: Reach ÷ the largest Reach in the ranking, Impact ÷ 3, Confidence, Ease ÷ 10. Weights 0 to 10, default 3, 3, 2, 2 |
+
+**Ease** is the inverse of Effort in fixed bands. Up to 1 week gives 10, up to 2 weeks 8, up
+to 4 weeks 6, up to 8 weeks 4 and up to 16 weeks 2; anything longer gives 1. Ease is shown as
+its own input card with its reason, and it follows the person's estimate when there is one.
+
+**Storage.** `scoring_configs` (D07, unused before) stores each choice as a new version. The
+previous row stays stored and inactive, and a partial unique index keeps one active row per
+workspace. Each row also stores the impact and confidence levels in force at the time.
+
+**Permissions and audit.**
+- Viewers and Editors can read the framework (`GET …/scoring`); only Owners change it.
+- Each change writes `scoring.changed` to the audit log, with the framework, the previous one,
+  the version and the weights.
+- Choosing the current framework again stores nothing.
+
+**Where the framework reaches.**
+- The roadmap places items by rank, so it follows the framework.
+- PRD facts say "rank 2 of 9 by ICE score 640".
+- The Assistant reads the same ranking.
+
+**Limits.**
+- Impact comes from labels, not from business value.
+- Weighted Reach is relative to the current ranking, so one item's score can change when another
+  grows.
+- ICE scores often tie. Ties are broken by Effort, then by record count.
 
 ---
 

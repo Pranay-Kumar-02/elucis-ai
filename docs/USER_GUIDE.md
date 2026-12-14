@@ -88,6 +88,14 @@ RICE represents Reach, Impact, Confidence, and Effort.
 
 Set the effort required to implement a particular request.
 
+The workspace Owner chooses the scoring framework with **Change framework** at the top of the page:
+- **RICE**, the default.
+- **ICE**: Impact × Confidence × Ease, each scored 1 to 10.
+- **Value vs Effort**: Reach × Impact ÷ Effort.
+- **Weighted scoring**: you set a weight from 0 to 10 for Reach, Impact, Confidence and Ease.
+
+Every framework uses the same evidence inputs, and Ease comes from your effort estimate. Each score shows its formula worked out. Every change is recorded in the audit log. Editors and Viewers can see which framework is in use.
+
 Use the prioritization information to compare product opportunities.
 
 Tip: Consider both customer impact and implementation effort when deciding which requests deserve attention.
