@@ -30,6 +30,9 @@ ALLOWED_DETAIL_KEYS = frozenset(
         "version",  # label.reviewed (IMP-59): the version saved
         "decision",  # label.reviewed: accepted or corrected
         "tools",  # assistant.answered (IMP-64): how many tool calls the answer made
+        "framework",  # scoring.changed (IMP-72): the framework chosen
+        "previous_framework",  # scoring.changed: the framework it replaced
+        "weights",  # scoring.changed: Weighted scoring weights, numbers only
     }
 )
 
