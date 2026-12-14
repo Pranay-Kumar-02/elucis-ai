@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type SourceInput } from "@/lib/api/endpoints";
-import type { ColumnMapping, ImportOut, ImportStatus, SourceType } from "@/lib/api/types";
+import type {
+  ColumnMapping,
+  ImportOut,
+  ImportStatus,
+  MetricOverlap,
+  SourceType,
+} from "@/lib/api/types";
 
 export const importKeys = {
   list: (ws: string) => ["imports", ws, "list"] as const,
@@ -38,10 +44,17 @@ export function useStartImport(ws: string) {
       sourceType: SourceType;
       mapping: ColumnMapping;
       key: string;
+      /** Metric files that repeat stored values (IMP-73). */
+      overlap?: MetricOverlap;
     }) =>
       api.startImport(
         ws,
-        { source_file_id: v.fileId, source_type: v.sourceType, column_mapping: v.mapping },
+        {
+          source_file_id: v.fileId,
+          source_type: v.sourceType,
+          column_mapping: v.mapping,
+          ...(v.overlap && { metric_overlap: v.overlap }),
+        },
         v.key,
       ),
     onSuccess: () => client.invalidateQueries({ queryKey: importKeys.list(ws) }),

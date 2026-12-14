@@ -67,6 +67,7 @@ function Progress({ item }: { item: ImportOut }) {
 
 /** DR-40 identity, in the report's own terms (D06 §10.1). */
 function Reconciliation({ report }: { report: ImportReport }) {
+  if (report.kept_existing !== undefined) return <MetricReconciliation report={report} />;
   const filtered = Object.entries(report.filtered).filter(([, n]) => n > 0);
   const filteredTotal = Object.values(report.filtered).reduce((a, b) => a + b, 0);
   const pii = Object.entries(report.pii_masked).filter(([, n]) => n > 0);
@@ -150,6 +151,69 @@ function Reconciliation({ report }: { report: ImportReport }) {
               <p>Not checked in this version: {report.not_checked.join(" and ")}.</p>
             )}
           </div>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+/** A metric import (IMP-73): rows are observations, and a row that repeated a stored value
+ * the person chose to keep is counted as kept, not imported. */
+function MetricReconciliation({ report }: { report: ImportReport }) {
+  const kept = report.kept_existing ?? 0;
+  const replaced = report.replaced ?? 0;
+  const dated = Boolean(report.date_range.from ?? report.date_range.to);
+  return (
+    <Panel aria-labelledby="report-heading">
+      <PanelHeader
+        id="report-heading"
+        title="Import report"
+        actions={
+          report.reconciled ? (
+            <span className="flex items-center gap-1.5 text-small font-medium text-success">
+              <CheckCircle2 className="size-4" aria-hidden /> Every row is accounted for
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-small font-medium text-destructive">
+              <XCircle className="size-4" aria-hidden /> Counts do not add up
+            </span>
+          )
+        }
+      />
+      <div className="space-y-4 px-6 py-5">
+        <StatRow>
+          <Stat label="Received" value={report.received.toLocaleString()} />
+          <Stat
+            label="Imported"
+            value={report.imported.toLocaleString()}
+            tone={report.imported > 0 ? "success" : "default"}
+          />
+          <Stat
+            label="Rejected"
+            value={report.rejected.toLocaleString()}
+            tone={report.rejected > 0 ? "destructive" : "default"}
+          />
+          <Stat label="Kept stored value" value={kept.toLocaleString()} />
+          <Stat label="Metrics" value={(report.metrics ?? 0).toLocaleString()} />
+        </StatRow>
+        <p className="tabular text-small text-muted-foreground">
+          {report.received.toLocaleString()} received = {report.imported.toLocaleString()} imported
+          + {report.rejected.toLocaleString()} rejected + {kept.toLocaleString()} kept stored value
+          {replaced > 0 && (
+            <>. {replaced.toLocaleString()} of the imported rows replaced a stored value.</>
+          )}
+        </p>
+        {dated && (
+          <p className="border-t pt-4 text-small text-muted-foreground">
+            Values dated {report.date_range.from ? formatDay(report.date_range.from) : "?"} to{" "}
+            {report.date_range.to ? formatDay(report.date_range.to) : "?"}.{" "}
+            <Link
+              to="/metrics"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Open Metrics
+            </Link>
+          </p>
         )}
       </div>
     </Panel>

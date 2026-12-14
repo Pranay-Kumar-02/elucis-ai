@@ -18,6 +18,8 @@ import type {
   JobRef,
   MemberOut,
   MeOut,
+  MetricOut,
+  MetricOverlap,
   ModelRuntimeHealthOut,
   Page,
   PrioritiesOut,
@@ -26,6 +28,8 @@ import type {
   ProposeRoadmapIn,
   RecordDetailOut,
   RecordOut,
+  ReleaseIn,
+  ReleaseOut,
   RequestDetailOut,
   RoadmapLane,
   RoadmapOut,
@@ -38,6 +42,7 @@ import type {
   Role,
   ScoringIn,
   ScoringOut,
+  SeriesOut,
   SourceFileOut,
   SourceInfoOut,
   SourceType,
@@ -148,7 +153,12 @@ export const api = {
     }),
   startImport: (
     ws: string,
-    body: { source_file_id: string; source_type: SourceType; column_mapping: ColumnMapping },
+    body: {
+      source_file_id: string;
+      source_type: SourceType;
+      column_mapping: ColumnMapping;
+      metric_overlap?: MetricOverlap;
+    },
     idempotencyKey: string,
   ) =>
     apiRequest<JobRef>(`/workspaces/${ws}/imports`, {
@@ -157,6 +167,15 @@ export const api = {
       headers: { "Idempotency-Key": idempotencyKey },
       timeoutMs: 120_000,
     }),
+  // ---- product analytics (IMP-73)
+  metrics: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<MetricOut>>(`/workspaces/${ws}/metrics`, { ...(signal && { signal }) }),
+  metricSeries: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<SeriesOut>(`/workspaces/${ws}/metrics/${id}/series`, { ...(signal && { signal }) }),
+  releases: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<ReleaseOut>>(`/workspaces/${ws}/releases`, { ...(signal && { signal }) }),
+  registerRelease: (ws: string, body: ReleaseIn) =>
+    apiRequest<ReleaseOut>(`/workspaces/${ws}/releases`, { method: "POST", body }),
   imports: (ws: string, signal?: AbortSignal, status?: ImportStatus) =>
     apiRequest<Page<ImportOut>>(
       `/workspaces/${ws}/imports?limit=50${status ? `&status=${status}` : ""}`,

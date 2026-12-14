@@ -343,6 +343,59 @@ describe("imports page", () => {
     expect(new Headers(post?.[1]?.headers).get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("asks to replace or keep stored values when a metrics file repeats them", async () => {
+    const metricPreview = {
+      ...preview,
+      original_filename: "metrics.csv",
+      columns: ["area", "metric", "date", "value"],
+      preview_rows: [["Search", "active_users", "2026-11-01", "1240"]],
+      source_type: "metrics",
+      required_fields: ["metric_name", "occurred_at", "metric_value"],
+      suggested_mapping: {
+        metric_name: "metric",
+        occurred_at: "date",
+        metric_value: "value",
+        dimension: "area",
+      },
+    };
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(noDatabase, 503),
+      "/api/v1/dev/sources/adapters": () => json(adapters),
+      [FILES]: () => json(metricPreview),
+      [`${FILES}/file-1/check`]: () =>
+        json({
+          ...report,
+          file: metricPreview,
+          source_type: "metrics",
+          column_mapping: metricPreview.suggested_mapping,
+          summary: { ...report.summary, received: 20, valid: 20, rejected: 0 },
+          errors: [],
+          sample_records: [],
+          existing_overlap: 20,
+        }),
+      [IMPORTS]: (_path, init) =>
+        init?.method === "POST"
+          ? json({ job_id: "job-1", resource_id: "import-1", status: "queued" }, 202)
+          : noImports(),
+    });
+    await renderSignedIn("/imports");
+    await userEvent.selectOptions(await screen.findByLabelText("Type of feedback"), "metrics");
+    await userEvent.upload(
+      screen.getByLabelText(/choose a file/i),
+      new File(["area,metric,date,value\n"], "metrics.csv", { type: "text/csv" }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Check records" }));
+    expect(await screen.findByText(/20 rows repeat values already stored/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Import/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Keep stored values" }));
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(
+        ([u, init]) => requestPath(u) === IMPORTS && init?.method === "POST",
+      );
+      expect(jsonBody(post?.[1])).toMatchObject({ source_type: "metrics", metric_overlap: "keep" });
+    });
+  });
+
   it("blocks checking until required fields are matched", async () => {
     mockFetch({
       "/api/v1/health": () => json(healthyResponse),
