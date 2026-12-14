@@ -23,6 +23,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
   are trusted from nginx only and cannot be forged, and only nginx can reach the API
 
+### Fixed
+- CSV imports skip blank lines before the header row, and say how many were skipped,
+  instead of rejecting the file as having an empty header.
+
 ## [0.1.0] - 2026-12-13
 
 The first release. Everything runs on your own machine: PostgreSQL with pgvector for storage,
