@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   version and audited. Database migration 0016.
 - Project roadmap and known limitations pages in the documentation.
 
+### Fixed
+- CSV imports skip blank lines before the header row, and say how many were skipped,
+  instead of rejecting the file as having an empty header.
+
 ## [0.1.0] - 2026-12-13
 
 The first release. Everything runs on your own machine: PostgreSQL with pgvector for storage,
