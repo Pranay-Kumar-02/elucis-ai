@@ -76,26 +76,27 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 ## Layout
 
 - `backend/src/elucis/`: `core/`, `db/` (models, engines, RLS), `ai/` (Ollama and Gemini clients, versioned prompts), `api/v1/`, `workers/` (queue, runtime, handlers), `modules/`: `identity`, `ingestion` (reading, mapping, validation), `imports` (API-14 to 18, ingest job), `preprocessing` (clean, noise, standardise, PII, duplicates), `analysis` (run API, orchestrator `STEPS`: embed, classify, cluster, stats, name, requests), `insights` (SQL statistics, trends, dashboard API), `evaluation` (metrics, split, sweep, synthetic plan), `prioritisation` (RICE rules, ranking, effort, carry-over between runs), `documents` (CP-06 PRD job, citation checks, edit, export), `roadmap` (lanes, moves), `review` (queue, human labels, export), `assistant` (CP-09 plan, tools, checks, SSE routes), `audit`. Error envelope `{error: {code, message, details, request_id}}`; routes under `/api/v1`.
-- `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`, `check_stories.py`, `evaluate_assistant.py` (question set in `scripts/assistant_eval/`). Migrations 0001–0016 in `backend/migrations/`.
+- `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`, `check_stories.py`, `evaluate_assistant.py` (question set in `scripts/assistant_eval/`). Migrations 0001–0017 in `backend/migrations/` (0017 in PR #48).
 - `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `roadmap` (/roadmap), `review` (/review), `themes` (/themes), `requests` (/requests), `assistant` (/assistant), `dashboard`, `system`.
 - `docs/evaluation/` (benchmark, accuracy, tuning), `docs/learning/CODE_WALKTHROUGH.md`. `database/`, `scripts/windows/`.
 
-## Status (14 Dec 2026)
+## Status (15 Dec 2026)
 
 **Milestone 3 done and approved by the owner (14 Dec).**
 
-The last verified run was 90-verify on 14 Dec for PR #39: 13 of 13 checks, 735 backend tests and 145 frontend tests. `develop` holds everything since v0.1.0.
+The last verified run was 90-verify on 15 Dec for PR #48: 13 of 13 checks, 764 backend tests and 154 frontend tests. `develop` holds everything since v0.1.0.
 
 - **User stories** (IMP-71, PR #36). CP-06/stories 1.5.0 runs in the `generate_document` job. Every story cites records of the PRD's evidence and uses no invented numbers. Stories are stored in `document_versions.content`, edited with the PRD and exported with its Markdown. STORY_QUALITY.md: 4 of 4 PRDs, 42 of 42 markers valid.
 - **Configurable scoring** (IMP-72, PR #39, migration 0016). An Owner chooses RICE (default), ICE, Value vs Effort or Weighted. All four use the same inputs. Choices are versions in `scoring_configs` and are audited as `scoring.changed`.
 - IMP-71 and IMP-72 were **accepted** by the owner on 14 Dec, including the parts proposed for D03, D04, D07 and D09.
-- **Next: Module 3**, product analytics (SRS §3.3, FR-ANA-01 to 06, DR-41). Its sample and test data is the teammate's `samples/product-analytics-sample.csv` (PR #37).
+- **Module 3, product analytics** (SRS §3.3), in two PRs. Sample and test data: `samples/product-analytics-sample.csv` (#37).
+  - **Part 1, merged (#47, IMP-73).** Metric imports: the replace/keep choice on overlap (409 `metric_overlap`), report received = imported + rejected + kept; `/metrics` series with null gaps (never filled in); releases; the Metrics page. No migration.
+  - **Part 2, PR #48 (IMP-74), waits for the owner** (migration 0017, audit allow-list). Metric links by dimension, SVC-13 conflicts (both signals shown, Confidence lowered one level), optional usage reach (off by default), Usage metrics on Priorities, "Feedback and usage" on Insights, links carried between runs. Not built: suggested links (FR-ANA-06), release before/after.
+- Owner decisions, 14 Dec: #46 (CSV blank lines before the header are skipped) then #37 and #38 merged as is, teammate branches kept; #45 samples README follow-up; #4 Docker Compose approved and merged.
 
 **PRs and branches (audit, 14 Dec).**
-- PRs #1 to #41. #1 to #8 targeted `main` (before the branch flow); from #9 on they target `develop`, except the release PRs #31 (`staging`), #32 (`main`) and #33 (back-merge to `develop`).
-- Open:
-  - #4: Docker Compose (IMP-70); waits for the owner.
-  - #37 and #38: teammate PRs on hold, findings reported to the owner. The CSV starts with a blank line and is rejected ("The CSV header row is empty."). The samples README describes a `support-tickets-sample.jsonl` that does not exist.
+- PRs #1 to #48. #1 to #8 targeted `main` (before the branch flow); from #9 on they target `develop`, except the release PRs #31 (`staging`), #32 (`main`) and #33 (back-merge to `develop`).
+- Open: #48 (Module 3 part 2), waiting for the owner's review.
 - Teammates (three accounts):
   - Every teammate PR branch is kept.
   - Every merged teammate commit is on `develop` and linked to its GitHub account.
@@ -149,13 +150,13 @@ Open findings:
 - F-18 (resolved, PR #11) the unpinned CI image `pgvector/pgvector:pg18` moved to pgvector 1.0.0 and failed every build; CI uses `0.8.7-pg18`. Rule: pin every container image to an exact tag.
 - Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
 
-Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07, CP-08 and CP-10 (summaries) and their screens; roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Metric imports are Module 3, next.
+Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07, CP-08 and CP-10 (summaries) and their screens; roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Module 3 part 2 waits for the owner (#48).
 
-This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until the owner confirms); PostgreSQL 18.7 + pgvector 0.8.7 in WSL Ubuntu 24.04 (`dev-db.ps1 start`), `elucis_dev` at migration 0016, `elucis_test`; Ollama 0.40.4 with `qwen3:4b`, `qwen3:4b-instruct`, `qwen3-embedding:0.6b`; Node 22.23.5; power mode Best performance; user env `OLLAMA_NUM_PARALLEL=4`. `GEMINI_API_KEY` not set yet.
+This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until the owner confirms); PostgreSQL 18.7 + pgvector 0.8.7 in WSL Ubuntu 24.04 (`dev-db.ps1 start`), `elucis_dev` at migration 0017 (applied locally for PR #48; downgrade available), `elucis_test`; Ollama 0.40.4 with `qwen3:4b`, `qwen3:4b-instruct`, `qwen3-embedding:0.6b`; Node 22.23.5; power mode Best performance; user env `OLLAMA_NUM_PARALLEL=4`. `GEMINI_API_KEY` not set yet.
 
 ## Next tasks, in order
 
-1. Module 3: product analytics data integration (SRS §3.3), with the teammate's sample CSV as its sample and test data.
+1. Owner review of PR #48 (Module 3 part 2); merge after approval and CI.
 2. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
 3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
 4. Language detection (deferred); roadmap dependencies (API-71) if wanted.
