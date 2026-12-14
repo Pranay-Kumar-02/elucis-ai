@@ -30,6 +30,7 @@ from elucis.core.errors import NotFoundError
 from elucis.db.models import (
     AggregatedRequest,
     FeedbackRecord,
+    MetricDefinition,
     Opportunity,
     RecordClassification,
     RequestMembership,
@@ -39,6 +40,7 @@ from elucis.db.models import (
     ThemeMembership,
     ThemeRunStats,
 )
+from elucis.modules.analytics import links
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.insights import service as insights
@@ -211,6 +213,63 @@ def _item(
     )
 
 
+def _apply_behaviour(item: PriorityOut, config: ScoringOut) -> None:
+    """Linked metrics change two inputs, both with their reasons shown (IMP-74):
+
+    * a feedback-versus-behaviour conflict lowers Confidence one level (D03 SVC-15 factor 4,
+      FR-PRI-10);
+    * with usage reach on, Reach is the linked metric's latest value (D03: "or a linked
+      metric's user count"); items without such a link keep counting records, and say so.
+    """
+    conflicted = [m for m in item.metrics if m.conflict]
+    if conflicted:
+        levels = scoring.CONFIDENCE_LEVELS
+        at = next(
+            (k for k, (v, _l) in enumerate(levels) if v == item.confidence.value), len(levels) - 1
+        )
+        value, label = levels[min(at + 1, len(levels) - 1)]
+        kept = [
+            r.replace("Not lowered:", "Evidence checks passed:", 1) for r in item.confidence.reasons
+        ]
+        item.confidence = ScoreInputOut(
+            value=value,
+            label=label,
+            origin=item.confidence.origin,
+            reasons=[
+                *kept,
+                (
+                    f"Lowered one level from {item.confidence.label}"
+                    if label != item.confidence.label
+                    else "Already at the lowest level"
+                )
+                + ": feedback and a linked metric disagree (see Usage metrics).",
+            ],
+        )
+    metric_id = config.usage_reach_metric_id
+    if metric_id is None:
+        return
+    found = links.usage_reach(item, metric_id)
+    name = config.usage_reach_metric_name or "the usage metric"
+    if found is None:
+        item.reach.reasons.append(
+            f"Usage reach is on, but this item has no link to {name} with a value, so Reach "
+            "counts records."
+        )
+        return
+    n, reasons = found
+    item.reach = ScoreInputOut(
+        value=n,
+        label=f"{n:,} ({name})",
+        origin="usage",
+        reasons=[
+            f"Usage reach: the latest {name} for the linked dimension"
+            f"{'s' if len(reasons) > 1 else ''}.",
+            *reasons,
+            f"Feedback alone: {item.record_count:,} records.",
+        ],
+    )
+
+
 def _score(items: list[PriorityOut], config: ScoringOut) -> None:
     """Score every item with the workspace's framework, from the same inputs."""
     weights = (config.weights or Weights(**scoring.DEFAULT_WEIGHTS)).model_dump()
@@ -225,6 +284,7 @@ def _score(items: list[PriorityOut], config: ScoringOut) -> None:
             confidence_value=item.confidence.value,
             effort_weeks=item.effort.value,
             max_reach=max_reach,
+            reach_label=item.reach.label if item.reach.origin == "usage" else None,
         )
         item.score, item.formula = scored.score, scored.formula
         if config.framework in ("ice", "weighted"):
@@ -234,11 +294,19 @@ def _score(items: list[PriorityOut], config: ScoringOut) -> None:
             )
 
 
-def _out(framework: str, weights: dict[str, float] | None, version: int, at: Any) -> ScoringOut:
+def _out(
+    framework: str,
+    weights: dict[str, float] | None,
+    version: int,
+    at: Any,
+    usage: tuple[uuid.UUID, str] | None = None,
+) -> ScoringOut:
     return ScoringOut(
         framework=framework,  # type: ignore[arg-type]
         name=scoring.FRAMEWORK_NAMES[framework],
         formula=scoring.FRAMEWORK_FORMULAS[framework],
+        usage_reach_metric_id=usage[0] if usage else None,
+        usage_reach_metric_name=usage[1] if usage else None,
         weights=Weights(**weights) if weights else None,
         version=version,
         changed_at=at,
@@ -257,7 +325,16 @@ def scoring_config(db: Session, ws: uuid.UUID) -> ScoringOut:
     row = _active(db, ws)
     if row is None:
         return _out("rice", None, 0, None)
-    return _out(row.framework, row.weights, row.version, row.created_at)
+    usage = None
+    if row.usage_reach_metric_id is not None:
+        name = db.execute(
+            select(MetricDefinition.name).where(
+                MetricDefinition.workspace_id == ws,
+                MetricDefinition.id == row.usage_reach_metric_id,
+            )
+        ).scalar_one()
+        usage = (row.usage_reach_metric_id, name)
+    return _out(row.framework, row.weights, row.version, row.created_at, usage)
 
 
 def set_scoring(db: Session, ctx: WorkspaceContext, body: ScoringIn) -> ScoringOut:
@@ -275,7 +352,22 @@ def set_scoring(db: Session, ctx: WorkspaceContext, body: ScoringIn) -> ScoringO
         .with_for_update()
     ).scalar_one_or_none()
     previous = current.framework if current else "rice"
-    if previous == body.framework and (current.weights if current else None) == weights:
+    previous_usage = current.usage_reach_metric_id if current else None
+    if body.usage_reach_metric_id is not None and (
+        db.execute(
+            select(MetricDefinition.id).where(
+                MetricDefinition.workspace_id == ws,
+                MetricDefinition.id == body.usage_reach_metric_id,
+            )
+        ).scalar_one_or_none()
+        is None
+    ):
+        raise NotFoundError("The metric was not found.")
+    if (
+        previous == body.framework
+        and (current.weights if current else None) == weights
+        and previous_usage == body.usage_reach_metric_id
+    ):
         return scoring_config(db, ws)
     version = (
         db.execute(
@@ -295,6 +387,7 @@ def set_scoring(db: Session, ctx: WorkspaceContext, body: ScoringIn) -> ScoringO
         # The fixed rules the inputs were read with, kept with the version (D07 §3.6).
         impact_scale={label: value for value, label in scoring.IMPACT_SCALE},
         confidence_rules={label: value for value, label in scoring.CONFIDENCE_LEVELS},
+        usage_reach_metric_id=body.usage_reach_metric_id,
         version=version,
         is_active=True,
     )
@@ -307,6 +400,10 @@ def set_scoring(db: Session, ctx: WorkspaceContext, body: ScoringIn) -> ScoringO
     }
     if weights:
         details["weights"] = weights
+    if body.usage_reach_metric_id or previous_usage:
+        details["usage_reach_metric_id"] = (
+            str(body.usage_reach_metric_id) if body.usage_reach_metric_id else None
+        )
     record(
         db,
         action="scoring.changed",
@@ -408,6 +505,9 @@ def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
         )
 
     carried = carried_into(db, ws, run.id)
+    links.attach(db, ws, items)
+    for item in items:
+        _apply_behaviour(item, config)
     _score(items, config)
     items.sort(key=lambda i: (-i.score, i.effort.value, -i.record_count, i.title, str(i.id)))
     for rank, item in enumerate(items, start=1):

@@ -7,12 +7,21 @@ import uuid
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
 from elucis.api.auth import DbDep, EditorDep, ViewerDep
 from elucis.api.pagination import Page
-from elucis.modules.analytics import service
-from elucis.modules.analytics.schemas import MetricOut, ReleaseIn, ReleaseOut, SeriesOut
+from elucis.modules.analytics import links, service
+from elucis.modules.analytics.schemas import (
+    ConflictsOut,
+    MetricLinkIn,
+    MetricLinkOut,
+    MetricOut,
+    ReleaseIn,
+    ReleaseOut,
+    SeriesOut,
+)
+from elucis.modules.prioritisation import service as prioritisation
 
 router = APIRouter(prefix="/workspaces/{ws}", tags=["analytics"])
 
@@ -48,3 +57,37 @@ def list_releases(*, ctx: ViewerDep, db: DbDep) -> Page[ReleaseOut]:
 @router.post("/releases", status_code=status.HTTP_201_CREATED, summary="API-44 Register a release")
 def register_release(*, body: ReleaseIn, ctx: EditorDep, db: DbDep) -> ReleaseOut:
     return service.register_release(db, ctx, body)
+
+
+# ---------------------------------------------------------------- links and conflicts, IMP-74
+@router.get("/metric-links", summary="API-45 Links between priority items and metrics")
+def list_metric_links(*, ctx: ViewerDep, db: DbDep) -> Page[MetricLinkOut]:
+    return Page(items=links.list_links(db, ctx.workspace_id), next_cursor=None)
+
+
+@router.post(
+    "/metric-links",
+    status_code=status.HTTP_201_CREATED,
+    summary="API-45 Link a theme or request group to a metric and dimension",
+)
+def create_metric_link(*, body: MetricLinkIn, ctx: EditorDep, db: DbDep) -> MetricLinkOut:
+    return links.create_link(db, ctx, body)
+
+
+@router.delete(
+    "/metric-links/{link_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove a metric link (IMP-74, proposed)",
+)
+def remove_metric_link(*, link_id: uuid.UUID, ctx: EditorDep, db: DbDep) -> Response:
+    links.remove_link(db, ctx, link_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/insights/conflicts",
+    summary="API-46 Feedback-versus-behaviour conflicts on the current priorities",
+)
+def list_conflicts(*, ctx: ViewerDep, db: DbDep) -> ConflictsOut:
+    items = prioritisation.ranking(db, ctx.workspace_id).items
+    return links.conflicts(db, ctx.workspace_id, items)

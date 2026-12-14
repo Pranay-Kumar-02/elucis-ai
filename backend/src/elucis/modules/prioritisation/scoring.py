@@ -214,12 +214,13 @@ def apply(
     confidence_value: float,
     effort_weeks: float,
     max_reach: int,
+    reach_label: str | None = None,
 ) -> Scored:
     """One item's score and the formula worked out with its inputs, for a framework.
 
     ``max_reach`` is the largest Reach in the ranking (Weighted scores Reach relative to it).
     """
-    records = f"{reach:,} record{'' if reach == 1 else 's'}"
+    records = reach_label or f"{reach:,} record{'' if reach == 1 else 's'}"
     impact_shown = f"{number(impact_value)} ({impact_label})"
     if framework == "rice":
         score = rice(reach, impact_value, confidence_value, effort_weeks)
