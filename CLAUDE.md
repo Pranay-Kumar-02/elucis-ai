@@ -91,12 +91,12 @@ The last verified run was 90-verify on 15 Dec for PR #48: 13 of 13 checks, 764 b
 - IMP-71 and IMP-72 were **accepted** by the owner on 14 Dec, including the parts proposed for D03, D04, D07 and D09.
 - **Module 3, product analytics** (SRS §3.3), in two PRs. Sample and test data: `samples/product-analytics-sample.csv` (#37).
   - **Part 1, merged (#47, IMP-73).** Metric imports: the replace/keep choice on overlap (409 `metric_overlap`), report received = imported + rejected + kept; `/metrics` series with null gaps (never filled in); releases; the Metrics page. No migration.
-  - **Part 2, PR #48 (IMP-74), waits for the owner** (migration 0017, audit allow-list). Metric links by dimension, SVC-13 conflicts (both signals shown, Confidence lowered one level), optional usage reach (off by default), Usage metrics on Priorities, "Feedback and usage" on Insights, links carried between runs. Not built: suggested links (FR-ANA-06), release before/after.
+  - **Part 2, merged (#48, IMP-74, migration 0017), accepted by the owner on 15 Dec** with its proposed D07/D09 parts. Metric links by dimension, SVC-13 conflicts (both signals shown, Confidence lowered one level), optional usage reach (off by default), Usage metrics on Priorities, "Feedback and usage" on Insights, links carried between runs. Not built: suggested links (FR-ANA-06), release before/after.
 - Owner decisions, 14 Dec: #46 (CSV blank lines before the header are skipped) then #37 and #38 merged as is, teammate branches kept; #45 samples README follow-up; #4 Docker Compose approved and merged.
 
 **PRs and branches (audit, 14 Dec).**
 - PRs #1 to #48. #1 to #8 targeted `main` (before the branch flow); from #9 on they target `develop`, except the release PRs #31 (`staging`), #32 (`main`) and #33 (back-merge to `develop`).
-- Open: #48 (Module 3 part 2), waiting for the owner's review.
+- Open: none of ours.
 - Teammates (three accounts):
   - Every teammate PR branch is kept.
   - Every merged teammate commit is on `develop` and linked to its GitHub account.
@@ -124,7 +124,7 @@ Added since (owner's phased brief, 4 Dec):
 - **Workflow, 7 Dec.** GitHub Actions CI (Backend, Frontend; `ollama` tests local only), PR template, CONTRIBUTING.md, labels; `main` protected (PR and both checks required, no force-push or deletion, admins included). PR #1.
 - Navigation: "Opportunities" is now Priorities (`/priorities`), "Documents" is now PRDs (`/prds`).
 
-Decisions (details in FOUNDATION_NOTES; **proposed** = needs design sign-off). Since Milestone 2: IMP-44 theme segmentation switch (off), IMP-45 Evidence Room design, IMP-46 cited phrases (CP-03 1.1.0), IMP-47 to IMP-54 above, all **accepted** by the owner on 5 Dec; IMP-55 accepted (off by default) and IMP-56 adopted; IMP-57 implemented (its API fields **proposed** for D09); IMP-58 not adopted; IMP-59, IMP-61 and IMP-62 implemented, their schema and API additions **proposed** for D07/D09; IMP-60 **withdrawn** by the owner on 7 Dec (migration 0015). IMP-63 exact vector search, HNSW index dropped: **accepted** by the owner on 6 Dec (D05/D07). IMP-64 the Assistant (ADR-17 changed to stream checked statements; flat plan schema, similarity floor, routes and event fields for D04/D09), IMP-65 `chat_messages.answer` (D07) and IMP-66 the assistant evaluation set: all **accepted** by the owner on 6 Dec. IMP-68 evidence cut-off (question gate, CP-09 relevance call, planner fallback, D04): **accepted** by the owner on 7 Dec. IMP-71 user stories and IMP-72 scoring frameworks: **accepted** by the owner on 14 Dec. IMP-67 spam and AI-instruction rules: implemented; injection signal, Review list route and the unmodelled 0.4-0.8 band **proposed** for D06/D09. Milestone 2:
+Decisions (details in FOUNDATION_NOTES; **proposed** = needs design sign-off). Since Milestone 2: IMP-44 theme segmentation switch (off), IMP-45 Evidence Room design, IMP-46 cited phrases (CP-03 1.1.0), IMP-47 to IMP-54 above, all **accepted** by the owner on 5 Dec; IMP-55 accepted (off by default) and IMP-56 adopted; IMP-57 implemented (its API fields **proposed** for D09); IMP-58 not adopted; IMP-59, IMP-61 and IMP-62 implemented, their schema and API additions **proposed** for D07/D09; IMP-60 **withdrawn** by the owner on 7 Dec (migration 0015). IMP-63 exact vector search, HNSW index dropped: **accepted** by the owner on 6 Dec (D05/D07). IMP-64 the Assistant (ADR-17 changed to stream checked statements; flat plan schema, similarity floor, routes and event fields for D04/D09), IMP-65 `chat_messages.answer` (D07) and IMP-66 the assistant evaluation set: all **accepted** by the owner on 6 Dec. IMP-68 evidence cut-off (question gate, CP-09 relevance call, planner fallback, D04): **accepted** by the owner on 7 Dec. IMP-71 user stories and IMP-72 scoring frameworks: **accepted** by the owner on 14 Dec. IMP-73 metric imports implemented (API additions **proposed** for D09); IMP-74 metric links, conflicts and usage reach: **accepted** by the owner on 15 Dec. IMP-67 spam and AI-instruction rules: implemented; injection signal, Review list route and the unmodelled 0.4-0.8 band **proposed** for D06/D09. Milestone 2:
 - IMP-30 stored imports: files under `data/uploads/<ws>/<uuid>`, DR-10 as a warning, file-check endpoint (**proposed**), metrics import refused for now.
 - IMP-31 preprocessing stored in final state; Presidio + spaCy with own phone/PAN/name-cue recognisers; fail closed.
 - IMP-32 analysis runs as a fixed list of restartable steps; `/analysis` status endpoint (**proposed**).
@@ -150,13 +150,13 @@ Open findings:
 - F-18 (resolved, PR #11) the unpinned CI image `pgvector/pgvector:pg18` moved to pgvector 1.0.0 and failed every build; CI uses `0.8.7-pg18`. Rule: pin every container image to an exact tag.
 - Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
 
-Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07, CP-08 and CP-10 (summaries) and their screens; roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Module 3 part 2 waits for the owner (#48).
+Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07, CP-08 and CP-10 (summaries) and their screens; roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Module 3 is merged (#47, #48).
 
-This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until the owner confirms); PostgreSQL 18.7 + pgvector 0.8.7 in WSL Ubuntu 24.04 (`dev-db.ps1 start`), `elucis_dev` at migration 0017 (applied locally for PR #48; downgrade available), `elucis_test`; Ollama 0.40.4 with `qwen3:4b`, `qwen3:4b-instruct`, `qwen3-embedding:0.6b`; Node 22.23.5; power mode Best performance; user env `OLLAMA_NUM_PARALLEL=4`. `GEMINI_API_KEY` not set yet.
+This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until the owner confirms); PostgreSQL 18.7 + pgvector 0.8.7 in WSL Ubuntu 24.04 (`dev-db.ps1 start`), `elucis_dev` at migration 0017, `elucis_test`; Ollama 0.40.4 with `qwen3:4b`, `qwen3:4b-instruct`, `qwen3-embedding:0.6b`; Node 22.23.5; power mode Best performance; user env `OLLAMA_NUM_PARALLEL=4`. `GEMINI_API_KEY` not set yet.
 
 ## Next tasks, in order
 
-1. Owner review of PR #48 (Module 3 part 2); merge after approval and CI.
+1. Next release (CONTRIBUTING "Releases"): move `[Unreleased]` under the new version first.
 2. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
 3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
 4. Language detection (deferred); roadmap dependencies (API-71) if wanted.
