@@ -117,6 +117,7 @@ flowchart LR
 | Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
 | | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
 | Metrics | Product metric imports with a replace-or-keep choice for repeated values; charts by dimension with release markers, gaps shown as gaps | ✅ Available |
+| | Metrics linked to priorities: usage trends, feedback-versus-usage conflicts (both shown, Confidence lowered), optional usage reach | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |
 | | Audit log of sign-ins, membership, workspace, import, analysis, effort, label and allow-list changes (no screen yet) | ✅ Available |
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
@@ -125,7 +126,7 @@ flowchart LR
 | | Approvals and executive summaries | 🗺️ Planned |
 | | Roadmap dependencies, approval and export; theme merge and split | 🗺️ Planned |
 | | A model for borderline spam (rules only today), language detection and non-English feedback | 🗺️ Planned |
-| | Live connectors (app stores, help desks); linking metrics to themes and impact analysis | 🗺️ Planned |
+| | Live connectors (app stores, help desks); suggested metric links | 🗺️ Planned |
 
 ## What makes it different
 
@@ -531,7 +532,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [x] Assistant answering from workspace data, with checked citations and refusals
 - [x] Review: human labels kept apart from the model's, versioned, exported as JSON Lines
 - [x] Product metric imports and release tracking
-- [ ] Metrics linked to themes and requests, conflicts and usage in scoring
+- [x] Metrics linked to themes and requests, conflicts and usage in scoring
 
 ## Documentation
 

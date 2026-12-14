@@ -23,6 +23,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   replace or keep them; nothing is overwritten without that choice. A new Metrics page charts
   each metric by dimension with releases marked; missing values stay missing, shown as a
   break in the line and "No data" in the table. Editors register releases.
+- Usage metrics on Priorities and Insights (Module 3, second part). Link an item to a metric
+  and one of its dimensions. The item shows its recent usage as a small trend, and when
+  feedback and usage disagree both signals are shown, never resolved, and Confidence is
+  lowered one level with the reason. An Owner can turn on usage reach: linked items then take
+  the metric's latest value as Reach (off by default; the other items keep counting records).
+  Insights lists every linked item under "Feedback and usage". Links follow their item into
+  the next analysis. Database migration 0017.
 
 ### Security
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
