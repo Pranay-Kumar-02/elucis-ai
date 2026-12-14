@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from elucis.api.auth import DbDep, EditorDep, ViewerDep
 from elucis.api.deps import SettingsDep
@@ -24,9 +24,24 @@ router = APIRouter(prefix="/workspaces/{ws}", tags=["documents"])
     summary="Write a PRD draft for a pain point or request group (API-58)",
 )
 def start_prd(
-    *, kind: Kind, item_id: uuid.UUID, ctx: EditorDep, db: DbDep, settings: SettingsDep
+    *,
+    kind: Kind,
+    item_id: uuid.UUID,
+    ctx: EditorDep,
+    db: DbDep,
+    settings: SettingsDep,
+    stories: bool = Query(False, description="Also write user stories once the PRD is written"),
 ) -> JobRef:
-    return service.start_prd(db, settings, ctx, kind, item_id)
+    return service.start_prd(db, settings, ctx, kind, item_id, stories=stories)
+
+
+@router.post(
+    "/documents/{doc_id}/stories",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Write user stories for a PRD draft (IMP-71, proposed; adapts API-63)",
+)
+def start_stories(*, doc_id: uuid.UUID, ctx: EditorDep, db: DbDep, settings: SettingsDep) -> JobRef:
+    return service.start_stories(db, settings, ctx, doc_id)
 
 
 @router.get("/documents", summary="API-60 PRDs, newest first")

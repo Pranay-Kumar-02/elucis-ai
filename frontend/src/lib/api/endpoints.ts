@@ -36,6 +36,8 @@ import type {
   RoadmapSummaryOut,
   RequestOut,
   Role,
+  ScoringIn,
+  ScoringOut,
   SourceFileOut,
   SourceInfoOut,
   SourceType,
@@ -237,10 +239,18 @@ export const api = {
       body: { weeks },
       timeoutMs: 60_000,
     }),
+  setScoring: (ws: string, body: ScoringIn) =>
+    apiRequest<ScoringOut>(`/workspaces/${ws}/scoring`, { method: "PUT", body }),
 
   // ---- PRDs (IMP-51)
-  startPrd: (ws: string, kind: PriorityKind, id: string) =>
-    apiRequest<JobRef>(`/workspaces/${ws}/priorities/${kind}/${id}/prd`, {
+  startPrd: (ws: string, kind: PriorityKind, id: string, stories = false) =>
+    apiRequest<JobRef>(
+      `/workspaces/${ws}/priorities/${kind}/${id}/prd${stories ? "?stories=true" : ""}`,
+      { method: "POST", timeoutMs: 60_000 },
+    ),
+  /** User stories for a finished draft, saved as its next version (IMP-71). */
+  startStories: (ws: string, id: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/documents/${id}/stories`, {
       method: "POST",
       timeoutMs: 60_000,
     }),

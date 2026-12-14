@@ -12,7 +12,7 @@ import {
   signedInMe,
   workspaceId,
 } from "@/test/utils";
-import type { PrioritiesOut, PriorityOut } from "@/lib/api/types";
+import type { PrioritiesOut, PriorityOut, ScoringOut } from "@/lib/api/types";
 
 const WS = `/api/v1/workspaces/${workspaceId}`;
 
@@ -53,6 +53,7 @@ function item(over: Partial<PriorityOut>): PriorityOut {
       reasons: ["Default of 2 weeks until someone estimates it."],
       set_at: null,
     },
+    ease: null,
     carried_over: false,
     ...over,
   };
@@ -70,10 +71,20 @@ const darkMode = item({
   carried_over: true,
 });
 
+const rice: ScoringOut = {
+  framework: "rice",
+  name: "RICE",
+  formula: "Reach × Impact × Confidence ÷ Effort",
+  weights: null,
+  version: 0,
+  changed_at: null,
+};
+
 const list: PrioritiesOut = {
   run_id: "run-1",
   run_finished_at: "2026-11-27T09:02:00Z",
   default_effort_weeks: 2,
+  scoring: rice,
   items: [checkout, darkMode],
 };
 
@@ -189,6 +200,80 @@ describe("priorities page (IMP-50)", () => {
     await renderSignedIn("/priorities");
     expect(await screen.findByText("Editors and Owners can change the estimate.")).toBeVisible();
     expect(screen.queryByLabelText("Your estimate (person-weeks)")).toBeNull();
+    const scoring = screen.getByRole("region", { name: "Scoring framework: RICE" });
+    expect(within(scoring).getByText(/Owners can change the framework/)).toBeVisible();
+    expect(within(scoring).queryByRole("button", { name: "Change framework" })).toBeNull();
+  });
+
+  it("lets an Owner switch to Weighted scoring and re-ranks with the new formula", async () => {
+    let saved = false;
+    const weights = { reach: 1, impact: 4, confidence: 2, ease: 2 };
+    const weighted: ScoringOut = {
+      framework: "weighted",
+      name: "Weighted",
+      formula: "Weighted average of Reach, Impact, Confidence and Ease, as a score out of 100",
+      weights,
+      version: 1,
+      changed_at: "2026-12-14T10:00:00Z",
+    };
+    const ease = { value: 8, label: "8 of 10", origin: "default" as const, reasons: ["Ease 8."] };
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/priorities`]: () =>
+        json(
+          saved
+            ? {
+                ...list,
+                scoring: weighted,
+                items: [
+                  { ...darkMode, rank: 1, score: 61.11, formula: "100 × (…) ÷ 9 = 61.11", ease },
+                  { ...checkout, rank: 2, score: 58, formula: "100 × (…) ÷ 9 = 58", ease },
+                ],
+              }
+            : list,
+        ),
+      [`${WS}/scoring`]: () => {
+        saved = true;
+        return json(weighted);
+      },
+      [`${WS}/requests/req-1`]: () => json({ id: "req-1", evidence: [] }),
+      [`${WS}/themes/theme-1`]: () => json(themeDetail),
+    });
+    await renderSignedIn("/priorities");
+    const panel = await screen.findByRole("region", { name: "Scoring framework: RICE" });
+    expect(within(panel).getByText("Reach × Impact × Confidence ÷ Effort")).toBeVisible();
+    await userEvent.click(within(panel).getByRole("button", { name: "Change framework" }));
+    await userEvent.selectOptions(within(panel).getByLabelText("Framework"), "weighted");
+    for (const name of ["Reach weight", "Impact weight", "Confidence weight", "Ease weight"]) {
+      await userEvent.clear(within(panel).getByLabelText(name));
+      await userEvent.type(within(panel).getByLabelText(name), "0");
+    }
+    await userEvent.click(within(panel).getByRole("button", { name: "Save framework" }));
+    expect(within(panel).getByText("At least one weight must be above 0.")).toBeVisible();
+
+    for (const [name, value] of [
+      ["Reach weight", "1"],
+      ["Impact weight", "4"],
+      ["Confidence weight", "2"],
+      ["Ease weight", "2"],
+    ] as const) {
+      await userEvent.clear(within(panel).getByLabelText(name));
+      await userEvent.type(within(panel).getByLabelText(name), value);
+    }
+    await userEvent.click(within(panel).getByRole("button", { name: "Save framework" }));
+    expect(
+      await screen.findByRole("region", { name: "Scoring framework: Weighted" }),
+    ).toBeVisible();
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(requestPath(put?.[0] ?? "")).toBe(`${WS}/scoring`);
+    expect(jsonBody(put?.[1])).toEqual({ framework: "weighted", weights });
+    await waitFor(() => {
+      expect(screen.getAllByText(/Moved (up|down)/)).toHaveLength(2);
+    });
+    const dossier = screen.getByRole("article");
+    expect(within(dossier).getByText(/Rank 1 · Weighted average/)).toBeVisible();
+    expect(within(dossier).getByText("100 × (…) ÷ 9 = 61.11")).toBeVisible();
+    expect(within(dossier).getByRole("region", { name: "Ease" })).toBeVisible();
   });
 
   it("explains an empty state instead of showing zeros", async () => {

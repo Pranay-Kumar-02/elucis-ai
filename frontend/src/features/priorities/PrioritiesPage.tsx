@@ -12,6 +12,7 @@ import { OpenRecordContext } from "@/features/insights/openRecord";
 import { RecordDrawer } from "@/features/insights/RecordDrawer";
 import { KindBadge, PriorityDossier } from "@/features/priorities/PriorityDossier";
 import { usePriorities } from "@/features/priorities/queries";
+import { ScoringPanel } from "@/features/priorities/ScoringPanel";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import type { PrioritiesOut, PriorityOut } from "@/lib/api/types";
 import { cn, scrollBehavior } from "@/lib/utils";
@@ -87,10 +88,12 @@ function PrioritiesView({
   ws,
   data,
   canEdit,
+  canChangeScoring,
 }: {
   ws: string;
   data: PrioritiesOut;
   canEdit: boolean;
+  canChangeScoring: boolean;
 }) {
   const [params] = useSearchParams();
   // ?item=<id> opens that item's dossier (links from the roadmap).
@@ -113,7 +116,13 @@ function PrioritiesView({
           setOpenRecord(null);
         }}
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+      <ScoringPanel
+        ws={ws}
+        scoring={data.scoring}
+        canChange={canChangeScoring}
+        onMoved={setMoves}
+      />
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
         <section aria-labelledby="ranking-heading" className="rounded-xl border bg-card p-2">
           <div className="flex items-baseline justify-between gap-2 px-3 pt-2 pb-1">
             <h2 id="ranking-heading" className="text-body font-semibold">
@@ -165,6 +174,7 @@ function PrioritiesView({
               key={selected.id}
               ws={ws}
               item={selected}
+              formula={data.scoring.formula}
               canEdit={canEdit}
               onMoved={setMoves}
             />
@@ -177,7 +187,7 @@ function PrioritiesView({
 
 /**
  * Priorities (D12 opportunities, named as the owner asked; IMP-50): pain points and request
- * groups ranked by RICE, each with its full breakdown, a person's effort and its evidence.
+ * groups ranked by the workspace's framework (RICE by default, IMP-72), each with its full breakdown, a person's effort and its evidence.
  */
 export function PrioritiesPage() {
   const { active } = useActiveWorkspace();
@@ -186,7 +196,7 @@ export function PrioritiesPage() {
   const header = (
     <PageHeader
       title="Priorities"
-      description="Pain points and feature requests ranked by RICE: Reach × Impact × Confidence ÷ Effort. Every input shows where it comes from and why."
+      description="Pain points and feature requests ranked by the workspace's scoring framework. Every input shows where it comes from and why."
       meta={
         priorities.data?.run_finished_at &&
         `From the analysis finished ${formatDay(priorities.data.run_finished_at)}`
@@ -256,7 +266,12 @@ export function PrioritiesPage() {
           />
         </div>
       ) : (
-        <PrioritiesView ws={active.workspace_id} data={data} canEdit={active.role !== "viewer"} />
+        <PrioritiesView
+          ws={active.workspace_id}
+          data={data}
+          canEdit={active.role !== "viewer"}
+          canChangeScoring={active.role === "owner"}
+        />
       )}
     </>
   );

@@ -7,6 +7,9 @@ statement is one line ending in evidence markers such as ``[E3]``; a marker name
 the version's evidence pack (``E3 -> record ID``). ``check_sections`` runs after generation
 and after every edit, and flags markers that name no record in the pack and statements that
 cite none, so a claim without real evidence is always visible.
+
+User stories (IMP-71, proposed) are kept next to the sections, each citing records of the same
+pack; ``check_stories`` flags them the same way.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from elucis.ai.prompts import Cp06Claim, Cp06Out, render_records
+from elucis.ai.prompts import Cp06Claim, Cp06Out, Cp06StoriesOut, render_records
 from elucis.modules.analysis.tasks import OutputRuleError
 from elucis.modules.prioritisation.schemas import PriorityOut
 
@@ -30,6 +33,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("open_questions", "Open questions"),
 )
 SECTION_KEYS = tuple(key for key, _ in SECTIONS)
+SECTION_TITLES = {**dict(SECTIONS), "stories": "User stories"}
 CITED_SECTIONS = frozenset({"problem", "evidence"})
 FACT_SECTIONS = ("problem", "evidence", "users_affected")
 PACK_SIZE = 10  # with 500-character quotes this fits the 4,096-token context with the reply
@@ -63,6 +67,14 @@ class Issue:
     detail: str
 
 
+STORIES = "stories"  # the issues' section key for user stories
+STORY_PREFIXES = {
+    "as_a": re.compile(r"^\s*as an?\s+", re.IGNORECASE),
+    "i_want": re.compile(r"^\s*(?:i (?:want|need)\s+)?to\s+|^\s*i (?:want|need)\s+", re.IGNORECASE),
+    "so_that": re.compile(r"^\s*so that\s+i can\s+|^\s*so that\s+|^\s*i can\s+", re.IGNORECASE),
+}
+
+
 def pack_items(records: Iterable[Any]) -> list[PackItem]:
     """Evidence records (masked text) as E1..En, cut to a length the context can hold."""
     out = []
@@ -82,7 +94,7 @@ def pack_items(records: Iterable[Any]) -> list[PackItem]:
     return out
 
 
-def facts(item: PriorityOut, total_items: int) -> list[str]:
+def facts(item: PriorityOut, total_items: int, framework: str = "RICE") -> list[str]:
     """Figures computed by the product; the only numbers the model may write (AIR-16)."""
     sources = ", ".join(f"{SOURCE_NAMES.get(k, k)}: {v:,}" for k, v in sorted(item.sources.items()))
     negative = next((r for r in item.impact.reasons if "negative" in r), "")
@@ -96,7 +108,7 @@ def facts(item: PriorityOut, total_items: int) -> list[str]:
         "Trend over recent weeks: not known, the records carry no dates"
         if item.trend == "undated"
         else f"Trend over recent weeks: {TREND_WORDS.get(item.trend, 'steady')}",
-        f"Priority: rank {item.rank} of {total_items} by RICE score {item.score:g}",
+        f"Priority: rank {item.rank} of {total_items} by {framework} score {item.score:g}",
     ]
     if negative:
         lines.append(f"Sentiment: {negative.split(',')[0]}")
@@ -144,6 +156,121 @@ def check_output(out: Cp06Out, *, codes: frozenset[str], fact_lines: Sequence[st
         problems.append(f"numbers not among the facts: {invented}; use the facts or no numbers")
     if problems:
         raise OutputRuleError("; ".join(problems))
+
+
+def stories_content(
+    *,
+    product: str,
+    title: str,
+    fact_lines: Sequence[str],
+    sections: Sequence[dict[str, str]],
+    pack: Sequence[dict[str, Any]],
+) -> str:
+    """The stories call's input: the PRD's problem and requirements, the facts and the same
+    evidence pack (masked text, as stored with the version)."""
+    body = {s["key"]: s["markdown"].strip() for s in sections}
+    return "\n".join(
+        [
+            f"Product: {product or 'not described'}",
+            f"PRD: {title}",
+            "Problem:",
+            MARKER.sub("", body.get("problem", "")).strip() or "- not written",
+            "Requirements:",
+            body.get("requirements", "") or "- not written",
+            "Facts:",
+            *(f"- {line}" for line in fact_lines),
+            "Customer feedback records (masked; use their ids as evidence):",
+            render_records([(str(p["code"]), str(p["text"])) for p in pack]),
+        ]
+    )
+
+
+def check_stories_output(
+    out: Cp06StoriesOut,
+    *,
+    codes: frozenset[str],
+    fact_lines: Sequence[str],
+    requirements: str = "",
+) -> None:
+    """Every story cites at least one record in the pack and no unknown ID, and no story or
+    criterion has a number that is not among the facts or in the PRD's requirements (which the
+    stories restate, such as "24/7"). A broken rule retries the call."""
+    problems: list[str] = []
+    texts: list[str] = []
+    for n, story in enumerate(out.stories, start=1):
+        unknown = [e for e in story.evidence if e not in codes]
+        if unknown:
+            problems.append(f"story {n} cites ids that were not given: {unknown}")
+        if not [e for e in story.evidence if e in codes]:
+            problems.append(f"story {n} cites no record")
+        texts += [story.as_a, story.i_want, story.so_that]
+        texts += [t for c in story.criteria for t in (c.given, c.when, c.then)]
+    allowed = set().union(*(_numbers(line) for line in fact_lines)) | _numbers(requirements)
+    invented = sorted(set().union(*(_numbers(t) for t in texts)) - allowed)
+    if invented:
+        problems.append(
+            f"numbers not among the facts or requirements: {invented}; use those or no numbers"
+        )
+    if problems:
+        raise OutputRuleError("; ".join(problems))
+
+
+def requirements_text(sections: Sequence[dict[str, str]]) -> str:
+    return next((s["markdown"] for s in sections if s["key"] == "requirements"), "")
+
+
+def _clean(field: str, text: str) -> str:
+    """Drop a repeated "As a" / "I want" / "so that" and the closing full stop, and lower the
+    first letter, as each part is read inside one sentence ("Given User has" -> "Given user
+    has"; "I", acronyms such as "PIN" and names in capitals stay)."""
+    text = STORY_PREFIXES[field].sub("", text.strip()) if field in STORY_PREFIXES else text
+    text = text.strip().rstrip(".").strip()
+    if len(text) > 1 and text[0].isupper() and text[1].islower():
+        text = text[0].lower() + text[1:]
+    return text
+
+
+def assemble_stories(out: Cp06StoriesOut) -> list[dict[str, Any]]:
+    """Model output -> stored stories, without repeated "As a" / "I want" / "so that"."""
+    return [
+        {
+            "as_a": _clean("as_a", s.as_a),
+            "i_want": _clean("i_want", s.i_want),
+            "so_that": _clean("so_that", s.so_that),
+            "evidence": list(dict.fromkeys(s.evidence)),
+            "criteria": [
+                {
+                    "given": _clean("", c.given),
+                    "when": _clean("", c.when),
+                    "then": _clean("", c.then),
+                }
+                for c in s.criteria
+            ],
+        }
+        for s in out.stories
+    ]
+
+
+def story_sentence(story: dict[str, Any]) -> str:
+    return f"As a {story['as_a']}, I want to {story['i_want']}, so that I can {story['so_that']}."
+
+
+def check_stories(stories: Sequence[dict[str, Any]], codes: Iterable[str]) -> list[Issue]:
+    """Flag stories that cite a record not in the pack, or none at all."""
+    known = set(codes)
+    issues: list[Issue] = []
+    for n, story in enumerate(stories, start=1):
+        cited = list(dict.fromkeys(story.get("evidence", [])))
+        for code in cited:
+            if code not in known:
+                issues.append(
+                    Issue(
+                        STORIES, "unknown_citation", f"Story {n}: [{code}] names no evidence record"
+                    )
+                )
+        if not any(c in known for c in cited):
+            issues.append(Issue(STORIES, "uncited_statement", f"Story {n} cites no evidence"))
+    return issues
 
 
 def _cited_lines(claims: Sequence[Cp06Claim]) -> str:
@@ -200,8 +327,10 @@ def to_markdown(
     sections: Sequence[dict[str, str]],
     pack: Sequence[dict[str, Any]],
     issues: Sequence[dict[str, str]],
+    stories: Sequence[dict[str, Any]] = (),
 ) -> str:
-    """The export (API-67): a draft notice, the sections, any flags and the evidence list."""
+    """The export (API-67): a draft notice, the sections, the user stories, any flags and the
+    evidence list."""
     lines = [
         f"# {title}",
         "",
@@ -211,10 +340,21 @@ def to_markdown(
     ]
     for s in sections:
         lines += [f"## {s['title']}", "", s["markdown"].strip() or "_Empty._", ""]
+    if stories:
+        lines += ["## User stories", ""]
+        for n, story in enumerate(stories, start=1):
+            cites = " ".join(f"[{e}]" for e in story.get("evidence", []))
+            lines += [f"### Story {n}", "", f"{story_sentence(story)} {cites}".strip(), ""]
+            lines += ["Acceptance criteria:", ""]
+            lines += [
+                f"- **Given** {c['given']}, **when** {c['when']}, **then** {c['then']}."
+                for c in story.get("criteria", [])
+            ]
+            lines.append("")
     if issues:
         lines += ["## Citation flags", ""]
         lines += [
-            f"- {dict(SECTIONS).get(i['section'], i['section'])}: {i['detail']}" for i in issues
+            f"- {SECTION_TITLES.get(i['section'], i['section'])}: {i['detail']}" for i in issues
         ]
         lines.append("")
     lines += ["## Evidence records", ""]

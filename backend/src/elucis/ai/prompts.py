@@ -94,6 +94,28 @@ class Cp06Out(_Strict):
     open_questions: list[str] = Field(min_length=1, max_length=5)
 
 
+class Cp06Criterion(_Strict):
+    given: str = Field(min_length=3, max_length=200)
+    when: str = Field(min_length=3, max_length=200)
+    then: str = Field(min_length=3, max_length=200)
+
+
+class Cp06Story(_Strict):
+    """ "As a <user>, I want <goal>, so that <benefit>", with testable criteria."""
+
+    as_a: str = Field(min_length=3, max_length=80)
+    i_want: str = Field(min_length=5, max_length=200)
+    so_that: str = Field(min_length=5, max_length=200)
+    evidence: list[str] = Field(max_length=3, description="Evidence IDs such as E3")
+    criteria: list[Cp06Criterion] = Field(min_length=1, max_length=4)
+
+
+class Cp06StoriesOut(_Strict):
+    """User stories for a PRD (CP-06 stories step; IMP-71)."""
+
+    stories: list[Cp06Story] = Field(min_length=2, max_length=6)
+
+
 # ---------------------------------------------------------------- specs
 @dataclass(frozen=True, slots=True)
 class PromptSpec:
@@ -215,7 +237,35 @@ CP06 = PromptSpec(
     max_output_tokens=1800,
 )
 
-PROMPTS = (CP02, CP03, CP04, CP06)
+# The stories step of CP-06 (D04 §3: "(3) stories and criteria"), a call of its own after the
+# PRD is written, so a failed story step never costs the PRD.
+CP06_STORIES = PromptSpec(
+    call_id="CP-06/stories",
+    version="1.5.0",
+    system=(
+        "You write user stories for a product team, from a PRD and the customer feedback "
+        "behind it.\n"
+        f"{_DATA_RULE}\n\n"
+        "Return 2 to 5 stories. Each story has:\n"
+        "- as_a: the kind of user the records describe (no 'As a').\n"
+        "- i_want: what they want to do, a verb phrase that reads after 'I want to' (do not "
+        "write 'I want to').\n"
+        "- so_that: what that lets them do, a verb phrase that reads after 'so that I can' "
+        "(do not write 'so that I can').\n"
+        "- evidence: the 1 to 3 records that show the need, using only ids from the "
+        "customer_feedback tags (such as E3). Never cite an id that is not given.\n"
+        "- criteria: 1 to 3 acceptance criteria, each a testable given (the starting "
+        "situation), when (the user's action or event) and then (the observable result).\n"
+        "Cover the PRD's requirements, one need per story. Use only numbers listed under "
+        "Facts or written in the Requirements, or no numbers at all: never invent a time "
+        "limit, count or percentage; describe the result instead. Do not name people. "
+        "Write plain, specific sentences."
+    ),
+    schema=Cp06StoriesOut,
+    max_output_tokens=1800,
+)
+
+PROMPTS = (CP02, CP03, CP04, CP06, CP06_STORIES)
 
 
 def render_records(records: list[tuple[str, str]]) -> str:

@@ -50,7 +50,30 @@ const doc: DocumentDetailOut = {
   facts: ["Supporting records: 12 (reviews: 12)"],
   model: "qwen3:4b",
   prompt_version: "1.0.0",
+  stories: [],
+  stories_status: "none",
+  stories_prompt_version: null,
   change_note: "Generated",
+};
+
+const withStories: DocumentDetailOut = {
+  ...doc,
+  current_version: 2,
+  stories: [
+    {
+      as_a: "customer paying on mobile",
+      i_want: "pay without the screen freezing",
+      so_that: "place my order",
+      evidence: ["E1"],
+      criteria: [
+        { given: "items in the basket", when: "they tap Pay", then: "the payment completes" },
+      ],
+    },
+  ],
+  issues_list: [
+    { section: "stories", kind: "uncited_statement", detail: "Story 2 cites no evidence" },
+  ],
+  stories_prompt_version: "1.0.0",
 };
 
 describe("PRDs (IMP-51)", () => {
@@ -177,5 +200,91 @@ describe("PRDs (IMP-51)", () => {
     });
     await renderSignedIn(`/prds/${DOC}`);
     expect(await screen.findByText("This PRD was not written")).toBeVisible();
+  });
+
+  it("shows user stories with their evidence and Given/When/Then criteria", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/documents/${DOC}`]: () => json(withStories),
+    });
+    await renderSignedIn(`/prds/${DOC}`);
+    const stories = await screen.findByRole("region", { name: "User stories" });
+    expect(
+      within(stories).getByText(
+        /As a customer paying on mobile, I want to pay without the screen freezing, so that I can place my order\./,
+      ),
+    ).toBeVisible();
+    expect(within(stories).getByRole("button", { name: "Open evidence E1" })).toBeVisible();
+    const items = within(stories)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(items).toContain(
+      "Given items in the basket, when they tap Pay, then the payment completes.",
+    );
+    expect(screen.getByText("User stories: Story 2 cites no evidence")).toBeVisible();
+    expect(within(stories).getByRole("button", { name: /Write user stories again/ })).toBeEnabled();
+    expect(screen.getByText(/stories 1\.0\.0/)).toBeVisible();
+  });
+
+  it("starts writing user stories and says so until they are saved", async () => {
+    let started = false;
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/documents/${DOC}/stories`]: (_path, init) => {
+        started = init?.method === "POST";
+        return json({ job_id: "j1", resource_id: DOC }, 202);
+      },
+      [`${WS}/documents/${DOC}`]: () => json(started ? { ...doc, stories_status: "writing" } : doc),
+    });
+    await renderSignedIn(`/prds/${DOC}`);
+    const stories = await screen.findByRole("region", { name: "User stories" });
+    expect(within(stories).getByText(/No user stories yet/)).toBeVisible();
+    await userEvent.click(within(stories).getByRole("button", { name: "Write user stories" }));
+    expect(await within(stories).findByText(/Writing user stories from this PRD/)).toBeVisible();
+    expect(started).toBe(true);
+    expect(within(stories).getByRole("button", { name: "Write user stories" })).toBeDisabled();
+  });
+
+  it("says plainly when the last attempt saved no user stories", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/documents/${DOC}`]: () => json({ ...doc, stories_status: "failed" }),
+    });
+    await renderSignedIn(`/prds/${DOC}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /The last attempt saved no user stories/,
+    );
+  });
+
+  it("edits a story and saves it with the PRD as a new version", async () => {
+    let saved: unknown;
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/documents/${DOC}`]: (_path, init) => {
+        if (init?.method === "PATCH") {
+          saved = jsonBody(init);
+          return json({ ...withStories, current_version: 3 });
+        }
+        return json(withStories);
+      },
+      [`${WS}/documents`]: () => json({ items: [], next_cursor: null }),
+    });
+    await renderSignedIn(`/prds/${DOC}`);
+    await userEvent.click(await screen.findByRole("button", { name: /Edit/ }));
+    const want = screen.getByLabelText("I want to");
+    await userEvent.clear(want);
+    await userEvent.type(want, "pay in one tap");
+    const evidence = screen.getByLabelText("Evidence markers");
+    await userEvent.clear(evidence);
+    await userEvent.type(evidence, "e1, E3");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
+    await waitFor(() => {
+      expect(saved).toBeDefined();
+    });
+    expect(saved).toMatchObject({
+      base_version: 2,
+      stories: [{ i_want: "pay in one tap", evidence: ["E1", "E3"] }],
+    });
   });
 });

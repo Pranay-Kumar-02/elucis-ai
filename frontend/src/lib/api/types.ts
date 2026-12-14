@@ -483,14 +483,43 @@ export interface PriorityOut {
   impact: ScoreInputOut;
   confidence: ScoreInputOut;
   effort: ScoreInputOut & { set_at: string | null };
+  /** Effort as Ease, 1 to 10: ICE and Weighted scoring only (IMP-72). */
+  ease: ScoreInputOut | null;
   /** Took over the previous run's matching group: effort, history, roadmap place (IMP-54). */
   carried_over: boolean;
+}
+
+export type ScoringFramework = "rice" | "ice" | "value_effort" | "weighted";
+
+/** Weighted scoring weights, 0 to 10 each (IMP-72). */
+export interface ScoringWeights {
+  reach: number;
+  impact: number;
+  confidence: number;
+  ease: number;
+}
+
+export interface ScoringOut {
+  framework: ScoringFramework;
+  name: string;
+  formula: string;
+  weights: ScoringWeights | null;
+  /** 0 while the workspace uses the default (RICE). */
+  version: number;
+  changed_at: string | null;
+}
+
+export interface ScoringIn {
+  framework: ScoringFramework;
+  weights?: ScoringWeights;
 }
 
 export interface PrioritiesOut {
   run_id: string | null;
   run_finished_at: string | null;
   default_effort_weeks: number;
+  /** The framework that ranked these items (IMP-72). */
+  scoring: ScoringOut;
   items: PriorityOut[];
 }
 
@@ -532,8 +561,28 @@ export interface DocEvidence {
   occurred_at: string | null;
 }
 
+export interface DocCriterion {
+  given: string;
+  when: string;
+  then: string;
+}
+
+/** "As a <as_a>, I want <i_want>, so that <so_that>" with its evidence (IMP-71, proposed). */
+export interface DocStory {
+  as_a: string;
+  i_want: string;
+  so_that: string;
+  /** Evidence markers such as E3. */
+  evidence: string[];
+  criteria: DocCriterion[];
+}
+
 export interface DocumentDetailOut extends DocumentOut {
   sections: DocSection[];
+  stories: DocStory[];
+  /** The latest request to write user stories: running, failed (nothing saved), or none. */
+  stories_status: "none" | "writing" | "failed";
+  stories_prompt_version: string | null;
   issues_list: DocIssue[];
   evidence: DocEvidence[];
   facts: string[];
@@ -546,6 +595,8 @@ export interface DocumentEditIn {
   base_version: number;
   title: string;
   sections: { key: string; markdown: string }[];
+  /** Omit to keep the current stories. */
+  stories?: DocStory[];
 }
 
 // ---- Roadmap (IMP-52, proposed)
