@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- User stories for PRDs: "As a …, I want to …, so that I can …" with Given/When/Then
+  acceptance criteria, written by the local model from the PRD's requirements and evidence.
+  Every story cites records of the PRD's evidence and uses no number outside its facts and
+  requirements. Stories are edited with the PRD, versioned and exported with its Markdown; a
+  request group can get a PRD with its stories in one step
+
 ## [0.1.0] - 2026-12-13
 
 The first release. Everything runs on your own machine: PostgreSQL with pgvector for storage,
