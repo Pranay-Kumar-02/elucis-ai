@@ -560,3 +560,26 @@ describe("insights page (UI-11, UI-06)", () => {
     expect(screen.queryByText("Feedback analysed")).toBeNull();
   });
 });
+
+describe("feedback and usage on Insights (IMP-74, FR-DSH-08)", () => {
+  it("says when no behaviour data exists", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/insights/conflicts`]: () =>
+        json({
+          behaviour_data: false,
+          message: "No behaviour data exists in this workspace: import product metrics first.",
+          items: [],
+        }),
+    });
+    await renderSignedIn("/insights");
+    const panel = await screen.findByRole("region", { name: "Feedback and usage" });
+    expect(await within(panel).findByText(/No behaviour data exists/)).toBeVisible();
+    expect(within(panel).getByRole("link", { name: "Import metrics" })).toHaveAttribute(
+      "href",
+      "/imports",
+    );
+  });
+});

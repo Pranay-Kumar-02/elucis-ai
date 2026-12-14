@@ -39,6 +39,7 @@ class ScoringConfig(StdColumns, Base):
             unique=True,
             postgresql_where=text("is_active"),
         ),
+        tenant_fk("scoring_configs", "usage_reach_metric_id", "metric_definitions"),
     )
 
     framework: Mapped[str] = mapped_column(Text)
@@ -46,6 +47,8 @@ class ScoringConfig(StdColumns, Base):
     confidence_rules: Mapped[dict[str, Any]] = mapped_column(Json)
     # Weighted scoring only (IMP-72, 0016).
     weights: Mapped[dict[str, float] | None] = mapped_column(JSONB(none_as_null=True))
+    # The metric whose linked values count users for Reach; NULL = count records (0017).
+    usage_reach_metric_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     lane_capacity_weeks: Mapped[float] = mapped_column(REAL, server_default=text("6"))
     version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

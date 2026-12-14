@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { prioritiesKeys } from "@/features/priorities/queries";
 import { api } from "@/lib/api/endpoints";
-import type { ReleaseIn } from "@/lib/api/types";
+import type { MetricLinkIn, ReleaseIn } from "@/lib/api/types";
 
 export const metricsKeys = {
   all: (ws: string) => ["metrics", ws] as const,
@@ -41,4 +42,34 @@ export function useRegisterRelease(ws: string) {
     mutationFn: (body: ReleaseIn) => api.registerRelease(ws, body),
     onSuccess: () => client.invalidateQueries({ queryKey: metricsKeys.all(ws) }),
   });
+}
+
+export const conflictsKey = (ws: string) => ["metrics", ws, "conflicts"] as const;
+
+export function useConflicts(ws: string | undefined) {
+  return useQuery({
+    queryKey: conflictsKey(ws ?? "none"),
+    queryFn: ({ signal }) => api.conflicts(ws ?? "", signal),
+    enabled: Boolean(ws),
+  });
+}
+
+/** Link or unlink a metric; priorities (scores, Confidence) and conflicts are read again. */
+export function useMetricLinkChange(ws: string) {
+  const client = useQueryClient();
+  const refresh = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: prioritiesKeys.list(ws) }),
+      client.invalidateQueries({ queryKey: conflictsKey(ws) }),
+    ]);
+  };
+  const create = useMutation({
+    mutationFn: (body: MetricLinkIn) => api.createMetricLink(ws, body),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.removeMetricLink(ws, id),
+    onSuccess: refresh,
+  });
+  return { create, remove };
 }

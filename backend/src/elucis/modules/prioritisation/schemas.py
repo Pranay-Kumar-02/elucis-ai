@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from elucis.modules.analytics.schemas import LinkedMetricOut
 from elucis.modules.insights.schemas import Trend
 from elucis.modules.prioritisation.scoring import MAX_EFFORT_WEEKS, MAX_WEIGHT, Framework
 
@@ -17,8 +18,9 @@ Kind = Literal["theme", "request"]
 class ScoreInputOut(BaseModel):
     value: float
     label: str
-    origin: Literal["data", "person", "default"] = Field(
-        description="Computed from data, entered by a person, or the stated default (FR-PRI-04)"
+    origin: Literal["data", "person", "default", "usage"] = Field(
+        description="Computed from data, entered by a person, the stated default (FR-PRI-04), "
+        "or read from a linked usage metric (Reach only, IMP-74)"
     )
     reasons: list[str] = Field(description="Why the input has this value, in plain words")
 
@@ -50,6 +52,9 @@ class PriorityOut(BaseModel):
         description="Matched to a group of the previous run, whose effort and roadmap place it "
         "took over (IMP-54)",
     )
+    metrics: list[LinkedMetricOut] = Field(
+        default_factory=list, description="Linked product metrics (IMP-74, FR-ANA-04)"
+    )
 
 
 class Weights(BaseModel):
@@ -74,6 +79,12 @@ class ScoringOut(BaseModel):
     name: str = Field(description="The framework's display name")
     formula: str = Field(description="The framework's formula in words")
     weights: Weights | None = Field(description="Weighted scoring only")
+    usage_reach_metric_id: uuid.UUID | None = Field(
+        default=None,
+        description="The metric whose linked values count users for Reach; null = records "
+        "(the default, IMP-74)",
+    )
+    usage_reach_metric_name: str | None = None
     version: int = Field(description="0 while the workspace uses the default (RICE)")
     changed_at: datetime | None
 
@@ -84,6 +95,9 @@ class ScoringIn(BaseModel):
     framework: Framework
     weights: Weights | None = Field(
         default=None, description="Weighted scoring only; the default weights when omitted"
+    )
+    usage_reach_metric_id: uuid.UUID | None = Field(
+        default=None, description="Optional usage reach: a metric; null keeps record counts"
     )
 
     @model_validator(mode="after")

@@ -17,7 +17,10 @@ import type {
   ImportStatus,
   JobRef,
   MemberOut,
+  ConflictsOut,
   MeOut,
+  MetricLinkIn,
+  MetricLinkOut,
   MetricOut,
   MetricOverlap,
   ModelRuntimeHealthOut,
@@ -176,6 +179,13 @@ export const api = {
     apiRequest<Page<ReleaseOut>>(`/workspaces/${ws}/releases`, { ...(signal && { signal }) }),
   registerRelease: (ws: string, body: ReleaseIn) =>
     apiRequest<ReleaseOut>(`/workspaces/${ws}/releases`, { method: "POST", body }),
+  // ---- metric links and conflicts (IMP-74)
+  createMetricLink: (ws: string, body: MetricLinkIn) =>
+    apiRequest<MetricLinkOut>(`/workspaces/${ws}/metric-links`, { method: "POST", body }),
+  removeMetricLink: (ws: string, id: string) =>
+    apiRequest<null>(`/workspaces/${ws}/metric-links/${id}`, { method: "DELETE" }),
+  conflicts: (ws: string, signal?: AbortSignal) =>
+    apiRequest<ConflictsOut>(`/workspaces/${ws}/insights/conflicts`, { ...(signal && { signal }) }),
   imports: (ws: string, signal?: AbortSignal, status?: ImportStatus) =>
     apiRequest<Page<ImportOut>>(
       `/workspaces/${ws}/imports?limit=50${status ? `&status=${status}` : ""}`,

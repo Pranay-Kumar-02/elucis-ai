@@ -73,6 +73,25 @@ class ThemeMetricLink(StdColumns, Base):
         tenant_fk("theme_metric_links", "theme_id", "themes"),
         tenant_fk("theme_metric_links", "request_id", "aggregated_requests"),
         tenant_fk("theme_metric_links", "metric_id", "metric_definitions"),
+        # One link per subject, metric and dimension (0017).
+        Index(
+            "uq_theme_metric_links_theme",
+            "workspace_id",
+            "theme_id",
+            "metric_id",
+            "dimension",
+            unique=True,
+            postgresql_where=text("theme_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_theme_metric_links_request",
+            "workspace_id",
+            "request_id",
+            "metric_id",
+            "dimension",
+            unique=True,
+            postgresql_where=text("request_id IS NOT NULL"),
+        ),
     )
 
     theme_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
@@ -81,3 +100,5 @@ class ThemeMetricLink(StdColumns, Base):
     expected_relation: Mapped[str] = mapped_column(Text)
     origin: Mapped[str] = mapped_column(Text)
     accepted: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # The dimension the link is about; '' = rows without one (0017, IMP-74).
+    dimension: Mapped[str] = mapped_column(Text, server_default=text("''"))

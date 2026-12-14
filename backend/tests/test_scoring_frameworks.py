@@ -113,6 +113,8 @@ def test_rice_is_the_default_until_an_owner_chooses(run: dict[str, Any]) -> None
         "name": "RICE",
         "formula": scoring.FRAMEWORK_FORMULAS["rice"],
         "weights": None,
+        "usage_reach_metric_id": None,
+        "usage_reach_metric_name": None,
         "version": 0,
         "changed_at": None,
     }

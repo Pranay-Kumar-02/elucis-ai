@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDay } from "@/features/imports/labels";
+import { UsageMetrics } from "@/features/metrics/UsageMetrics";
 import { useRequestDetail, useThemeDetail } from "@/features/insights/queries";
 import { EvidenceQuote, TrendLabel } from "@/features/insights/ThemeExplorer";
 import { useSetEffort } from "@/features/priorities/queries";
@@ -21,6 +22,7 @@ const originLabel: Record<ScoreInputOut["origin"], string> = {
   data: "From the data",
   person: "Estimated by a person",
   default: "Default, not estimated",
+  usage: "From a linked usage metric",
 };
 
 const sourceLabel = (source: string) =>
@@ -266,6 +268,8 @@ export function PriorityDossier({
         </InputCard>
         {item.ease && <InputCard name="Ease" input={item.ease} value={item.ease.label} />}
       </div>
+
+      <UsageMetrics ws={ws} item={item} canEdit={canEdit} />
 
       <section
         ref={evidenceRef}

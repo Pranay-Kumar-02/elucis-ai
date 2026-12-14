@@ -56,6 +56,8 @@ Review the statistics row for a summary of relevant analysis information.
 
 Open individual themes to explore detailed findings and their supporting customer quotes.
 
+**Feedback and usage** lists every priority item with a linked metric, with its usage trend and any disagreement between feedback and usage. Without imported metrics it says that no behaviour data exists.
+
 Tip: Always examine the supporting customer quotes to understand the context behind an insight. 
 
 ## Themes
@@ -109,6 +111,12 @@ The workspace Owner chooses the scoring framework with **Change framework** at t
 - **Weighted scoring**: you set a weight from 0 to 10 for Reach, Impact, Confidence and Ease.
 
 Every framework uses the same evidence inputs, and Ease comes from your effort estimate. Each score shows its formula worked out. Every change is recorded in the audit log. Editors and Viewers can see which framework is in use.
+
+**Usage metrics.** Once product metrics are imported, Editors and Owners can open an item and choose **Link a metric**. Pick the metric, the dimension (for example the Login area) and whether the metric should move with demand (usage) or against it (for example a drop-off rate). The item then shows the metric's recent values as a small trend, its latest value, its direction and its share of all dimensions. A missing value leaves a gap in the trend.
+
+When feedback and the linked metric disagree, the item shows both signals and does not choose between them. This happens when feedback is rising, or the item is in the top quarter, while the metric moves the other way, or when a top request group's area holds under 5% of usage. The disagreement also lowers Confidence one level, and the reason is shown.
+
+**Usage reach (optional, off by default).** In **Change framework**, an Owner can choose a metric under **Usage reach**. Items linked to that metric then take its latest value as Reach, marked "From a linked usage metric". Items without a link keep counting records, a different unit, and say so.
 
 Use the prioritization information to compare product opportunities.
 

@@ -513,8 +513,9 @@ export type PriorityKind = "theme" | "request";
 export interface ScoreInputOut {
   value: number;
   label: string;
-  /** Computed from data, entered by a person, or the stated default (FR-PRI-04). */
-  origin: "data" | "person" | "default";
+  /** Computed from data, entered by a person, the stated default (FR-PRI-04), or read from a
+   * linked usage metric (Reach only, IMP-74). */
+  origin: "data" | "person" | "default" | "usage";
   reasons: string[];
 }
 
@@ -537,6 +538,8 @@ export interface PriorityOut {
   ease: ScoreInputOut | null;
   /** Took over the previous run's matching group: effort, history, roadmap place (IMP-54). */
   carried_over: boolean;
+  /** Linked product metrics (IMP-74). */
+  metrics: LinkedMetricOut[];
 }
 
 export type ScoringFramework = "rice" | "ice" | "value_effort" | "weighted";
@@ -554,6 +557,9 @@ export interface ScoringOut {
   name: string;
   formula: string;
   weights: ScoringWeights | null;
+  /** Optional usage reach (IMP-74): the metric whose linked values count users; null = records. */
+  usage_reach_metric_id: string | null;
+  usage_reach_metric_name: string | null;
   /** 0 while the workspace uses the default (RICE). */
   version: number;
   changed_at: string | null;
@@ -562,6 +568,7 @@ export interface ScoringOut {
 export interface ScoringIn {
   framework: ScoringFramework;
   weights?: ScoringWeights;
+  usage_reach_metric_id?: string | null;
 }
 
 export interface PrioritiesOut {
@@ -903,3 +910,56 @@ export type ChatEvent =
   | { event: "statement"; data: ChatStatement }
   | { event: "answer"; data: ChatAnswer & { message_id: string } }
   | { event: "error"; data: { code: string; message: string; message_id?: string } };
+
+// ---- metric links and conflicts (IMP-74)
+export type MetricRelation = "positive" | "negative";
+
+export interface LinkedMetricOut {
+  link_id: string;
+  metric_id: string;
+  metric_name: string;
+  dimension: string;
+  expected_relation: MetricRelation;
+  /** The metric's last dates (at most 8); null where this dimension has no value. */
+  points: { date: string; value: number | null }[];
+  latest_on: string | null;
+  latest_value: number | null;
+  /** too_few: under 3 stored values. */
+  direction: "up" | "down" | "flat" | "too_few";
+  change: number | null;
+  share: number | null;
+  /** Why feedback and this metric disagree (FR-ANA-05); both values named. */
+  conflict: string | null;
+}
+
+export interface MetricLinkIn {
+  kind: PriorityKind;
+  item_id: string;
+  metric_id: string;
+  dimension: string;
+  expected_relation: MetricRelation;
+}
+
+export interface MetricLinkOut extends MetricLinkIn {
+  id: string;
+  item_title: string | null;
+  metric_name: string;
+  origin: "person" | "system_suggestion";
+  accepted: boolean;
+  created_at: string;
+}
+
+export interface ConflictOut {
+  kind: PriorityKind;
+  item_id: string;
+  title: string;
+  rank: number;
+  demand: string;
+  metric: LinkedMetricOut;
+}
+
+export interface ConflictsOut {
+  behaviour_data: boolean;
+  message: string | null;
+  items: ConflictOut[];
+}
