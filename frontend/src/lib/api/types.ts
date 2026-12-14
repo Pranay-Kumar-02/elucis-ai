@@ -532,8 +532,28 @@ export interface DocEvidence {
   occurred_at: string | null;
 }
 
+export interface DocCriterion {
+  given: string;
+  when: string;
+  then: string;
+}
+
+/** "As a <as_a>, I want <i_want>, so that <so_that>" with its evidence (IMP-71, proposed). */
+export interface DocStory {
+  as_a: string;
+  i_want: string;
+  so_that: string;
+  /** Evidence markers such as E3. */
+  evidence: string[];
+  criteria: DocCriterion[];
+}
+
 export interface DocumentDetailOut extends DocumentOut {
   sections: DocSection[];
+  stories: DocStory[];
+  /** The latest request to write user stories: running, failed (nothing saved), or none. */
+  stories_status: "none" | "writing" | "failed";
+  stories_prompt_version: string | null;
   issues_list: DocIssue[];
   evidence: DocEvidence[];
   facts: string[];
@@ -546,6 +566,8 @@ export interface DocumentEditIn {
   base_version: number;
   title: string;
   sections: { key: string; markdown: string }[];
+  /** Omit to keep the current stories. */
+  stories?: DocStory[];
 }
 
 // ---- Roadmap (IMP-52, proposed)

@@ -25,16 +25,27 @@ export function useDocument(ws: string, id: string) {
   return useQuery({
     queryKey: documentKeys.detail(ws, id),
     queryFn: ({ signal }) => api.document(ws, id, signal),
-    refetchInterval: (q) => (q.state.data?.status === "generating" ? WRITING_POLL_MS : false),
+    refetchInterval: (q) =>
+      q.state.data?.status === "generating" || q.state.data?.stories_status === "writing"
+        ? WRITING_POLL_MS
+        : false,
   });
 }
 
 export function useStartPrd(ws: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { kind: PriorityKind; id: string }) =>
-      api.startPrd(ws, input.kind, input.id),
+    mutationFn: (input: { kind: PriorityKind; id: string; stories?: boolean }) =>
+      api.startPrd(ws, input.kind, input.id, input.stories),
     onSettled: () => client.invalidateQueries({ queryKey: ["documents", ws] }),
+  });
+}
+
+export function useStartStories(ws: string, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.startStories(ws, id),
+    onSettled: () => client.invalidateQueries({ queryKey: documentKeys.detail(ws, id) }),
   });
 }
 

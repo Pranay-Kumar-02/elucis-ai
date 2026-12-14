@@ -99,7 +99,10 @@ function RequestRow({
       </div>
       {open && (
         <div className="mt-4 ml-14 space-y-3">
-          <GeneratePrdButton kind="request" id={request.id} />
+          <div className="flex flex-wrap gap-2">
+            <GeneratePrdButton kind="request" id={request.id} />
+            <GeneratePrdButton kind="request" id={request.id} stories />
+          </div>
           {detail.isPending && <Skeleton className="h-16 w-full" />}
           {detail.isError && (
             <ErrorAlert
