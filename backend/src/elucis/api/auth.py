@@ -47,8 +47,10 @@ DbDep = Annotated[Session, Depends(get_db, scope="function")]
 def client_ip(request: Request) -> str | None:
     """The peer address if it is an IP address (stored in ``inet`` columns), else None.
 
-    Forwarded headers are not trusted: the API is served directly or through the local
-    Vite proxy, never behind a proxy that could vouch for them.
+    uvicorn sets the peer. Under Docker Compose it takes it from X-Forwarded-For, which nginx
+    overwrites with the address it sees, and only when the connection comes from nginx's
+    fixed address (``--forwarded-allow-ips`` in compose.yaml); from anyone else the header is
+    ignored. tests/test_client_address.py checks both.
     """
     host = request.client.host if request.client else None
     try:
