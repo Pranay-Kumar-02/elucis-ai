@@ -17,7 +17,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   version and audited. Database migration 0016.
 - Project roadmap and known limitations pages in the documentation.
 - Docker Compose: the database, migrations, API, worker and web app start with one command;
-  Ollama stays on the host
+  Ollama stays on the host.
+- Sample product analytics data (`samples/product-analytics-sample.csv`) with a README on how
+  to import it.
 - Product metrics (Module 3, first part): import a metrics CSV (metric, date, value and an
   optional dimension such as area). When a file repeats values already stored, you choose to
   replace or keep them; nothing is overwritten without that choice. A new Metrics page charts
@@ -29,11 +31,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   lowered one level with the reason. An Owner can turn on usage reach: linked items then take
   the metric's latest value as Reach (off by default; the other items keep counting records).
   Insights lists every linked item under "Feedback and usage". Links follow their item into
-  the next analysis. Database migration 0017.
+  the next analysis. Linking, unlinking and usage-reach changes are recorded in the audit
+  log. Database migration 0017.
 
 ### Security
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
-  are trusted from nginx only and cannot be forged, and only nginx can reach the API
+  are trusted from nginx only and cannot be forged, and only nginx can reach the API.
 
 ### Fixed
 - CSV imports skip blank lines before the header row, and say how many were skipped,
