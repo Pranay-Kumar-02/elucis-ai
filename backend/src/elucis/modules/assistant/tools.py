@@ -152,7 +152,8 @@ class GetGroupArgs(_Args):
 
 
 class GetPrioritiesArgs(_Args):
-    """The RICE ranking of pain points and request groups, with each score's inputs."""
+    """The ranking of pain points and request groups by the workspace's framework (RICE by
+    default), with each score's inputs."""
 
     limit: int = Field(default=5, ge=1, le=10)
 

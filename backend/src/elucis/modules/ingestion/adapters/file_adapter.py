@@ -70,6 +70,7 @@ SPEAKER_TURN = re.compile(
     r"^[ \t]*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?[ \t]+)?([A-Z][\w .'-]{0,40}):\s", re.MULTILINE
 )
 PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
+LEADING_BLANK_LINES = re.compile(r"\A(?:[ \t]*\r?\n)+")
 EXCEL_SEP_HINT = re.compile(r"^sep=(.)\r?\n", re.IGNORECASE)
 _BOMS: tuple[tuple[bytes, str], ...] = (
     (b"\xef\xbb\xbf", "utf-8-sig"),
@@ -230,6 +231,15 @@ def _sniff_dialect(text: str, parsed: ParsedFile) -> csv.Dialect:
 
 def _parse_csv(text: str, parsed: ParsedFile) -> None:
     csv.field_size_limit(1024 * 1024)
+    # Some exports start with empty lines; the header is the first line with content.
+    stripped = LEADING_BLANK_LINES.sub("", text, count=1)
+    if stripped != text:
+        skipped = text[: len(text) - len(stripped)].count("\n")
+        parsed.warnings.append(
+            f"{skipped} blank line{'' if skipped == 1 else 's'} before the header "
+            f"{'was' if skipped == 1 else 'were'} skipped."
+        )
+        text = stripped
     dialect = _sniff_dialect(text, parsed)
     parsed.csv_delimiter = dialect.delimiter
     body = EXCEL_SEP_HINT.sub("", text, count=1)

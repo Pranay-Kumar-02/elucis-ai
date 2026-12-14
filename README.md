@@ -19,7 +19,7 @@
 
 Elucis AI turns raw customer feedback (app reviews, support tickets, call transcripts) into
 evidence-backed product decisions. It imports and checks every row, masks personal data,
-labels each record, groups feedback into themes and feature requests, ranks them with RICE,
+labels each record, groups feedback into themes and feature requests, ranks them with RICE (or ICE, Value vs Effort or weighted scoring),
 drafts PRDs and a Now/Next/Later roadmap, and answers questions about the feedback with
 citations. Every figure opens the feedback behind it, so a product manager can show *why*
 something matters, not just claim it. The models run on your own machine through Ollama:
@@ -35,7 +35,7 @@ customer text does not leave the laptop unless an owner turns on the optional cl
 
 ## Contents
 
-[The problem](#the-problem) · [What Elucis does](#what-elucis-does) · [Features](#features) · [What makes it different](#what-makes-it-different) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Accuracy and evaluation](#accuracy-and-evaluation) · [Getting started](#getting-started-windows) · [Using Elucis](#using-elucis) · [Project structure](#project-structure) · [Development](#development) · [Security and privacy](#security-and-privacy) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Acknowledgements](#acknowledgements) · [License](#license)
+[The problem](#the-problem) · [What Elucis does](#what-elucis-does) · [Features](#features) · [What makes it different](#what-makes-it-different) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Accuracy and evaluation](#accuracy-and-evaluation) · [Getting started](#getting-started-windows) · [Docker Compose](#run-with-docker-compose) · [Using Elucis](#using-elucis) · [Project structure](#project-structure) · [Development](#development) · [Security and privacy](#security-and-privacy) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## The problem
 
@@ -71,8 +71,9 @@ flowchart LR
    left out, and listed for a person to check.
 4. **Insights.** Themes and requests are ranked by how many customers raise them. Pain points
    are flagged, trends show the direction, and each theme carries a quote it was named from.
-5. **Prioritise.** Pain points and request groups are scored with RICE. Every input shows its
-   value, where it came from and why; effort is an estimate the team edits.
+5. **Prioritise.** Pain points and request groups are scored with RICE, or with ICE, Value vs
+   Effort or weighted scoring if an Owner chooses. Every input shows its value, where it came
+   from and why; effort is an estimate the team edits.
 6. **Decide.** Draft a PRD from any priority (every statement cites records), place the top
    priorities in Now, Next and Later, or ask the Assistant. Open any quote to see the full
    record: its labels, theme, source file and row. The evidence goes with the decision.
@@ -104,6 +105,7 @@ flowchart LR
 | Review | Queue of labels to check, disagreements first; human labels kept apart from the model's, versioned and audited | ✅ Available |
 | | Reviewed labels exported as JSON Lines, ready for evaluation and for retraining the fast classifier | ✅ Available |
 | Prioritisation | Pain points and request groups ranked by RICE, each input with its origin, reasons and evidence | ✅ Available |
+| | Framework chosen per workspace by an Owner: RICE (default), ICE, Value vs Effort or weighted scoring with adjustable weights; every score shows its formula, every change is audited | ✅ Available |
 | | Effort estimates by Editors (person-weeks), with history; moved items shown after a change | ✅ Available |
 | | Carried over between analyses: a rebuilt theme or request group that shares at least half its records keeps its effort, history and roadmap place | ✅ Available |
 | Documents | PRD drafts from a pain point or request group, written by the local model from masked text | ✅ Available |
@@ -340,6 +342,40 @@ uv run python scripts/generate_synthetic_feedback.py --n 10000 --subset 600
 performance*). If jobs stop after the laptop sleeps, WSL may have hung: restart it and the
 services. Both, and more, in [WINDOWS_SETUP › Troubleshooting](docs/setup/WINDOWS_SETUP.md#6-troubleshooting).
 
+## Run with Docker Compose
+
+PostgreSQL with pgvector, the migrations, the API, the worker and the web app run in containers
+with one command. Ollama stays on the host, because it needs the GPU, and the containers reach
+it at `host.docker.internal`.
+
+**Prerequisites.** Docker with Compose v2, and Ollama on the host with the two models pulled
+(`ollama pull qwen3:4b` and `ollama pull qwen3-embedding:0.6b`). On Linux, start Ollama with
+`OLLAMA_HOST=0.0.0.0` so the containers can reach it.
+
+```sh
+git clone https://github.com/Pranay-Kumar-02/elucis-ai.git && cd elucis-ai
+sh scripts/docker/new-env.sh        # .env from .env.example, every CHANGE_ME a new random value
+docker compose up --build           # then open http://localhost:8080
+```
+
+- **Settings** come from `.env`. Compose passes the containers only what they need and builds
+  the database URLs itself; the images hold no secrets. A `.env` made by `setup.ps1` before
+  this change needs the "Docker Compose only" lines from `.env.example` added, with values.
+- **Data** is kept in two volumes: `pgdata` (the database) and `uploads` (imported files).
+  `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **First start.** The database roles are created with the passwords in `.env` the first time
+  the `pgdata` volume starts. Changing those passwords later needs a new volume.
+- **Check it.** `python scripts/docker/smoke.py` checks the web app, the database and the
+  worker, then signs up a throwaway account and creates a workspace. CI runs the same check on
+  every pull request, from a clean checkout, without Ollama.
+- Only the web app is published, on `127.0.0.1:8080` (`WEB_PORT` in `.env`). The database
+  stays on the Compose network, and the API accepts connections from nginx only.
+- **Client addresses.** nginx replaces `X-Forwarded-For` and `X-Real-IP` with the address it
+  sees, and the API trusts that header from nginx's fixed address only. So each client keeps
+  its own sign-in limit, and a forged header changes nothing. The `edge` network uses
+  `10.231.98.0/29`. If that clashes with a local network, change it together with the
+  addresses in `compose.yaml`.
+
 ## Using Elucis
 
 1. **Create a workspace** for one product, and add teammates (who have an account) as Owner,
@@ -365,6 +401,8 @@ services. Both, and more, in [WINDOWS_SETUP › Troubleshooting](docs/setup/WIND
 
 6. **Prioritise.** Priorities ranks pain points and request groups by RICE. Each input shows its
    value, origin and reasons; Editors set effort in person-weeks, and the history is kept.
+   An Owner can switch the workspace to ICE, Value vs Effort or weighted scoring (**Change
+   framework**). The ranking is rescored from the same inputs.
 
    ![Priorities: the ranking beside one item's score, formula and each RICE input with its origin](docs/images/priorities.png)
 
@@ -406,7 +444,7 @@ backend/                Python API and worker (uv)
     modules/            identity, ingestion, imports, preprocessing, analysis, insights,
                         feedback, evaluation, prioritisation, documents, roadmap, review,
                         assistant, audit
-  migrations/           Alembic migrations 0001 to 0014
+  migrations/           Alembic migrations 0001 to 0016
   scripts/              evaluation, benchmark, tuning and dataset preparation
   tests/                pytest: unit, API and real-database tests
 frontend/               React web app (pnpm)
@@ -417,6 +455,8 @@ frontend/               React web app (pnpm)
 database/               role and database bootstrap SQL, WSL installer
 scripts/windows/        setup, daily-run and verification scripts
 .github/                CI workflow and pull-request template
+compose.yaml            Docker Compose: database, migrations, API, worker, web app
+scripts/docker/         .env generator and smoke test for the Compose stack
 docs/                   requirements, design, decisions, evaluation, setup, walkthrough
 ```
 
@@ -482,7 +522,8 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [ ] Tune theme coverage and request grouping (needs a labelled CSV with theme/request group names)
 - [x] Spam and AI-instruction flagging (rules; a model for the borderline band planned)
 - [ ] Language detection and non-English feedback
-- [x] Prioritisation: pain points and requests scored with RICE, every input visible (ICE planned)
+- [x] Prioritisation: pain points and requests scored with RICE, every input visible
+- [x] Prioritisation frameworks per workspace: RICE, ICE, Value vs Effort, weighted scoring
 - [x] PRD drafts with checked citations, editable and exportable
 - [x] User stories with acceptance criteria, citing real records (approvals planned)
 - [x] Roadmap proposals from scores and effort, reordered by hand (dependencies and approval planned)
@@ -501,7 +542,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [SRS v1.0](docs/requirements/SRS_v1.0.md) | Requirements, acceptance criteria, scope |
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
-| [Technical design](docs/architecture/TECHNICAL_DESIGN.md) | How each core part works and why: pipeline, PII masking, classification, clustering, RLS and vector search, job queue, RICE, PRDs, roadmap, Assistant, measurement |
+| [Technical design](docs/architecture/TECHNICAL_DESIGN.md) | How each core part works and why: pipeline, PII masking, classification, clustering, RLS and vector search, job queue, prioritisation frameworks, PRDs, roadmap, Assistant, measurement |
 | [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD, user story and Assistant quality |
 | [Windows setup](docs/setup/WINDOWS_SETUP.md) | Setup, daily commands, troubleshooting |
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |

@@ -10,7 +10,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   acceptance criteria, written by the local model from the PRD's requirements and evidence.
   Every story cites records of the PRD's evidence and uses no number outside its facts and
   requirements. Stories are edited with the PRD, versioned and exported with its Markdown; a
-  request group can get a PRD with its stories in one step
+  request group can get a PRD with its stories in one step.
+- Prioritisation frameworks per workspace. An Owner chooses RICE (the default), ICE, Value vs
+  Effort or weighted scoring with adjustable weights. Scores are recomputed from the same
+  evidence inputs. Every score shows its formula worked out, and every change is kept as a
+  version and audited. Database migration 0016.
+- Project roadmap and known limitations pages in the documentation.
+- Docker Compose: the database, migrations, API, worker and web app start with one command;
+  Ollama stays on the host
+
+### Security
+- Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
+  are trusted from nginx only and cannot be forged, and only nginx can reach the API
+
+### Fixed
+- CSV imports skip blank lines before the header row, and say how many were skipped,
+  instead of rejecting the file as having an empty header.
 
 ## [0.1.0] - 2026-12-13
 

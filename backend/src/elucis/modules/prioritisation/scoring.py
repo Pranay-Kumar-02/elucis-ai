@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 IMPACT_SCALE: tuple[tuple[float, str], ...] = (
     (0.25, "minimal"),
@@ -151,3 +152,109 @@ def confidence(
 
 def rice(reach: int, impact_value: float, confidence_value: float, effort_weeks: float) -> float:
     return round(reach * impact_value * confidence_value / effort_weeks, 2)
+
+
+# Frameworks (IMP-72, proposed).
+# An Owner picks one framework per workspace. Every framework reads the same evidence inputs
+# above (Reach, Impact, Confidence, Effort); ICE and Weighted express Effort as Ease.
+Framework = Literal["rice", "ice", "value_effort", "weighted"]
+FRAMEWORKS: tuple[Framework, ...] = ("rice", "ice", "value_effort", "weighted")
+FRAMEWORK_NAMES: dict[str, str] = {
+    "rice": "RICE",
+    "ice": "ICE",
+    "value_effort": "Value vs Effort",
+    "weighted": "Weighted",
+}
+FRAMEWORK_FORMULAS: dict[str, str] = {
+    "rice": f"Reach {TIMES} Impact {TIMES} Confidence {DIVIDED_BY} Effort",
+    "ice": f"Impact {TIMES} Confidence {TIMES} Ease, each 1 to 10",
+    "value_effort": f"Value (Reach {TIMES} Impact) {DIVIDED_BY} Effort",
+    "weighted": "Weighted average of Reach, Impact, Confidence and Ease, as a score out of 100",
+}
+WEIGHT_NAMES: tuple[str, ...] = ("reach", "impact", "confidence", "ease")
+DEFAULT_WEIGHTS: dict[str, float] = {"reach": 3.0, "impact": 3.0, "confidence": 2.0, "ease": 2.0}
+MAX_WEIGHT = 10.0
+# Impact on a 1-10 scale for ICE: the RICE levels spread evenly.
+IMPACT_TEN: dict[float, int] = {0.25: 2, 0.5: 4, 1.0: 6, 2.0: 8, 3.0: 10}
+# Ease from Effort, in person-weeks: (at most this many weeks, ease 1-10).
+EASE_BANDS: tuple[tuple[float, int], ...] = ((1, 10), (2, 8), (4, 6), (8, 4), (16, 2))
+MIN_EASE = 1
+
+
+def ease(effort_weeks: float) -> Input:
+    """Ease on a 1-10 scale, the inverse of Effort in fixed bands."""
+    for limit, value in EASE_BANDS:
+        if effort_weeks <= limit:
+            return Input(
+                value,
+                f"{value} of 10",
+                (f"Effort {weeks(effort_weeks)}, at most {weeks(limit)}: ease {value}.",),
+            )
+    last = EASE_BANDS[-1][0]
+    return Input(
+        MIN_EASE,
+        f"{MIN_EASE} of 10",
+        (f"Effort {weeks(effort_weeks)}, over {weeks(last)}: ease {MIN_EASE}.",),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Scored:
+    score: float
+    formula: str
+
+
+def apply(
+    framework: str,
+    weights: Mapping[str, float],
+    *,
+    reach: int,
+    impact_value: float,
+    impact_label: str,
+    confidence_value: float,
+    effort_weeks: float,
+    max_reach: int,
+) -> Scored:
+    """One item's score and the formula worked out with its inputs, for a framework.
+
+    ``max_reach`` is the largest Reach in the ranking (Weighted scores Reach relative to it).
+    """
+    records = f"{reach:,} record{'' if reach == 1 else 's'}"
+    impact_shown = f"{number(impact_value)} ({impact_label})"
+    if framework == "rice":
+        score = rice(reach, impact_value, confidence_value, effort_weeks)
+        return Scored(
+            score,
+            f"{records} {TIMES} {impact_shown} {TIMES} {pct(confidence_value)} "
+            f"{DIVIDED_BY} {weeks(effort_weeks)} = {number(score)}",
+        )
+    if framework == "value_effort":
+        score = round(reach * impact_value / effort_weeks, 2)
+        return Scored(
+            score,
+            f"({records} {TIMES} {impact_shown}) {DIVIDED_BY} {weeks(effort_weeks)} "
+            f"= {number(score)}",
+        )
+    impact10 = IMPACT_TEN[impact_value]
+    confidence10 = round(confidence_value * 10)
+    ease10 = ease(effort_weeks).value
+    if framework == "ice":
+        score = float(impact10 * confidence10 * ease10)
+        return Scored(
+            score,
+            f"impact {impact10} {TIMES} confidence {confidence10} {TIMES} ease {number(ease10)} "
+            f"= {number(score)}",
+        )
+    if framework != "weighted":
+        raise ValueError(f"unknown framework: {framework}")
+    # Each input scaled 0-1 and rounded to 3 places, so the formula shown reproduces the score.
+    parts = {
+        "reach": round(reach / max_reach, 3) if max_reach else 0.0,
+        "impact": round(impact_value / IMPACT_SCALE[-1][0], 3),
+        "confidence": confidence_value,
+        "ease": ease10 / 10,
+    }
+    total = sum(weights[k] for k in WEIGHT_NAMES)
+    score = round(100 * sum(weights[k] * parts[k] for k in WEIGHT_NAMES) / total, 2)
+    terms = " + ".join(f"{number(weights[k])} {TIMES} {parts[k]:g}" for k in WEIGHT_NAMES)
+    return Scored(score, f"100 {TIMES} ({terms}) {DIVIDED_BY} {number(total)} = {number(score)}")

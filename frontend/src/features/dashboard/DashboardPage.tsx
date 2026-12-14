@@ -209,7 +209,7 @@ function Pipeline({ imports, data }: { imports: ImportOut[]; data: InsightsOut |
               to="/priorities"
               className="mt-1 inline-flex items-center gap-1 text-small font-medium text-lagoon underline-offset-4 hover:underline"
             >
-              Ranked by RICE, with PRDs and a roadmap
+              Ranked and scored, with PRDs and a roadmap
               <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           ) : (

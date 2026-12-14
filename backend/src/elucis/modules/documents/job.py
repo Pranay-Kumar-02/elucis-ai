@@ -152,7 +152,7 @@ def _prepare(ctx: JobContext, doc_id: uuid.UUID) -> Prepared | None:
                 filters=Filters(), first=[], by_centroid=False, limit=prd.PACK_SIZE,
             )  # fmt: skip
         pack = prd.pack_items(evidence)
-        fact_lines = prd.facts(item, len(ranking.items))
+        fact_lines = prd.facts(item, len(ranking.items), ranking.scoring.name)
         content = prd.user_content(
             product=_product(db, ws),
             kind=item.kind,
