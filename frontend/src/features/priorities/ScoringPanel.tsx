@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { formatDay } from "@/features/imports/labels";
+import { useMetrics } from "@/features/metrics/queries";
 import { useSetScoring } from "@/features/priorities/queries";
 import type { ScoringFramework, ScoringOut, ScoringWeights } from "@/lib/api/types";
 
@@ -55,12 +56,15 @@ function ScoringForm({
     Object.fromEntries(WEIGHT_NAMES.map((k) => [k, String(start[k])])),
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const [usage, setUsage] = useState(scoring.usage_reach_metric_id ?? "");
+  const metrics = useMetrics(ws);
   const hint = FRAMEWORKS.find((f) => f.value === framework)?.hint;
+  const usageReach = { usage_reach_metric_id: usage || null };
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (framework !== "weighted") {
-      save.mutate({ framework }, { onSuccess: onDone });
+      save.mutate({ framework, ...usageReach }, { onSuccess: onDone });
       return;
     }
     const found = weightsProblem(texts);
@@ -69,7 +73,7 @@ function ScoringForm({
     const weights = Object.fromEntries(
       WEIGHT_NAMES.map((k) => [k, Number(texts[k])]),
     ) as unknown as ScoringWeights;
-    save.mutate({ framework, weights }, { onSuccess: onDone });
+    save.mutate({ framework, weights, ...usageReach }, { onSuccess: onDone });
   }
 
   return (
@@ -93,6 +97,28 @@ function ScoringForm({
         </NativeSelect>
         <p id={`${id}-hint`} className="text-small text-ink-3">
           {hint}
+        </p>
+      </div>
+      <div className="max-w-sm space-y-1.5">
+        <Label htmlFor={`${id}-usage`}>Usage reach (optional)</Label>
+        <NativeSelect
+          id={`${id}-usage`}
+          value={usage}
+          aria-describedby={`${id}-usage-hint`}
+          onChange={(e) => {
+            setUsage(e.target.value);
+          }}
+        >
+          <option value="">Off: Reach counts records (default)</option>
+          {(metrics.data?.items ?? []).map((m) => (
+            <option key={m.id} value={m.id}>
+              Use linked {m.name}
+            </option>
+          ))}
+        </NativeSelect>
+        <p id={`${id}-usage-hint`} className="text-small text-ink-3">
+          When on, an item linked to this metric takes its latest value as Reach. Items without a
+          link keep counting records, a different unit, and say so.
         </p>
       </div>
       {framework === "weighted" && (
@@ -170,6 +196,12 @@ export function ScoringPanel({
             Scoring framework: {scoring.name}
           </h2>
           <p className="text-small text-ink-2">{scoring.formula}</p>
+          {scoring.usage_reach_metric_name && (
+            <p className="text-small font-medium text-ink-2">
+              Usage reach on: linked items take their latest {scoring.usage_reach_metric_name} as
+              Reach; the others count records.
+            </p>
+          )}
           {scoring.weights && (
             <p className="text-small text-ink-3">
               Weights: reach {scoring.weights.reach}, impact {scoring.weights.impact}, confidence{" "}
