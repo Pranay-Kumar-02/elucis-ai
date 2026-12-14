@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useDocument, useSaveDocument } from "@/features/documents/queries";
+import { fromDraft, toDraft } from "@/features/documents/storyDrafts";
+import { StoriesEditor, StoriesSection } from "@/features/documents/Stories";
 import { formatDay, formatWhen } from "@/features/imports/labels";
 import { RecordDrawer } from "@/features/insights/RecordDrawer";
 import { useActiveWorkspace } from "@/features/workspaces/active";
@@ -158,6 +160,7 @@ function SectionBody({ markdown, inline }: { markdown: string; inline: (t: strin
 function Editor({ ws, doc, onDone }: { ws: string; doc: DocumentDetailOut; onDone: () => void }) {
   const [title, setTitle] = useState(doc.title);
   const [texts, setTexts] = useState(doc.sections.map((s) => s.markdown));
+  const [stories, setStories] = useState(doc.stories.map(toDraft));
   const save = useSaveDocument(ws, doc.id);
   return (
     <form
@@ -169,6 +172,7 @@ function Editor({ ws, doc, onDone }: { ws: string; doc: DocumentDetailOut; onDon
             base_version: doc.current_version,
             title,
             sections: doc.sections.map((s, i) => ({ key: s.key, markdown: texts[i] ?? "" })),
+            stories: stories.map(fromDraft),
           },
           { onSuccess: onDone },
         );
@@ -205,6 +209,7 @@ function Editor({ ws, doc, onDone }: { ws: string; doc: DocumentDetailOut; onDon
           />
         </div>
       ))}
+      <StoriesEditor stories={stories} onChange={setStories} />
       {save.isError && <ErrorAlert error={save.error} title="Your changes were not saved" />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={save.isPending || !title.trim()}>
@@ -256,9 +261,10 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             {doc.title}
           </h1>
           <p className="text-small text-ink-3">
-            Draft written by {doc.model ?? "the local model"} (prompt CP-06 {doc.prompt_version})
-            from masked customer feedback. Check every statement against its evidence: hover a
-            marker, open its quotes, or show every quote.
+            Draft written by {doc.model ?? "the local model"} (prompt CP-06 {doc.prompt_version}
+            {doc.stories_prompt_version && `, stories ${doc.stories_prompt_version}`}) from masked
+            customer feedback. Check every statement against its evidence: hover a marker, open its
+            quotes, or show every quote.
           </p>
           {!editing && (
             <div className="flex flex-wrap gap-2">
@@ -307,14 +313,18 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             <ul className="mt-2 space-y-1 text-small text-ink-2">
               {doc.issues_list.map((i, n) => (
                 <li key={n}>
-                  {doc.sections.find((s) => s.key === i.section)?.title ?? i.section}: {i.detail}
+                  {doc.sections.find((s) => s.key === i.section)?.title ??
+                    (i.section === "stories" ? "User stories" : i.section)}
+                  : {i.detail}
                 </li>
               ))}
             </ul>
           </section>
         ) : (
           <p className="text-small font-medium text-lagoon" role="status">
-            Every problem and evidence statement cites a record from the evidence below.
+            Every problem and evidence statement
+            {doc.stories.length > 0 && " and every user story"} cites a record from the evidence
+            below.
           </p>
         )}
 
@@ -327,14 +337,17 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             }}
           />
         ) : (
-          doc.sections.map((s) => (
-            <section key={s.key} aria-labelledby={`s-${s.key}`} className="space-y-3">
-              <h2 id={`s-${s.key}`} className="text-section font-semibold">
-                {s.title}
-              </h2>
-              <SectionBody markdown={s.markdown} inline={inline} />
-            </section>
-          ))
+          <>
+            {doc.sections.map((s) => (
+              <section key={s.key} aria-labelledby={`s-${s.key}`} className="space-y-3">
+                <h2 id={`s-${s.key}`} className="text-section font-semibold">
+                  {s.title}
+                </h2>
+                <SectionBody markdown={s.markdown} inline={inline} />
+              </section>
+            ))}
+            <StoriesSection ws={ws} doc={doc} canEdit={canEdit} statement={inline} />
+          </>
         )}
 
         <section aria-labelledby="evidence-heading" className="space-y-3">
