@@ -10,6 +10,7 @@ What's done and what's coming next.
 - AI classification, themes and pain points
 - Feature request grouping
 - Prioritisation with RICE scoring
+- Configurable prioritisation frameworks (RICE, ICE, Value vs Effort, weighted)
 - PRD generation with verified citations
 - User stories with acceptance criteria
 - Roadmap board (Now / Next / Later)
@@ -17,10 +18,9 @@ What's done and what's coming next.
 - First release: v0.1.0
 
 ## In progress
-- Configurable prioritisation frameworks (RICE, ICE, Value vs Effort, weighted)
+- Product analytics data integration
 
 ## Next
-- Product analytics data integration
 - Milestone recommendations on the roadmap
 - Executive summaries and product strategy reports
 - Final testing, technical report and demonstration
