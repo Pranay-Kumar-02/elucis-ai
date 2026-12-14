@@ -16,6 +16,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   evidence inputs. Every score shows its formula worked out, and every change is kept as a
   version and audited. Database migration 0016.
 - Project roadmap and known limitations pages in the documentation.
+- Docker Compose: the database, migrations, API, worker and web app start with one command;
+  Ollama stays on the host
+
+### Security
+- Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
+  are trusted from nginx only and cannot be forged, and only nginx can reach the API
 
 ## [0.1.0] - 2026-12-13
 
