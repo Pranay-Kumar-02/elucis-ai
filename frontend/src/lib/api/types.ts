@@ -483,14 +483,43 @@ export interface PriorityOut {
   impact: ScoreInputOut;
   confidence: ScoreInputOut;
   effort: ScoreInputOut & { set_at: string | null };
+  /** Effort as Ease, 1 to 10: ICE and Weighted scoring only (IMP-72). */
+  ease: ScoreInputOut | null;
   /** Took over the previous run's matching group: effort, history, roadmap place (IMP-54). */
   carried_over: boolean;
+}
+
+export type ScoringFramework = "rice" | "ice" | "value_effort" | "weighted";
+
+/** Weighted scoring weights, 0 to 10 each (IMP-72). */
+export interface ScoringWeights {
+  reach: number;
+  impact: number;
+  confidence: number;
+  ease: number;
+}
+
+export interface ScoringOut {
+  framework: ScoringFramework;
+  name: string;
+  formula: string;
+  weights: ScoringWeights | null;
+  /** 0 while the workspace uses the default (RICE). */
+  version: number;
+  changed_at: string | null;
+}
+
+export interface ScoringIn {
+  framework: ScoringFramework;
+  weights?: ScoringWeights;
 }
 
 export interface PrioritiesOut {
   run_id: string | null;
   run_finished_at: string | null;
   default_effort_weeks: number;
+  /** The framework that ranked these items (IMP-72). */
+  scoring: ScoringOut;
   items: PriorityOut[];
 }
 

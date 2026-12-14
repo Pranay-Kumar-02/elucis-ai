@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/endpoints";
-import type { PrioritiesOut, PriorityKind } from "@/lib/api/types";
+import type { PrioritiesOut, PriorityKind, ScoringIn } from "@/lib/api/types";
 
 export const prioritiesKeys = {
   list: (ws: string) => ["priorities", ws] as const,
@@ -34,6 +34,20 @@ export function useSetEffort(ws: string) {
     mutationFn: async (input: { kind: PriorityKind; id: string; weeks: number | null }) => {
       const before = client.getQueryData<PrioritiesOut>(key);
       await api.setEffort(ws, input.kind, input.id, input.weeks);
+      await client.invalidateQueries({ queryKey: key });
+      return movement(before, client.getQueryData<PrioritiesOut>(key));
+    },
+  });
+}
+
+/** Choose the workspace's framework (Owner); resolves with the items that moved (IMP-72). */
+export function useSetScoring(ws: string) {
+  const client = useQueryClient();
+  const key = prioritiesKeys.list(ws);
+  return useMutation({
+    mutationFn: async (input: ScoringIn) => {
+      const before = client.getQueryData<PrioritiesOut>(key);
+      await api.setScoring(ws, input);
       await client.invalidateQueries({ queryKey: key });
       return movement(before, client.getQueryData<PrioritiesOut>(key));
     },

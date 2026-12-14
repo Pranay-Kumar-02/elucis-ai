@@ -36,6 +36,8 @@ import type {
   RoadmapSummaryOut,
   RequestOut,
   Role,
+  ScoringIn,
+  ScoringOut,
   SourceFileOut,
   SourceInfoOut,
   SourceType,
@@ -237,6 +239,8 @@ export const api = {
       body: { weeks },
       timeoutMs: 60_000,
     }),
+  setScoring: (ws: string, body: ScoringIn) =>
+    apiRequest<ScoringOut>(`/workspaces/${ws}/scoring`, { method: "PUT", body }),
 
   // ---- PRDs (IMP-51)
   startPrd: (ws: string, kind: PriorityKind, id: string) =>

@@ -527,7 +527,7 @@ describe("insights page (UI-11, UI-06)", () => {
     // Decide: the ranked priorities (1 pain point + 1 request group), linked to Priorities.
     expect(within(pipeline).getByText("2 priorities")).toBeInTheDocument();
     expect(
-      within(pipeline).getByRole("link", { name: "Ranked by RICE, with PRDs and a roadmap" }),
+      within(pipeline).getByRole("link", { name: "Ranked and scored, with PRDs and a roadmap" }),
     ).toHaveAttribute("href", "/priorities");
     expect(within(pipeline).queryByText("Coming next")).toBeNull();
     const pains = screen.getByRole("region", { name: "Top pain points" });
