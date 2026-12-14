@@ -10,6 +10,7 @@ from elucis.api.auth import current_principal
 from elucis.api.v1 import health
 from elucis.core.config import Settings
 from elucis.modules.analysis import router as analysis
+from elucis.modules.analytics import router as analytics
 from elucis.modules.assistant import router as assistant
 from elucis.modules.documents import router as documents
 from elucis.modules.feedback import router as feedback
@@ -30,6 +31,7 @@ def build_router(settings: Settings) -> APIRouter:
     router.include_router(identity.auth)
     router.include_router(identity.workspaces)
     router.include_router(imports.router)
+    router.include_router(analytics.router)
     router.include_router(analysis.router)
     router.include_router(insights.router)
     router.include_router(prioritisation.router)

@@ -31,6 +31,9 @@ export const PrdPage = lazy(() =>
 export const PrioritiesPage = lazy(() =>
   import("@/features/priorities/PrioritiesPage").then((m) => ({ default: m.PrioritiesPage })),
 );
+export const MetricsPage = lazy(() =>
+  import("@/features/metrics/MetricsPage").then((m) => ({ default: m.MetricsPage })),
+);
 export const ThemesPage = lazy(() =>
   import("@/features/themes/ThemesPage").then((m) => ({ default: m.ThemesPage })),
 );

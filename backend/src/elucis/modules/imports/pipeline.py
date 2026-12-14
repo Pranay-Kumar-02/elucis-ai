@@ -1,7 +1,8 @@
 """The ``ingest`` job (SVC-03, D06 §2): read the stored file in batches, preprocess valid
 rows (clean, noise, standardise, mask PII, exact duplicates; ``modules.preprocessing``) and
 store them as ``feedback_records``, store rejected rows as ``import_row_errors``, then
-reconcile.
+reconcile. Metric files (IMP-73) store valid rows as ``metric_observations`` instead, with the
+overlap choice made when the import started (``modules.analytics.observations``).
 
 Restartable (DR-39): each batch of 500 rows is one transaction that also saves the cursor,
 so a crash resumes at the last committed batch; inserts are keyed by (import, row, segment),
@@ -31,7 +32,17 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from elucis.core.config import Settings
-from elucis.db.models import FeedbackRecord, ImportJob, ImportRowError, SourceFile, Workspace
+from elucis.db.models import (
+    FeedbackRecord,
+    ImportJob,
+    ImportRowError,
+    SourceFile,
+    Workspace,
+)
+from elucis.db.models import (
+    MetricObservation as StoredObservation,
+)
+from elucis.modules.analytics import observations
 from elucis.modules.imports.service import load_source
 from elucis.modules.ingestion.adapters.base import ColumnMapping, SourceType
 from elucis.modules.ingestion.adapters.file_adapter import FileAdapter
@@ -52,6 +63,7 @@ from elucis.workers.runtime import JobContext
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 500  # D03 SVC-03
+KEPT, REPLACED = "kept_existing", "replaced"  # metric overlap counts, carried in the cursor
 FINAL_STATUSES = frozenset({"completed", "completed_with_errors", "failed", "cancelled"})
 
 
@@ -86,7 +98,8 @@ def run_ingest(ctx: JobContext, settings: Settings) -> str:
         total = adapter.item_count
         while state.position < total:
             _ingest_batch(ctx, batch_ctx, adapter, validator, state, total=total)
-        return _finish(ctx, import_id, received=total, flags=state.flags)
+        metrics = validator.source_type is SourceType.METRICS
+        return _finish(ctx, import_id, received=total, flags=state.flags, metrics=metrics)
     except Exception as exc:
         if ctx.job.attempts >= ctx.job.max_attempts:  # no retry left: say so on the import
             _mark_failed(ctx, import_id, f"Processing stopped: {type(exc).__name__}.")
@@ -157,6 +170,7 @@ def _ingest_batch(
     stop = min(state.position + BATCH_SIZE, total)
     ws, import_id = ctx.job.workspace_id, batch_ctx.import_job_id
     valid: list[NormalizedRecord] = []
+    metrics: list[MetricObservation] = []
     errors: list[dict[str, Any]] = []
     flags: Counter[str] = Counter()
     for batch, _cursor in adapter.fetch_range(state.position, stop):
@@ -167,9 +181,13 @@ def _ingest_batch(
             elif isinstance(result, NormalizedRecord):
                 flags.update(result.flags)
                 valid.append(result)
-            elif isinstance(result, MetricObservation):  # refused by API-15; never reached
-                raise TypeError("metric rows cannot be imported as feedback")
+            elif isinstance(result, MetricObservation):
+                metrics.append(result)
     with ctx.step() as (db, queue):
+        if metrics:
+            overlap = str(ctx.job.payload.get("metric_overlap", "keep"))
+            kept, replaced = observations.write(db, ws, import_id, metrics, overlap)
+            flags.update({KEPT: kept, REPLACED: replaced})
         records, failures = prepare_batch(db, batch_ctx, valid)
         errors += failures
         if records:
@@ -187,9 +205,17 @@ def _ingest_batch(
     state.position, state.flags = next_state.position, next_state.flags
 
 
-def _finish(ctx: JobContext, import_id: uuid.UUID, *, received: int, flags: Counter[str]) -> str:
+def _finish(
+    ctx: JobContext,
+    import_id: uuid.UUID,
+    *,
+    received: int,
+    flags: Counter[str],
+    metrics: bool = False,
+) -> str:
     with ctx.step() as (db, _queue):
-        report = build_report(db, ctx.job.workspace_id, import_id, received, flags)
+        build = build_metrics_report if metrics else build_report
+        report = build(db, ctx.job.workspace_id, import_id, received, flags)
         if report["reconciled"]:
             with_errors = report["rejected"] > 0 or report["failed"] > 0
             status = "completed_with_errors" if with_errors else "completed"
@@ -286,6 +312,51 @@ def build_report(
         "pii_masked": dict(pii),
         "date_range": {"from": _iso(first), "to": _iso(last)},
         "not_checked": ["language"],  # a deferred stage, stated rather than implied
+    }
+
+
+def build_metrics_report(
+    db: Session, ws: uuid.UUID, import_id: uuid.UUID, received: int, flags: Counter[str]
+) -> dict[str, Any]:
+    """The report of a metric import (IMP-73), in the same shape as a feedback import.
+
+    ``imported`` counts the observations this import holds (rows it replaced included);
+    ``kept_existing`` the rows skipped because the workspace kept its stored value.
+    """
+    mo = StoredObservation
+    scope = (mo.workspace_id == ws, mo.import_job_id == import_id)
+    imported = _count(db, select(func.count()).where(*scope))
+    metrics = _count(db, select(func.count(func.distinct(mo.metric_id))).where(*scope))
+    rejected = _count(
+        db,
+        select(func.count()).where(
+            ImportRowError.workspace_id == ws,
+            ImportRowError.import_job_id == import_id,
+            ImportRowError.kind == "rejected",
+        ),
+    )
+    first, last = db.execute(
+        select(func.min(mo.observed_on), func.max(mo.observed_on)).where(*scope)
+    ).one()
+    kept = int(flags.get(KEPT, 0))
+    return {
+        "received": received,
+        "imported": imported,
+        "rejected": rejected,
+        "duplicates": 0,
+        "filtered": {},
+        "failed": 0,
+        "kept_existing": kept,
+        "replaced": int(flags.get(REPLACED, 0)),
+        "metrics": metrics,
+        "reconciled": imported + rejected + kept == received,
+        "flags": {},
+        "pii_masked": {},
+        "date_range": {
+            "from": first.isoformat() if first else None,
+            "to": last.isoformat() if last else None,
+        },
+        "not_checked": [],
     }
 
 

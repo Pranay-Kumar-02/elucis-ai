@@ -136,7 +136,8 @@ class RowValidator:
                 for raw in batch:
                     observed = parse_iso_date(raw.occurred_at_raw or "")
                     if raw.metric_name_raw and observed:
-                        key = (raw.metric_name_raw, observed, raw.dimension_raw or "")
+                        # Metric names match case-insensitively, as stored (D07).
+                        key = (raw.metric_name_raw.lower(), observed, raw.dimension_raw or "")
                         self._first_metric_row.setdefault(key, raw.row_number)
 
     @property
@@ -235,7 +236,9 @@ class RowValidator:
         if value is None:
             return reject("metric_value", "metric_value_invalid", "Value is not a number.")
         dimension = item.dimension_raw or ""
-        first_row = self._first_metric_row.get((item.metric_name_raw, observed_on, dimension))
+        first_row = self._first_metric_row.get(
+            (item.metric_name_raw.lower(), observed_on, dimension)
+        )
         if first_row is not None and first_row != item.row_number:
             return reject(
                 None,

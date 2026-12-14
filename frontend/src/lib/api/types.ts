@@ -114,7 +114,12 @@ export interface ValidationReportOut {
   file: FileInfoOut;
   source_type: SourceType;
   column_mapping: ColumnMapping;
-  date_order: { order: "dmy" | "mdy"; assumed: boolean } | null;
+  date_order: {
+    order: "dmy" | "mdy";
+    assumed: boolean;
+  } | null;
+  /** Metric files: valid rows whose metric, date and dimension already hold a value. */
+  existing_overlap?: number | null;
   summary: {
     received: number;
     valid: number;
@@ -234,6 +239,51 @@ export interface ImportReport {
   date_range: { from: string | null; to: string | null };
   not_checked: string[];
   error?: string;
+  /** Metric imports only (IMP-73). */
+  metrics?: number;
+  kept_existing?: number;
+  replaced?: number;
+}
+
+export type MetricOverlap = "replace" | "keep";
+
+// ---- Product analytics (IMP-73)
+export interface MetricOut {
+  id: string;
+  name: string;
+  unit: string | null;
+  observations: number;
+  /** An empty string means the rows had no dimension. */
+  dimensions: string[];
+  first_on: string | null;
+  last_on: string | null;
+}
+
+export interface ReleaseOut {
+  id: string;
+  version: string;
+  released_on: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface ReleaseIn {
+  version: string;
+  released_on: string;
+  notes?: string | null;
+}
+
+export interface SeriesOut {
+  metric: MetricOut;
+  dates: string[];
+  /** A null value is a gap: no value on a date another dimension has. Never filled in. */
+  series: {
+    dimension: string;
+    points: { date: string; value: number | null }[];
+    missing: number;
+  }[];
+  releases: ReleaseOut[];
+  missing_points: number;
 }
 
 export interface ImportOut {

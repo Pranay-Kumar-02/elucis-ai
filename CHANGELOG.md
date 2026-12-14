@@ -18,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Project roadmap and known limitations pages in the documentation.
 - Docker Compose: the database, migrations, API, worker and web app start with one command;
   Ollama stays on the host
+- Product metrics (Module 3, first part): import a metrics CSV (metric, date, value and an
+  optional dimension such as area). When a file repeats values already stored, you choose to
+  replace or keep them; nothing is overwritten without that choice. A new Metrics page charts
+  each metric by dimension with releases marked; missing values stay missing, shown as a
+  break in the line and "No data" in the table. Editors register releases.
 
 ### Security
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses

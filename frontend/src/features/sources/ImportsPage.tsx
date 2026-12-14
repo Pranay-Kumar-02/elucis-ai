@@ -17,7 +17,7 @@ import { useActiveWorkspace } from "@/features/workspaces/active";
 import { NoWorkspace } from "@/features/workspaces/NoWorkspace";
 import { ApiError } from "@/lib/api/client";
 import type { SourceInput } from "@/lib/api/endpoints";
-import type { ColumnMapping, SourceType } from "@/lib/api/types";
+import type { ColumnMapping, MetricOverlap, SourceType } from "@/lib/api/types";
 
 function ErrorAlert({ error, local }: { error: unknown; local: string | null }) {
   const apiError = error instanceof ApiError ? error : null;
@@ -136,10 +136,10 @@ function ImportFlow({ workspaceId }: { workspaceId: string }) {
     if (!result) return;
     validation.mutate({ fileId: result.id, sourceType, mapping });
   };
-  const begin = () => {
+  const begin = (overlap?: MetricOverlap) => {
     if (!result) return;
     start.mutate(
-      { fileId: result.id, sourceType, mapping, key: importKey },
+      { fileId: result.id, sourceType, mapping, key: importKey, ...(overlap && { overlap }) },
       { onSuccess: (ref) => void navigate(`/imports/${ref.resource_id}`) },
     );
   };
@@ -151,6 +151,10 @@ function ImportFlow({ workspaceId }: { workspaceId: string }) {
   const isMetrics = sourceType === "metrics";
   const valid = validation.data?.summary.valid ?? 0;
   const ready = valid > 0;
+  // Metric rows whose metric, date and dimension already hold a value: the person chooses
+  // replace or keep (FR-ANA-01). Leaving the page is the third choice, cancel.
+  const overlap = isMetrics ? (validation.data?.existing_overlap ?? 0) : 0;
+  const unit = isMetrics ? "row" : "record";
   const step = !result || localError ? 0 : validation.data ? 2 : 1;
 
   return (
@@ -192,21 +196,48 @@ function ImportFlow({ workspaceId }: { workspaceId: string }) {
               report={validation.data}
               action={
                 <>
-                  {isMetrics && (
+                  {!ready && (
                     <span className="text-small text-muted-foreground">
-                      Importing metrics isn't available yet.
+                      No valid {unit}s to import. Fix the file or the column matches.
                     </span>
                   )}
-                  {!isMetrics && !ready && (
-                    <span className="text-small text-muted-foreground">
-                      No valid records to import. Fix the file or the column matches.
-                    </span>
+                  {ready && overlap > 0 ? (
+                    <>
+                      <span className="text-small text-muted-foreground">
+                        {overlap.toLocaleString()}{" "}
+                        {overlap === 1 ? "row repeats a value" : "rows repeat values"} already
+                        stored for the same metric, date and dimension.
+                      </span>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          begin("keep");
+                        }}
+                        disabled={start.isPending}
+                      >
+                        Keep stored values
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          begin("replace");
+                        }}
+                        disabled={start.isPending}
+                      >
+                        Replace stored values
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      onClick={() => {
+                        begin();
+                      }}
+                      disabled={!ready || start.isPending}
+                    >
+                      {start.isPending
+                        ? "Starting…"
+                        : `Import ${valid.toLocaleString()} ${unit}${valid === 1 ? "" : "s"}`}
+                    </Button>
                   )}
-                  <Button onClick={begin} disabled={!ready || isMetrics || start.isPending}>
-                    {start.isPending
-                      ? "Starting…"
-                      : `Import ${valid.toLocaleString()} record${valid === 1 ? "" : "s"}`}
-                  </Button>
                 </>
               }
             />

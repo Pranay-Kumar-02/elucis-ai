@@ -23,6 +23,20 @@ Review the suggested column mappings to identify the fields containing customer 
 Check the import report to understand the import results and identify any issues.
 
 Tip: Ensure that your file contains properly organized columns and valid data before importing.
+
+To import product metrics, choose **Product metrics** as the type and upload a CSV with a
+metric name, a date and a value on each row, plus an optional dimension such as the product
+area. If some rows repeat values already stored for the same metric, date and dimension, the
+page asks whether to **replace** or **keep** the stored values; to cancel, leave the page.
+The import report shows received = imported + rejected + kept.
+
+## Metrics
+
+Metrics shows each imported product metric over time, one line per dimension, on one scale
+from zero. A value that is missing for a date stays missing: the line breaks there and the
+table view says "No data"; nothing is estimated. Releases appear as dashed markers at their
+dates. Editors and Owners register a release (version, date, optional notes) in the Releases
+panel; Viewers can read everything.
 ## Dashboard
  The Dashboard provides an overview of the analysis pipeline and helps users understand the progress of their data processing.
 
