@@ -12,4 +12,4 @@ Small, fictional sample files for trying out the app. All data is made up; any n
 2. Go to **Imports** and upload a file.
 3. Check the column suggestions, confirm, and read the import report.
 
-Importing product metrics (source type **Product metrics**) works once product analytics (Module 3) is released. Until then the Imports page checks a metrics file but does not import it.
+To import product metrics, choose the source type **Product metrics** on the Imports page. The `area` column is matched as the dimension. The imported values appear on the Metrics page.

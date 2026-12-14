@@ -116,15 +116,16 @@ flowchart LR
 | | Drag (or use arrows and a lane menu) to reorder; placements kept and marked; each item links to its score, evidence and PRD | ✅ Available |
 | Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
 | | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
+| Metrics | Product metric imports with a replace-or-keep choice for repeated values; charts by dimension with release markers, gaps shown as gaps | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |
 | | Audit log of sign-ins, membership, workspace, import, analysis, effort, label and allow-list changes (no screen yet) | ✅ Available |
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
-| Planned | ICE scoring, AI-suggested impact and effort, decisions | 🗺️ Planned |
-| | User stories, acceptance criteria, approvals and executive summaries | 🗺️ Planned |
+| Planned | AI-suggested impact and effort, decisions | 🗺️ Planned |
+| | Approvals and executive summaries | 🗺️ Planned |
 | | Roadmap dependencies, approval and export; theme merge and split | 🗺️ Planned |
 | | A model for borderline spam (rules only today), language detection and non-English feedback | 🗺️ Planned |
-| | Product metric imports and live connectors (app stores, help desks) | 🗺️ Planned |
+| | Live connectors (app stores, help desks); linking metrics to themes and impact analysis | 🗺️ Planned |
 
 ## What makes it different
 
@@ -529,7 +530,8 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [x] Roadmap proposals from scores and effort, reordered by hand (dependencies and approval planned)
 - [x] Assistant answering from workspace data, with checked citations and refusals
 - [x] Review: human labels kept apart from the model's, versioned, exported as JSON Lines
-- [ ] Product metric imports and release tracking
+- [x] Product metric imports and release tracking
+- [ ] Metrics linked to themes and requests, conflicts and usage in scoring
 
 ## Documentation
 
