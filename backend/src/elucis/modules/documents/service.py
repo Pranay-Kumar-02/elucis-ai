@@ -3,6 +3,8 @@
 Call chain::
 
     start_prd(db, settings, ctx, kind, id)   -> JobRef; the worker writes version 1
+                                                (and the user stories, with stories=True)
+    start_stories(db, settings, ctx, id)     -> JobRef; the worker adds stories as a new version
     list_documents / document_detail         -> the current version with its flags
     save_edit(db, ctx, id, edit)             -> a new version, citations checked again
     export_markdown(db, ctx, id)             -> (filename, Markdown)
@@ -12,7 +14,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -23,6 +25,7 @@ from elucis.db.models import (
     AggregatedRequest,
     Document,
     DocumentVersion,
+    Job,
     Opportunity,
     Theme,
     Workspace,
@@ -37,6 +40,7 @@ from elucis.modules.documents.schemas import (
     EvidenceItemOut,
     IssueOut,
     SectionOut,
+    Story,
 )
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.identity.repository import enqueue_job
@@ -44,9 +48,17 @@ from elucis.modules.identity.schemas import JobRef
 from elucis.modules.prioritisation import service as prioritisation
 from elucis.modules.prioritisation.schemas import Kind
 
+ACTIVE_JOB = ("queued", "running", "retry_wait")
+
 
 def start_prd(
-    db: Session, settings: Settings, ctx: WorkspaceContext, kind: Kind, item_id: uuid.UUID
+    db: Session,
+    settings: Settings,
+    ctx: WorkspaceContext,
+    kind: Kind,
+    item_id: uuid.UUID,
+    *,
+    stories: bool = False,
 ) -> JobRef:
     ws = ctx.workspace_id
     item = prioritisation.find(prioritisation.ranking(db, ws), kind, item_id)
@@ -68,7 +80,7 @@ def start_prd(
         db,
         workspace_id=ws,
         job_type="generate_document",
-        payload={"document_id": str(doc_id)},
+        payload={"document_id": str(doc_id), **({"stories": True} if stories else {})},
         created_by=ctx.principal.user_id,
         idempotency_key=None,
     )
@@ -88,6 +100,58 @@ def start_prd(
     record(
         db,
         action="document.generation_started",
+        workspace_id=ws,
+        actor_user_id=ctx.principal.user_id,
+        target_type="document",
+        target_id=doc_id,
+        details={"job_id": str(job_id)},
+        ip=ctx.principal.ip,
+    )
+    return JobRef(job_id=job_id, resource_id=doc_id)
+
+
+def _stories_job(db: Session, ws: uuid.UUID, doc_id: uuid.UUID) -> str | None:
+    """The status of the latest job asked to write this document's user stories."""
+    return db.execute(
+        select(Job.status)
+        .where(
+            Job.workspace_id == ws,
+            Job.job_type == "generate_document",
+            Job.payload["document_id"].astext == str(doc_id),
+            Job.payload["stories"].astext == "true",
+        )
+        .order_by(Job.created_at.desc(), Job.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+
+
+def start_stories(
+    db: Session, settings: Settings, ctx: WorkspaceContext, doc_id: uuid.UUID
+) -> JobRef:
+    """Write user stories for a finished draft; they are saved as its next version."""
+    ws = ctx.workspace_id
+    doc = _one(db, ws, doc_id)[0]
+    if doc.status != "draft":
+        raise ConflictError(
+            "User stories can be written for a finished draft only.", code="not_editable"
+        )
+    if _stories_job(db, ws, doc_id) in ACTIVE_JOB:
+        raise ConflictError(
+            "User stories for this PRD are already being written.",
+            code="generation_in_progress",
+        )
+    analysis.check_models(settings)
+    job_id = enqueue_job(
+        db,
+        workspace_id=ws,
+        job_type="generate_document",
+        payload={"document_id": str(doc_id), "stories": True},
+        created_by=ctx.principal.user_id,
+        idempotency_key=None,
+    )
+    record(
+        db,
+        action="document.stories_started",
         workspace_id=ws,
         actor_user_id=ctx.principal.user_id,
         target_type="document",
@@ -152,13 +216,23 @@ def _one(db: Session, ws: uuid.UUID, doc_id: uuid.UUID) -> Any:
     return rows[0]
 
 
+def _stories_status(job: str | None) -> Literal["none", "writing", "failed"]:
+    if job in ACTIVE_JOB:
+        return "writing"
+    return "failed" if job in {"failed", "succeeded_with_errors"} else "none"
+
+
 def document_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> DocumentDetailOut:
     row = _one(db, ctx.workspace_id, doc_id)
     version = row[4]
     content = version.content if version else {}
+    job = _stories_job(db, ctx.workspace_id, doc_id)
+    prompts = (version.prompt_versions or {}) if version else {}
     return DocumentDetailOut(
         **_summary(row).model_dump(),
         sections=[SectionOut(**s) for s in content.get("sections", [])],
+        stories=[Story(**s) for s in content.get("stories", [])],
+        stories_status=_stories_status(job),
         issues_list=[IssueOut(**i) for i in content.get("issues", [])],
         evidence=[
             EvidenceItemOut(**p)
@@ -166,7 +240,8 @@ def document_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> Do
         ],
         facts=content.get("facts", []),
         model=(version.model_tags or {}).get("chat") if version else None,
-        prompt_version=(version.prompt_versions or {}).get("CP-06") if version else None,
+        prompt_version=prompts.get("CP-06"),
+        stories_prompt_version=prompts.get("CP-06/stories"),
         change_note=version.change_note if version else None,
     )
 
@@ -195,8 +270,13 @@ def save_edit(
     sections = [
         {"key": s.key, "title": titles[s.key], "markdown": s.markdown} for s in edit.sections
     ]
+    stories = (
+        version.content.get("stories", [])
+        if edit.stories is None
+        else [s.model_dump() for s in edit.stories]
+    )
     codes = [p["code"] for p in version.evidence_pack.get("items", [])]
-    issues = prd.check_sections(sections, codes)
+    issues = prd.check_sections(sections, codes) + prd.check_stories(stories, codes)
     db.add(
         DocumentVersion(
             workspace_id=ws,
@@ -204,6 +284,7 @@ def save_edit(
             version=doc.current_version + 1,
             content={
                 "sections": sections,
+                "stories": stories,
                 "issues": prd.issues_json(issues),
                 "facts": version.content.get("facts", []),
             },
@@ -238,6 +319,7 @@ def export_markdown(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> tu
         [s.model_dump() for s in detail.sections],
         [e.model_dump(mode="json") for e in detail.evidence],
         [i.model_dump() for i in detail.issues_list],
+        [s.model_dump() for s in detail.stories],
     )
     slug = re.sub(r"[^a-z0-9]+", "-", detail.title.lower()).strip("-")[:60] or "prd"
     return f"{slug}.md", text

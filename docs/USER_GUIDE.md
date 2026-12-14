@@ -108,6 +108,8 @@ Read the generated document and review its requirements.
 
 Edit the content to improve clarity and accuracy.
 
+Write user stories for a PRD: each story says who wants what and why, cites the customer records behind it, and has Given/When/Then acceptance criteria. On the Requests page, "PRD with user stories" writes both at once. Stories are edited with the PRD and included in the export.
+
 Export the PRD for further use and sharing.
 
 Tip: Always review and refine an AI-generated PRD before sharing it with your development team.

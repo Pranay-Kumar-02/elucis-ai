@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- User stories for PRDs: "As a …, I want to …, so that I can …" with Given/When/Then
+  acceptance criteria, written by the local model from the PRD's requirements and evidence.
+  Every story cites records of the PRD's evidence and uses no number outside its facts and
+  requirements. Stories are edited with the PRD, versioned and exported with its Markdown; a
+  request group can get a PRD with its stories in one step
 - Prioritisation frameworks per workspace. An Owner chooses RICE (the default), ICE, Value vs
   Effort or weighted scoring with adjustable weights. Scores are recomputed from the same
   evidence inputs. Every score shows its formula worked out, and every change is kept as a

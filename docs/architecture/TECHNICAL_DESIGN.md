@@ -635,7 +635,50 @@ evidence or figures.
 
 - The checks prove that citations exist and numbers are real. They do not prove a statement
   is a fair reading of its record; a person still reviews the draft.
-- Stories and acceptance criteria (CP-07) are not built.
+
+### User stories (CP-06 stories step, IMP-71)
+
+```mermaid
+flowchart LR
+    B["Write user stories (PRD page)<br/>or PRD with user stories (Requests)"] --> J["generate_document job, stories: true"]
+    J --> V["Current version: problem, requirements, facts, the same evidence pack"]
+    V --> M["CP-06/stories (schema-constrained)"]
+    M --> C{"check_stories_output"}
+    C -- fails --> M
+    C -- passes --> S["Next PRD version with the stories"]
+```
+
+1. **Input.** The PRD's problem (markers removed) and requirements, its facts block and the
+   same evidence pack, so a story can only cite records the PRD already cites from.
+2. **Output.** 2 to 6 stories: `as_a`, `i_want` (read after "I want to"), `so_that` (read after
+   "so that I can"), 1 to 3 evidence codes, and 1 to 4 Given/When/Then criteria. The model
+   writes the phrases; the product writes the sentence, removes a repeated "As a" or "I want
+   to", and lowers a capital first letter.
+3. **`check_stories_output` rules**, each broken one fed back for a retry:
+   - every story cites at least one code in the pack, and no unknown code;
+   - **no number** in any story or criterion that is not in the facts or the PRD's
+     requirements (the stories restate requirements such as "24/7").
+4. **Saved as the next version** of the PRD, with the sections unchanged and
+   `content.stories`; `check_stories` adds a flag for a story citing an unknown record or
+   none, on generation and on every edit. Edits send the stories with the sections; leaving
+   them out keeps them. The Markdown export lists them after the sections.
+5. **Status.** `stories_status` comes from the latest job asked to write stories for that
+   PRD: `writing` while it runs, `failed` when the stories still broke the rules (nothing is
+   saved), otherwise `none`. A request group can get a PRD and its stories in one job; a
+   retried job finds the PRD written and goes straight to the stories.
+
+**Why in the version's JSON.** D07's `user_stories` and `acceptance_criteria` tables have no
+place for the cited records, and PRD sections already live in the version (IMP-51). Keeping
+stories there versions them with the PRD and needs no migration. The tables stay unused
+(**proposed** change to D07).
+
+**Measured** ([STORY_QUALITY.md](../evaluation/STORY_QUALITY.md)): stories for 4 of 4 PRDs
+in 10–25 s, every story citing a record, every marker valid, no number outside the facts and
+requirements. Five prompt versions were tried on the same PRDs to get there.
+
+**Limits.** The number rule matches digits, not their meaning, and numbers written as words
+are not checked. Criteria are often generic and are drafts for the team to sharpen. No CP-07
+support check and no approval flow yet.
 
 ---
 
