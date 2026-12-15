@@ -166,9 +166,35 @@ The support signal after the fixes:
 
 **Thin margin.** The milestone support threshold was set on Evaluation's 20 statements: the
 two unsupported ones shared 0 of 5 and 1 of 12 words, every other at least 2 of 16. It is a
-lexical floor, not proof of support, and is applied to milestones only. The same rule would
-flag 1 story statement and 2 report statements on Evaluation; they were not read for this
-pass.
+lexical floor, not proof of support, and is applied to milestones only.
+
+### Stories and reports under the same rule (#78)
+
+The same rule, run over the current outputs on Evaluation, flags 3 of 24 statements: 1 of 13
+user stories and 2 of 11 executive-summary statements. I read each one against its cited
+records:
+
+| Statement | Shared words | Cited records say | Verdict |
+|---|---|---|---|
+| Story: "As a user, I want to view and adjust data sharing preferences for third-party services, so that I can control personal information shared with external services." | 1 of 13 ("information") | the app "tracks and reports much your information"; "the entire internet selling our information for profit"; "tracks what browse through the internet … invasion privacy" | Supported. The need (control over personal information passed to others) is what the records complain about; the rest of the story is the proposed feature, which no record names. |
+| Summary: "Login problems after updates are a significant pain point affecting 17 users, though they rank lower in severity than security issues." | 1 of 14 ("login") | "why cannot login account?!"; "can not logging into account" | Supported by its records. The rest comes from the facts block (theme name, rank 3, 17 records), which the number check covers. "17 users" for 17 records is the wording slip listed under Limits. |
+| Priorities: "Login issues after update is the third priority with a RICE score of 25.5 and low effort (2 person-weeks)." | 1 of 12 ("login") | the same two records | Supported. Everything except "login" is a database fact: rank 3, score 25.5, effort 2. |
+
+All three are supported, so I did not extend the rule to stories and reports. It fails them
+for the same reason each time: the statement's words come mostly from database facts (rank,
+score, effort, theme name) or from the feature a story proposes, and the cited records only
+need to support the customer problem. Applied to these outputs, the rule would have removed
+3 supported statements and caught nothing.
+
+| Measure (Evaluation, 15 Dec) | Before | After |
+|---|---|---|
+| Story and report statements flagged by the rule | 3 of 24, not read | 3 of 24, all read |
+| Flagged statements unsupported by their records | unknown | 0 of 3 |
+| Product rule for stories and reports | numbers and citations | unchanged: a lexical rule would drop supported statements here |
+
+If stories or reports ever need a support check, it should compare only the problem part of
+a statement (a story's "so that", a report's customer claim) with its records, leaving the
+database facts out.
 
 ## Limits
 
