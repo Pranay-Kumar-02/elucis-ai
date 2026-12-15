@@ -1,8 +1,10 @@
 import { AlertTriangle, ArrowLeft, Download, Pencil, Quote } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { CitationChip, PainBadge } from "@/components/evidence/Chips";
+import { PainBadge } from "@/components/evidence/Chips";
+import { sourceNoun } from "@/components/evidence/citations";
+import { SectionBody, Statement } from "@/components/evidence/CitedText";
 import { PullQuote } from "@/components/evidence/PullQuote";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
@@ -18,144 +20,7 @@ import { formatDay, formatWhen } from "@/features/imports/labels";
 import { RecordDrawer } from "@/features/insights/RecordDrawer";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { api } from "@/lib/api/endpoints";
-import type { DocEvidence, DocumentDetailOut } from "@/lib/api/types";
-
-const MARKER = /(\[E\d{1,3}\])/;
-const sourceNoun: Record<string, string> = {
-  review: "Customer review",
-  ticket: "Support ticket",
-  feature_request: "Feature request",
-  transcript: "Call note",
-};
-
-/** Statement text with its evidence markers as chips; a marker naming no record is flagged. */
-function Inline({
-  text,
-  evidence,
-  onOpen,
-}: {
-  text: string;
-  evidence: Map<string, DocEvidence>;
-  onOpen: (recordId: string) => void;
-}) {
-  return (
-    <>
-      {text.split(MARKER).map((part, i) => {
-        const code = /^\[(E\d{1,3})\]$/.exec(part)?.[1];
-        if (!code) return <Fragment key={i}>{part}</Fragment>;
-        const item = evidence.get(code);
-        return item ? (
-          <CitationChip
-            key={i}
-            className="mx-0.5 px-2 py-0 align-baseline text-caption"
-            aria-label={`Open evidence ${code}`}
-            title={`${code}: “${item.text.length > 280 ? `${item.text.slice(0, 280)}…` : item.text}”`}
-            onClick={() => {
-              onOpen(item.record_id);
-            }}
-          >
-            {code}
-          </CitationChip>
-        ) : (
-          <span
-            key={i}
-            className="mx-0.5 rounded-full bg-ember-soft px-2 text-caption font-medium text-ember"
-          >
-            {code} not found
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
-/**
- * One statement with its citation chips and, on request, the cited customer words under it,
- * so a reader can check at a glance that the records say what the statement claims. The
- * citation check proves a record exists, not that it supports the statement (PRD_QUALITY.md).
- */
-function Statement({
-  text,
-  evidence,
-  showAll,
-  onOpen,
-}: {
-  text: string;
-  evidence: Map<string, DocEvidence>;
-  showAll: boolean;
-  onOpen: (recordId: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const cited = [...new Set(Array.from(text.matchAll(/\[(E\d{1,3})\]/g), (m) => m[1] ?? ""))]
-    .map((code) => evidence.get(code))
-    .filter((e): e is DocEvidence => e !== undefined);
-  const shown = cited.length > 0 && (showAll || open);
-  return (
-    <>
-      <Inline text={text} evidence={evidence} onOpen={onOpen} />
-      {cited.length > 0 && !showAll && (
-        <button
-          type="button"
-          aria-expanded={open}
-          className="ml-1.5 rounded align-baseline text-caption font-medium text-lagoon underline-offset-4 hover:underline"
-          onClick={() => {
-            setOpen(!open);
-          }}
-        >
-          {open ? "Hide quotes" : `Quotes (${String(cited.length)})`}
-        </button>
-      )}
-      {shown && (
-        <div className="mt-2 mb-1 space-y-2" role="group" aria-label="Cited quotes">
-          {cited.map((e) => (
-            <PullQuote
-              key={e.code}
-              compact
-              text={e.text}
-              caption={
-                <>
-                  <span className="font-semibold text-ink-2">{e.code}</span> ·{" "}
-                  {sourceNoun[e.source_type] ?? "Customer feedback"}
-                  {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
-                </>
-              }
-            />
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
-
-/** The small Markdown the drafts use: "- " lines become a list, other lines paragraphs. */
-function SectionBody({ markdown, inline }: { markdown: string; inline: (t: string) => ReactNode }) {
-  const blocks: { list: boolean; lines: string[] }[] = [];
-  for (const raw of markdown.split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    const list = /^[-*] /.test(line);
-    const text = list ? line.slice(2) : line;
-    const last = blocks.at(-1);
-    if (list && last?.list) last.lines.push(text);
-    else blocks.push({ list, lines: [text] });
-  }
-  if (blocks.length === 0) return <p className="text-small text-ink-3">Empty.</p>;
-  return (
-    <div className="space-y-3 text-body text-ink-2">
-      {blocks.map((b, i) =>
-        b.list ? (
-          <ul key={i} className="list-disc space-y-1.5 pl-5 marker:text-ink-3">
-            {b.lines.map((l, j) => (
-              <li key={j}>{inline(l)}</li>
-            ))}
-          </ul>
-        ) : (
-          <div key={i}>{inline(b.lines[0] ?? "")}</div>
-        ),
-      )}
-    </div>
-  );
-}
+import type { DocumentDetailOut } from "@/lib/api/types";
 
 function Editor({ ws, doc, onDone }: { ws: string; doc: DocumentDetailOut; onDone: () => void }) {
   const [title, setTitle] = useState(doc.title);
