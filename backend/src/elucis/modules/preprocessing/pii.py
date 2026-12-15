@@ -3,9 +3,11 @@
 Presidio's analyzer with the small spaCy English model finds e-mail addresses, card
 numbers (Luhn-checked), Aadhaar numbers (checksum-validated) and personal names. Our own
 pattern recognisers add what the built-ins score too low for this product: phone numbers
-(Indian mobiles and international formats) and PAN numbers. A small cue rule masks a
-capitalised name after "my name is", "thanks", "regards" and similar, which the small NER
-model often misses. Every detection becomes a typed placeholder::
+(Indian mobiles, international, US and UK formats, and a 7-digit number after a phone cue)
+and PAN numbers. Small cue rules mask a capitalised name after "my name is", "thanks",
+"regards" and similar, or before "from support", which the small NER model often misses;
+NER names that are emoji or one product word ("Dashboard") are dropped (IMP-77). Every
+detection becomes a typed placeholder::
 
     "Email me at riya@example.com, Riya" -> "Email me at [EMAIL], [NAME]"
 
@@ -48,11 +50,21 @@ PLACEHOLDERS = {
 ENTITIES = [e for e in PLACEHOLDERS if e != "ELUCIS_CUE_NAME"]  # the cue rule runs in our code
 
 # Indian mobile numbers (+91 / 0 prefix optional, 10 digits starting 6-9) and international
-# numbers written with a + country code; US-style (415) 555-0132.
+# numbers written with a + country code; US-style (415) 555-0132, 415-555-0132 and
+# 415 555 0132 (Presidio scores the last two below the threshold); UK numbers with a leading
+# 0 in groups (020 7946 0958, 07700 900123).
 _PHONE_PATTERNS = (
     r"(?<![\w+])(?:\+91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)",
     r"(?<![\w])\+\d{1,3}(?:[\s-]?\d{2,5}){2,4}(?!\d)",
     r"(?<!\w)\(\d{3}\)\s?\d{3}-\d{4}(?!\d)",
+    r"(?<![\w.+-])\d{3}([\s.-])\d{3}\1\d{4}(?![\w-])",
+    r"(?<![\w+])0\d{2,4}[\s-]\d{3,4}[\s-]?\d{3,4}(?![\w-])",
+)
+# A 7-digit local number (555-0132) is too like a build or order number to mask on its own;
+# it is masked only after a phone cue ("call 555-0132", "my number is 555 0132").
+_CUE_PHONE = re.compile(
+    r"\b(?i:call|phone|tel|text|mobile|cell|whatsapp|ring|number)\b[^\d\n]{0,12}?"
+    r"(?<![\d-])(\d{3}[\s-]\d{4})(?![\w-])"
 )
 _PAN = r"\b[A-Z]{3}[ABCFGHLJPT][A-Z]\d{4}[A-Z]\b"  # 4th letter: holder type
 # Cue words are matched in any case; the name itself must be capitalised.
@@ -60,11 +72,24 @@ _CUE_NAME = re.compile(
     r"\b(?i:my name is|thanks|thank you|regards|cheers|sincerely|spoke (?:to|with)|"
     r"agent named|called)\b[,:]?\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)"
 )
+# "Rahul from support": a capitalised word before a support or sales team.
+_FROM_TEAM = re.compile(
+    r"\b([A-Z][a-z]+)\s+from\s+(?i:support|customer (?:service|support|care)|the support team|"
+    r"billing|sales)\b"
+)
 # Capitalised words after a cue that are not names ("Thanks Team", "I am Unable").
 _NOT_NAMES = frozenset(
     {"team", "support", "you", "again", "all", "everyone", "guys", "so", "very", "not", "the",
      "a", "an", "unable", "able", "happy", "sad", "using", "still", "really", "just", "for",
-     "in", "on", "a lot", "your", "app", "and"}
+     "in", "on", "a lot", "your", "app", "and", "someone", "nobody", "anyone", "help",
+     "reply", "response", "email", "message", "call", "nothing", "people", "agents"}
+)  # fmt: skip
+# Product and interface words the NER model tags as a person at the start of a sentence
+# ("Dashboard takes forever"). A workspace's own product names go in its allow-list (F-14).
+_PRODUCT_WORDS = frozenset(
+    {"dashboard", "app", "menu", "settings", "login", "checkout", "cart", "search", "export",
+     "sync", "update", "café", "cafe", "profile", "account", "page", "inbox", "calendar",
+     "notifications", "invoice", "invoices", "billing", "support", "upload", "onboarding"}
 )  # fmt: skip
 
 
@@ -106,7 +131,8 @@ class PiiMasker:
             )
             if r.entity_type in PLACEHOLDERS
         ]
-        spans += _cue_names(text)
+        spans = [s for s in spans if s.label != "NAME" or _could_be_name(text[s.start : s.end])]
+        spans += _cue_names(text) + _cue_phones(text)
         if allow:
             spans = [
                 s
@@ -116,14 +142,24 @@ class PiiMasker:
         return _replace(text, spans)
 
 
+def _could_be_name(found: str) -> bool:
+    """NER names with no letter (emoji) or that are one product word are not names."""
+    return any(c.isalpha() for c in found) and found.strip().casefold() not in _PRODUCT_WORDS
+
+
 def _cue_names(text: str) -> list[_Span]:
     found = []
-    for match in _CUE_NAME.finditer(text):
-        first = match.group(1).split()[0]
-        if first.casefold() in _NOT_NAMES:
-            continue
-        found.append(_Span(match.start(1), match.end(1), "NAME", 0.6))
+    for pattern in (_CUE_NAME, _FROM_TEAM):
+        for match in pattern.finditer(text):
+            first = match.group(1).split()[0]
+            if first.casefold() in _NOT_NAMES:
+                continue
+            found.append(_Span(match.start(1), match.end(1), "NAME", 0.6))
     return found
+
+
+def _cue_phones(text: str) -> list[_Span]:
+    return [_Span(m.start(1), m.end(1), "PHONE", 0.7) for m in _CUE_PHONE.finditer(text)]
 
 
 def _replace(text: str, spans: list[_Span]) -> Masked:

@@ -153,11 +153,26 @@ SEEDED_PII = [
     ("Aadhaar 4991 1866 5246 verification fails", ["ID"]),
     ("Thanks Priya, the export is still slow", ["NAME"]),
     ("John from support was rude to me", ["NAME"]),
+    # QA of v0.2.0: written phone formats Presidio scores below the threshold, and a name
+    # before "from support" that the small NER model does not tag.
+    ("Call me on 415-555-0142 after six", ["PHONE"]),
+    ("My cell is 415 555 0142", ["PHONE"]),
+    ("Contact me at the office or call 555-0142.", ["PHONE"]),
+    ("UK office 020 7946 0958 never picks up", ["PHONE"]),
+    ("Text me on 07700 900123", ["PHONE"]),
+    ("Rahul from support was great", ["NAME"]),
 ]
 CLEAN = [
     "Checkout spins forever after I tap Pay in version 3.2.1",
     "Order 4111 was delayed by 3 days",  # not a card number (fails the Luhn check)
     "Dark mode would be great, thanks team",
+    # QA of v0.2.0: product words and emoji the NER model took for names.
+    "Dashboard takes forever to load after the update.",
+    "Café menu sync is broken again",
+    "Dark mode please!!! 🌙🌙",
+    # Numbers that are not phones: a date, and a 7-digit build number with no phone cue.
+    "Version 2026-12-15 build 123-4567 crashed",
+    "Reply from support took a week",
 ]
 
 
