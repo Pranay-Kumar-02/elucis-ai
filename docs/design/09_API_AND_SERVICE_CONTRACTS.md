@@ -176,6 +176,9 @@ Metric files are imported with API-15 using `source_type: "metrics"`.
 | API-71 | POST, DELETE /workspaces/{ws}/roadmaps/{id}/dependencies | Add or remove a dependency | E | S | {item_id, depends_on_item_id} → RoadmapOut | 200, 422 cycle_detected | roadmap_dependencies | SVC-18 | FR-RMP-04 |
 | API-72 | POST /workspaces/{ws}/roadmaps/{id}/approve | Approve roadmap version | E | S | {version} → ApprovalOut | 200, 409 | approvals | SVC-18 | Design addition (keeps an agreed version; no SRS change needed) |
 | API-73 | GET /workspaces/{ws}/roadmaps/{id}/export | Markdown export | V | S | – → text/markdown | 200 | roadmaps | SVC-18 | A-18 |
+| API-73a (**proposed**, IMP-75) | POST /workspaces/{ws}/roadmaps/{id}/milestones | Suggest milestones (queues `suggest_milestones`) | E | A | – → JobRef | 202, 409 generation_in_progress, 422 nothing_to_group, 503 | roadmap_milestones, jobs | SVC-18 | FR-RMP-01 |
+| API-73b (**proposed**, IMP-75) | GET /workspaces/{ws}/roadmaps/{id}/milestones | Suggestions and decisions, items and effort read live | V | S | – → MilestonesOut {generating, last_run, milestones} | 200, 404 | roadmap_milestones | SVC-18 | FR-RMP-01 |
+| API-73c (**proposed**, IMP-75) | PATCH /workspaces/{ws}/roadmaps/{id}/milestones/{mid} | Accept, dismiss, reopen or edit (title, goal, rationale, items) | E | S | MilestoneIn → MilestoneOut | 200, 404, 409 milestone_superseded, 422 unknown_roadmap_item | roadmap_milestones, audit_logs | SVC-18 | FR-RMP-01 |
 
 ### 3.10 Conversational assistant (Module 9)
 

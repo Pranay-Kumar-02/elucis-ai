@@ -33,6 +33,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Insights lists every linked item under "Feedback and usage". Links follow their item into
   the next analysis. Linking, unlinking and usage-reach changes are recorded in the audit
   log. Database migration 0017.
+- Milestone suggestions on the Roadmap. Items in the same lane that share customer records,
+  depend on each other or share a linked metric are grouped into one release, and the rest by
+  priority within the lane capacity. The local model names each milestone and writes its goal
+  and rationale. Every statement cites customer records, and numbers come only from the
+  database. Each milestone shows its items, total effort and why they were grouped. Editors
+  accept, edit or dismiss suggestions; edits are checked again and every decision is
+  audited. Database migration 0018.
 
 ### Security
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
