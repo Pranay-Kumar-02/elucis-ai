@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -62,6 +62,11 @@ TREND_WORDS = re.compile(
     r"\b(trending|rising|falling|growing|increasing|decreasing|declining|surging|on the rise)\b",
     re.IGNORECASE,
 )
+# The direction each word claims; "trending" names none, so a linked metric never allows it.
+WORD_DIRECTION = {
+    **dict.fromkeys(("rising", "growing", "increasing", "surging", "on the rise"), "up"),
+    **dict.fromkeys(("falling", "decreasing", "declining"), "down"),
+}
 
 
 # ---------------------------------------------------------------- snapshot
@@ -287,7 +292,34 @@ def has_usage(snap: dict[str, Any]) -> bool:
 
 
 def has_trend(snap: dict[str, Any]) -> bool:
-    return any(p["trend"] in {"up", "down"} for p in snap["pain_points"])
+    """Whether the facts state a feedback direction: a dated pain-point trend, or a conflict
+    whose demand is rising (a request group can rise while the workspace has no themes)."""
+    return any(p["trend"] in {"up", "down"} for p in snap["pain_points"]) or any(
+        "rising" in c["demand"] for c in snap["usage"]["conflicts"]
+    )
+
+
+def _metric_words(name: str) -> str:
+    return " ".join(re.sub(r"[_\-]+", " ", name).lower().split())
+
+
+def metric_directions(snap: dict[str, Any]) -> dict[str, str]:
+    """Linked metrics that rise or fall, by name in plain words (``active_users`` → ``active
+    users``). Their direction is a fact even when the feedback records are undated."""
+    return {
+        _metric_words(u["metric"].split(" (")[0]): u["direction"]
+        for u in snap["usage"]["linked"]
+        if u["direction"] in {"up", "down"}
+    }
+
+
+def _unsupported_direction(text: str, moving: Mapping[str, str]) -> bool:
+    """Whether a direction word in ``text`` is not about a named linked metric moving that way."""
+    plain = _metric_words(text)
+    named = {d for name, d in moving.items() if re.search(rf"\b{re.escape(name)}\b", plain)}
+    return any(
+        WORD_DIRECTION.get(m.group(1).lower()) not in named for m in TREND_WORDS.finditer(text)
+    )
 
 
 def check_output(
@@ -297,6 +329,7 @@ def check_output(
     allowed: frozenset[str],
     usage: bool = True,
     trend: bool = True,
+    moving: Mapping[str, str] | None = None,
 ) -> None:
     problems: list[str] = []
     keys = CITED if usage else CITED - {"feedback_usage"}
@@ -313,12 +346,13 @@ def check_output(
                 )
     texts = [c.text for key in keys for c in getattr(out, key)] + list(out.open_questions)
     if not trend:
-        worded = [t for t in texts if TREND_WORDS.search(t)]
+        worded = [t for t in texts if _unsupported_direction(t, moving or {})]
         if worded:
             quoted = "; ".join(f"“{t}”" for t in worded)
             problems.append(
                 f"Facts give no trend (the records are undated), so rewrite without words such "
-                f"as growing, rising or falling: {quoted}"
+                f"as growing, rising or falling, except for a linked metric's own direction: "
+                f"{quoted}"
             )
     invented = sorted(set().union(*(prd._numbers(t) for t in texts)) - allowed)
     if invented:
