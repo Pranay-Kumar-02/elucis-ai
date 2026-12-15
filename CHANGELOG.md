@@ -5,6 +5,87 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+From evidence to plans. PRDs now come with user stories, prioritisation follows the
+framework your team uses, product metrics sit next to the feedback, and the Roadmap and the
+new Reports page turn priorities into milestones and an executive summary. Every generated
+statement still cites customer records, and every number still comes from the database.
+
+### Added
+- User stories for PRDs: "As a …, I want to …, so that I can …" with Given/When/Then
+  acceptance criteria, written by the local model from the PRD's requirements and evidence.
+  Every story cites records of the PRD's evidence and uses no number outside its facts and
+  requirements. Stories are edited with the PRD, versioned and exported with its Markdown; a
+  request group can get a PRD with its stories in one step.
+- Prioritisation frameworks per workspace. An Owner chooses RICE (the default), ICE, Value vs
+  Effort or weighted scoring with adjustable weights. Scores are recomputed from the same
+  evidence inputs. Every score shows its formula worked out, and every change is kept as a
+  version and audited. Database migration 0016.
+- Project roadmap and known limitations pages in the documentation.
+- Docker Compose: the database, migrations, API, worker and web app start with one command;
+  Ollama stays on the host.
+- Sample product analytics data (`samples/product-analytics-sample.csv`) with a README on how
+  to import it.
+- Product metrics (Module 3, first part): import a metrics CSV (metric, date, value and an
+  optional dimension such as area). When a file repeats values already stored, you choose to
+  replace or keep them; nothing is overwritten without that choice. A new Metrics page charts
+  each metric by dimension with releases marked; missing values stay missing, shown as a
+  break in the line and "No data" in the table. Editors register releases.
+- Usage metrics on Priorities and Insights (Module 3, second part). Link an item to a metric
+  and one of its dimensions. The item shows its recent usage as a small trend, and when
+  feedback and usage disagree both signals are shown, never resolved, and Confidence is
+  lowered one level with the reason. An Owner can turn on usage reach: linked items then take
+  the metric's latest value as Reach (off by default; the other items keep counting records).
+  Insights lists every linked item under "Feedback and usage". Links follow their item into
+  the next analysis. Linking, unlinking and usage-reach changes are recorded in the audit
+  log. Database migration 0017.
+- Milestone suggestions on the Roadmap. Items in the same lane that share customer records,
+  depend on each other or share a linked metric are grouped into one release, and the rest by
+  priority within the lane capacity. The local model names each milestone and writes its goal
+  and rationale. Every statement cites customer records, and numbers come only from the
+  database. Each milestone shows its items, total effort and why they were grouped. Editors
+  accept, edit or dismiss suggestions; edits are checked again and every decision is
+  audited. Database migration 0018.
+- Executive summary reports on a new Reports page. One click writes a report of the top pain
+  points and trends, feedback and usage signals, top priorities with their framework, the
+  roadmap and accepted milestones, risks and open questions. Every figure comes from the
+  database and is shown in tables; the local model writes the narrative, every statement
+  cites customer records and no number outside the data is allowed. Export as Markdown, or
+  as PDF through the browser's print dialog.
+- An output-quality evaluation across PRDs, user stories, the Assistant, milestone
+  suggestions and executive summaries (`docs/evaluation/OUTPUT_QUALITY.md`), with a script
+  that flags cited statements sharing no words with their cited records. The story and report
+  statements a word-overlap rule would flag were read against their records and found
+  supported, so that rule applies to milestones only.
+- A support tickets sample file (`samples/support-tickets-sample.jsonl`) for trying the
+  JSON Lines import.
+- A technical report (`docs/TECHNICAL_REPORT.md`): the problem, objectives, architecture, the
+  ten modules, the AI design, data and privacy, evaluation results, testing and CI,
+  limitations and future work, in one document.
+
+### Security
+- Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
+  are trusted from nginx only and cannot be forged, and only nginx can reach the API.
+
+### Fixed
+- The Assistant again answers "How many records were analysed?" instead of refusing it:
+  repeated drafts of the same PRD in its list of workspace items no longer confuse the
+  planner (each PRD title is listed once).
+- The Assistant answers comparisons of two themes with each theme's record count again,
+  instead of "Not enough evidence": a plan that names two or more items now reads each
+  theme's details rather than only searching within it.
+- Milestone suggestions no longer state goals their cited records do not support. A goal
+  or rationale must share enough words with the records it cites; otherwise it is retried
+  and, if it still fails, the milestone keeps its grouping without generated text.
+- User stories no longer read "so that I can to …": a leading "to" in the benefit is
+  dropped when stories are saved.
+- Downgrading the database past migrations 0016 or 0017 now refuses while Value vs Effort
+  or Weighted scoring, metric dimensions or usage reach are in use, instead of dropping that
+  data: row-level security had hidden those rows from the check.
+- CSV imports skip blank lines before the header row, and say how many were skipped,
+  instead of rejecting the file as having an empty header.
+
 ## [0.1.0] - 2026-12-13
 
 The first release. Everything runs on your own machine: PostgreSQL with pgvector for storage,
@@ -43,5 +124,6 @@ and local models through Ollama.
 - Continuous integration pins the pgvector database image to an exact version, after an
   unpinned image moved to a new major version and failed every build
 
-[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.1.0

@@ -1,5 +1,6 @@
 import {
   Bot,
+  Activity,
   Building2,
   ClipboardCheck,
   FileText,
@@ -9,6 +10,7 @@ import {
   Lightbulb,
   ListChecks,
   Map,
+  ScrollText,
   Settings,
   Target,
   type LucideIcon,
@@ -33,9 +35,11 @@ export const mainNav: NavItem[] = [
   { label: "Themes", icon: Layers, to: "/themes" },
   { label: "Requests", icon: ListChecks, to: "/requests" },
   { label: "Review", icon: ClipboardCheck, to: "/review" },
+  { label: "Metrics", icon: Activity, to: "/metrics" },
   { label: "Priorities", icon: Target, to: "/priorities" },
   { label: "PRDs", icon: FileText, to: "/prds" },
   { label: "Roadmap", icon: Map, to: "/roadmap" },
+  { label: "Reports", icon: ScrollText, to: "/reports" },
   { label: "Assistant", icon: Bot, to: "/assistant" },
 ];
 

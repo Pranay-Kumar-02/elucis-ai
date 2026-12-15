@@ -149,14 +149,13 @@ def test_check_reports_on_the_stored_file(team: dict[str, Any]) -> None:
     assert (summary["received"], summary["valid"], summary["rejected"]) == (3, 2, 1)
 
 
-def test_start_import_refuses_bad_mappings_metrics_and_unknown_files(team: dict[str, Any]) -> None:
+def test_start_import_refuses_bad_mappings_and_unknown_files(team: dict[str, Any]) -> None:
     owner, ws = team["owner"], team["ws"]
     file_id = _upload(owner, ws, CSV.encode()).json()["id"]
     bad = _start(owner, ws, file_id, column_mapping={"text": "no such column"})
     assert bad.status_code == 422
-    metrics = _start(owner, ws, file_id, source_type="metrics")
+    metrics = _start(owner, ws, file_id, source_type="metrics")  # no metric columns mapped
     assert metrics.status_code == 422
-    assert metrics.json()["error"]["details"][0]["issue"] == "not_supported_yet"
     assert _start(owner, ws, str(uuid.uuid4())).status_code == 404
     assert _start(team["viewer"], ws, file_id).status_code == 403
 

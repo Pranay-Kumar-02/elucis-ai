@@ -122,6 +122,25 @@ def test_empty_header_row_rejected() -> None:
         parse_file(b",,\na,b,c\n", "h.csv")
 
 
+def test_blank_lines_before_the_header_are_skipped_and_reported() -> None:
+    parsed = parse_file(
+        b"\n  \r\narea,metric,date,value\nLogin,active_users,2026-11-01,1200\n", "b.csv"
+    )
+    assert parsed.columns == ["area", "metric", "date", "value"]
+    assert parsed.rows == [["Login", "active_users", "2026-11-01", "1200"]]
+    assert parsed.row_numbers == [1]
+    assert "2 blank lines before the header were skipped." in parsed.warnings
+
+    one = parse_file(b"\ntext\nhello\n", "one.csv")
+    assert one.rows == [["hello"]]
+    assert "1 blank line before the header was skipped." in one.warnings
+
+
+def test_a_csv_of_blank_lines_only_is_empty() -> None:
+    with pytest.raises(ValidationFailedError, match="The file is empty"):
+        parse_file(b"\n\n  \n", "blank.csv")
+
+
 def test_header_only_csv_warns_no_rows() -> None:
     parsed = parse_file(b"text,id\n", "empty-body.csv")
     assert parsed.rows == []

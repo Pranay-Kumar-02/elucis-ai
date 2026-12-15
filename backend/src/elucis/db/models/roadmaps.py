@@ -3,21 +3,28 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import Boolean, ForeignKeyConstraint, Integer, Numeric, Text, Uuid, text
+from sqlalchemy import Boolean, ForeignKeyConstraint, Index, Integer, Numeric, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import REAL
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.elements import conv
 
 from elucis.db.base import Base
 from elucis.db.models._common import (
+    NOW,
+    Json,
     StdColumns,
+    Timestamp,
+    UuidArray,
     check,
     check_in,
     std_args,
     tenant_fk,
     unique,
+    user_fk,
     workspace_fk,
 )
 
@@ -83,3 +90,38 @@ class RoadmapDependency(Base):
     roadmap_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     item_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
     depends_on_item_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+
+
+class RoadmapMilestone(StdColumns, Base):
+    """A suggested release on one roadmap (IMP-75, proposed; migration 0018)."""
+
+    __tablename__ = "roadmap_milestones"
+    __table_args__ = std_args(
+        "roadmap_milestones",
+        check_in("roadmap_milestones", "lane", "now", "next", "later"),
+        check_in(
+            "roadmap_milestones", "status", "suggested", "accepted", "dismissed", "superseded"
+        ),
+        check("roadmap_milestones", "item_ids", "cardinality(item_ids) >= 1"),
+        tenant_fk("roadmap_milestones", "roadmap_id", "roadmaps", ondelete="CASCADE"),
+        tenant_fk("roadmap_milestones", "job_id", "jobs"),
+        user_fk("roadmap_milestones", "decided_by"),
+        Index("ix_roadmap_milestones_roadmap", "workspace_id", "roadmap_id", "status"),
+    )
+
+    roadmap_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    position: Mapped[int] = mapped_column(Integer)
+    lane: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'suggested'"))
+    item_ids: Mapped[list[uuid.UUID]] = mapped_column(UuidArray)
+    title: Mapped[str] = mapped_column(Text)
+    # goal and rationale (Markdown lines with [E3] markers), reasons, facts, issues, written
+    content: Mapped[dict[str, Any]] = mapped_column(Json)
+    evidence_pack: Mapped[dict[str, Any]] = mapped_column(Json)  # E-code -> record ID
+    prompt_versions: Mapped[dict[str, Any]] = mapped_column(Json)
+    model: Mapped[str | None] = mapped_column(Text)
+    edited: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    updated_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    decided_at: Mapped[datetime | None] = mapped_column(Timestamp)

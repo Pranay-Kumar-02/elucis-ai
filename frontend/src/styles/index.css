@@ -49,6 +49,11 @@
   --success: #18794e;
   --warning: #8a5a0e;
   --track: #e8edec;
+  /* Chart series, fixed order (dataviz validator: light on #ffffff, dark on #121e23). */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
 
   /* shadcn names */
   --background: var(--mist);
@@ -105,6 +110,10 @@
   --success: #45c08a;
   --warning: #e0a94a;
   --track: #1c2b31;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
 
   --primary-foreground: #06252a;
   --destructive: #f07a70;
@@ -206,6 +215,10 @@
   --color-ember-bar: var(--ember-bar);
   --color-ember-soft: var(--ember-soft);
   --color-track: var(--track);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
 }
 
 @layer base {

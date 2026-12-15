@@ -39,6 +39,7 @@ from elucis.db.models import (
 )
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.documents import service as documents
+from elucis.modules.documents.schemas import DocumentOut
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.insights import service as insights
 from elucis.modules.insights import stats
@@ -152,7 +153,8 @@ class GetGroupArgs(_Args):
 
 
 class GetPrioritiesArgs(_Args):
-    """The RICE ranking of pain points and request groups, with each score's inputs."""
+    """The ranking of pain points and request groups by the workspace's framework (RICE by
+    default), with each score's inputs."""
 
     limit: int = Field(default=5, ge=1, le=10)
 
@@ -357,7 +359,7 @@ class Toolbox:
         lines += [f"- {self.item('theme', x.id, x.name)}: {x.name}" for x in themes]
         lines += ["Request groups:"]
         lines += [f"- {self.item('request', x.id, x.title)}: {x.title}" for x in groups]
-        docs = documents.list_documents(db, self.ctx)[:limit]
+        docs = distinct_titles(documents.list_documents(db, self.ctx), limit)
         if docs:
             lines += ["PRDs:"]
             lines += [f"- {self.item('prd', d.id, d.title)}: {d.title}" for d in docs]
@@ -643,6 +645,19 @@ class Toolbox:
             )
         ).all()
         return {r.record_id: (r.id, r.name) for r in rows}
+
+
+def distinct_titles(docs: list[DocumentOut], limit: int) -> list[DocumentOut]:
+    """The first (newest) document of each title, at most ``limit``. Repeated drafts of the
+    same PRD in the plan's index turned plain questions to "unrelated" (#68)."""
+    seen: set[str] = set()
+    out: list[DocumentOut] = []
+    for d in docs:
+        key = d.title.strip().casefold()
+        if key not in seen:
+            seen.add(key)
+            out.append(d)
+    return out[:limit]
 
 
 @dataclass(slots=True)

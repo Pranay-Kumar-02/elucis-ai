@@ -6,6 +6,9 @@
 - [Glossary](docs/GLOSSARY.md): key terms explained
 - [FAQ](docs/FAQ.md): common questions answered
 
+## Have a question?
+Ask questions in [Discussions](https://github.com/Pranay-Kumar-02/elucis-ai/discussions/categories/q-a), in the **Q&A** category.
+
 ## Found a bug or have an idea?
 Open an issue on this repository and choose **Bug report** or **Feature request**.
 

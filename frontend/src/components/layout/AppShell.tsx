@@ -136,7 +136,7 @@ export function AppShell() {
       >
         Skip to main content
       </a>
-      <Sidebar className="sticky top-0 hidden h-svh md:flex" />
+      <Sidebar className="sticky top-0 hidden h-svh md:flex print:hidden" />
       {menuOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
           <Sidebar className="relative z-50 h-full" />
@@ -151,7 +151,7 @@ export function AppShell() {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-mist px-4 md:px-10">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-mist px-4 md:px-10 print:hidden">
           <Button
             variant="ghost"
             size="icon"
@@ -182,11 +182,13 @@ export function AppShell() {
             <UserMenu />
           </div>
         </header>
-        <AiRuntimeBanner />
+        <div className="print:hidden">
+          <AiRuntimeBanner />
+        </div>
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none md:px-10 md:py-10"
+          className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none md:px-10 md:py-10 print:max-w-none print:p-0"
         >
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />

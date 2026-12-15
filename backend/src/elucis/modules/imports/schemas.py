@@ -40,8 +40,16 @@ class CheckIn(BaseModel):
     column_mapping: ColumnMapping | None = None
 
 
+MetricOverlap = Literal["replace", "keep"]
+
+
 class ImportIn(CheckIn):
     source_file_id: uuid.UUID
+    metric_overlap: MetricOverlap | None = Field(
+        default=None,
+        description="Metric files only: replace the stored values or keep them where the file "
+        "repeats a metric, date and dimension. Required when there is any overlap (IMP-73)",
+    )
 
 
 class ImportProgressOut(BaseModel):

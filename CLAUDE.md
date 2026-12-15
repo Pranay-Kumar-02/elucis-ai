@@ -48,27 +48,26 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
 - Release to main: PR `staging` → `main`, with `staging` exactly what is released. After merging, tag `v0.x.0` on `main` and publish the release with that version's `CHANGELOG.md` section as its notes (`gh release create`), then a back-merge PR `main` → `develop`. Release notes live in `CHANGELOG.md` (Keep a Changelog): before the release PR to staging, move `[Unreleased]` under the version heading and add anything missing.
 - Never push directly to `develop`, `staging` or `main`, never force-push, never merge with failing checks. One pull request per logical change.
 
-### First release: paused (owner, 8 Dec 2026)
+**Issues, discussions and credit (owner's instruction, 15 Dec 2026; standing, done genuinely, no padded activity):**
+- Every real feature, bug or docs task gets a GitHub issue with its `area:`/`type:` labels and, when it belongs to one, its milestone (Milestone 4 = milestone 1). The PR body starts with `Closes #N`. `gh pr edit` needs a scope the token lacks: edit PR bodies and milestones through `gh api` (REST).
+- Questions go to GitHub Discussions (Q&A category), not issues.
+- `Co-authored-by` only for a real teammate who genuinely contributed to that change, with their GitHub noreply email. Never Claude or any AI as co-author; the attribution setting stays off (`"attribution": {"commit": "", "pr": ""}` in the user settings).
+- PRs small and logical, but never split work just to raise the PR count.
 
-Where it stopped:
-- **Done:**
-  - `develop` and `staging` created from `main` at `aab0806`;
-  - `develop` made the default branch;
-  - all three branches protected;
-  - squash and rebase merges switched off.
-- **Branches:** `develop` holds PRs #10 (flow docs and folder map), #11 (CI pgvector pin) and #12 (F-18). `staging` and `main` are both still `aab0806`.
-- **Not done:**
-  - no release PR is open;
-  - no tag exists;
-  - no regression or smoke results are recorded. A `90-verify` run on `c7abbac` was stopped by the pause during pytest, after ruff and mypy had passed, so it does not count.
-- **Resume on the then-current `develop`:**
-  1. Full regression plus `90-verify`. If the dev worker is running, it locks `elucis-worker.exe`, so run from a separate worktree with its own `.venv` and a temporary copy of `.env`, deleted afterwards. 90-verify's API uses port 8765.
-  2. The smoke test from CONTRIBUTING "Releases".
-  3. PR `develop` → `staging` with the results.
-  4. PR `staging` → `main`.
-  5. Tag `v0.1.0` (the package version), with its `CHANGELOG.md` section as the release notes. Before step 3, complete `[Unreleased]`: it lacks the Glossary, docs index, SUPPORT.md, FAQ, the docs issue template and the issue config.
-  6. Back-merge PR `main` → `develop`.
-- **Teammates:** their merged commits go out with this release.
+**Authorship and contribution (owner's instruction, 15 Dec 2026; standing):**
+- All commits, PRs, issues, comments, reviews, code comments and docs read as written by me, the repo owner, in a professional first-person style. Never mention Claude, AI or "generated" (as in who wrote them) anywhere in them.
+- Attribution stays off. Never an AI co-author.
+- GitHub achievements only through genuine work: small, logical PRs for real changes (Pull Shark); real issues closed by PRs, including closing genuine duplicates quickly (Quickdraw). Never fake accounts, fake stars, empty PRs or padded activity.
+- A real bug or docs mistake found in a library we use is noted to me, so I can submit a genuine upstream fix.
+
+### Releases
+
+- **v0.1.0, 13 Dec 2026.**
+  - PRs: #30 (release notes), #31 (`develop` → `staging`), #32 (`staging` → `main`) and #33 (back-merge).
+  - Tag `v0.1.0` on `main` (`f5b5199`), GitHub release notes from `CHANGELOG.md`.
+  - Regression on `d3f9eb6`: 90-verify 13 of 13, 707 backend tests, 140 frontend tests. Smoke test on Evaluation: 0 failures (recorded in #31).
+  - Start Ollama before 90-verify: without it, `/health/model-runtime` fails and the live-model tests are skipped.
+- **Next release:** same steps (CONTRIBUTING "Releases"). Before the PR to `staging`, move `[Unreleased]` under the new version.
 
 ## Stack
 
@@ -88,14 +87,45 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 
 ## Layout
 
-- `backend/src/elucis/`: `core/`, `db/` (models, engines, RLS), `ai/` (Ollama and Gemini clients, versioned prompts), `api/v1/`, `workers/` (queue, runtime, handlers), `modules/`: `identity`, `ingestion` (reading, mapping, validation), `imports` (API-14 to 18, ingest job), `preprocessing` (clean, noise, standardise, PII, duplicates), `analysis` (run API, orchestrator `STEPS`: embed, classify, cluster, stats, name, requests), `insights` (SQL statistics, trends, dashboard API), `evaluation` (metrics, split, sweep, synthetic plan), `prioritisation` (RICE rules, ranking, effort, carry-over between runs), `documents` (CP-06 PRD job, citation checks, edit, export), `roadmap` (lanes, moves), `review` (queue, human labels, export), `assistant` (CP-09 plan, tools, checks, SSE routes), `audit`. Error envelope `{error: {code, message, details, request_id}}`; routes under `/api/v1`.
-- `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`, `evaluate_assistant.py` (question set in `scripts/assistant_eval/`). Migrations 0001–0015 in `backend/migrations/`.
-- `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `roadmap` (/roadmap), `review` (/review), `themes` (/themes), `requests` (/requests), `assistant` (/assistant), `dashboard`, `system`.
+- `backend/src/elucis/`: `core/`, `db/` (models, engines, RLS), `ai/` (Ollama and Gemini clients, versioned prompts), `api/v1/`, `workers/` (queue, runtime, handlers), `modules/`: `identity`, `ingestion` (reading, mapping, validation), `imports` (API-14 to 18, ingest job), `preprocessing` (clean, noise, standardise, PII, duplicates), `analysis` (run API, orchestrator `STEPS`: embed, classify, cluster, stats, name, requests), `insights` (SQL statistics, trends, dashboard API), `evaluation` (metrics, split, sweep, synthetic plan), `prioritisation` (RICE rules, ranking, effort, carry-over between runs), `documents` (CP-06 PRD job, citation checks, edit, export), `roadmap` (lanes, moves), `review` (queue, human labels, export), `assistant` (CP-09 plan, tools, checks, SSE routes), `reports` (CP-08 executive summary job, snapshot, export), `audit`. Error envelope `{error: {code, message, details, request_id}}`; routes under `/api/v1`.
+- `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`, `check_stories.py`, `check_milestones.py`, `check_reports.py`, `check_support.py`, `evaluate_assistant.py` (question set in `scripts/assistant_eval/`). Migrations 0001–0018 in `backend/migrations/` (0017 in PR #48, 0018 for milestones).
+- `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `roadmap` (/roadmap), `review` (/review), `themes` (/themes), `requests` (/requests), `assistant` (/assistant), `dashboard`, `reports` (/reports), `system`.
 - `docs/evaluation/` (benchmark, accuracy, tuning), `docs/learning/CODE_WALKTHROUGH.md`. `database/`, `scripts/windows/`.
 
-## Status (6 Dec 2026)
+## Status (15 Dec 2026)
 
-Verified on 6 Dec 2026 from `C:\dev\elucis-ai`: 684 backend tests, 136 frontend tests, `pnpm verify` and `90-verify.ps1` passing. Milestone 2 (28 Nov) built accounts and workspaces, stored imports, preprocessing with PII masking, analysis runs (embeddings, CP-02, HDBSCAN themes, CP-03 names with checked citations, CP-04 request groups, statistics, trends), the Insights dashboard, the model benchmark, Zenodo accuracy (issue F1 0.89, request F1 0.86), the optional Gemini backup and the EXP-06 tuning tools.
+**Milestone 4 in progress (owner's brief, 15 Dec).** Three items, each its own branch and PR into `develop`: (1) milestone suggestions on the Roadmap, (2) executive summary and strategy report (Reports page, Markdown and PDF export), (3) after both merge, an output-quality pass across PRDs, stories, Assistant, milestones and reports in `docs/evaluation/OUTPUT_QUALITY.md`.
+- **Item 1, milestones (IMP-75, migration 0018, CP-11 1.3.0):** approved by the owner on 15 Dec and merged (#51, closes #57). MILESTONE_QUALITY.md on Evaluation: 5 of 5 written, 59 of 59 markers valid, 28 of 28 cited records real, 0 invented numbers. `elucis_dev` is at 0018.
+- **Item 2, executive summary and Reports (IMP-76, CP-08 1.1.0, no migration):** approved by the owner on 15 Dec and merged (#53, closes #58). `/reports` routes (proposed D09 API-59a-d), Reports page and reader, Markdown export, PDF via the browser's print dialog (no new dependency). REPORT_QUALITY.md on Evaluation: 3 of 3 written, 72 of 72 markers valid, 24 of 24 cited records real, 0 invented numbers, figures equal to the database. CP-08 1.0.0 failed on Evaluation (uncited roadmap/risk statements, "growing" without dates), hence 1.1.0.
+- **Item 3, output quality (#59, merged #71):** OUTPUT_QUALITY.md on Evaluation, 15 Dec. First pass: every citation real, 0 invented numbers; Assistant 23 of 25; 2 unsupported milestone statements; 4 of 13 stories "so that I can to". Fixed the same day, one PR each: #68 (PR #72, plan index lists each PRD title once), #69 (PR #73, a plan naming 2+ items reads each theme), #67 (PR #74, milestone support rule: 1+ shared content word and 1 in 10, retried, else grouping only; recorded in IMP-75), #70 (stories drop a leading "to"). After: Assistant 25 of 25, TurboTax 9 of 10 (TA1 as on 6 Dec), 0 unsupported milestone statements (4 of 5 written), 0 of 13 stories with "can to". F-19 fixed and merged (#66).
+- F-19 (resolved, #56, PR #66): the downgrade guards of 0016 and 0017 now lift forced RLS for their check, like 0018.
+
+**Milestone 3 done and approved by the owner (14 Dec).**
+
+The last verified run was 90-verify on 15 Dec for the #70 fix: 13 of 13 checks, 804 backend tests and 162 frontend tests. `develop` holds everything since v0.1.0.
+
+- **User stories** (IMP-71, PR #36). CP-06/stories 1.5.0 runs in the `generate_document` job. Every story cites records of the PRD's evidence and uses no invented numbers. Stories are stored in `document_versions.content`, edited with the PRD and exported with its Markdown. STORY_QUALITY.md: 4 of 4 PRDs, 39 of 39 markers valid.
+- **Configurable scoring** (IMP-72, PR #39, migration 0016). An Owner chooses RICE (default), ICE, Value vs Effort or Weighted. All four use the same inputs. Choices are versions in `scoring_configs` and are audited as `scoring.changed`.
+- IMP-71 and IMP-72 were **accepted** by the owner on 14 Dec, including the parts proposed for D03, D04, D07 and D09.
+- **Module 3, product analytics** (SRS §3.3), in two PRs. Sample and test data: `samples/product-analytics-sample.csv` (#37).
+  - **Part 1, merged (#47, IMP-73).** Metric imports: the replace/keep choice on overlap (409 `metric_overlap`), report received = imported + rejected + kept; `/metrics` series with null gaps (never filled in); releases; the Metrics page. No migration.
+  - **Part 2, merged (#48, IMP-74, migration 0017), accepted by the owner on 15 Dec** with its proposed D07/D09 parts. Metric links by dimension, SVC-13 conflicts (both signals shown, Confidence lowered one level), optional usage reach (off by default), Usage metrics on Priorities, "Feedback and usage" on Insights, links carried between runs. Not built: suggested links (FR-ANA-06), release before/after.
+- Owner decisions, 14 Dec: #46 (CSV blank lines before the header are skipped) then #37 and #38 merged as is, teammate branches kept; #45 samples README follow-up; #4 Docker Compose approved and merged.
+
+**PRs and branches (audit, 14 Dec).**
+- PRs #1 to #48. #1 to #8 targeted `main` (before the branch flow); from #9 on they target `develop`, except the release PRs #31 (`staging`), #32 (`main`) and #33 (back-merge to `develop`).
+- Open: none of ours.
+- Teammates (three accounts):
+  - Every teammate PR branch is kept.
+  - Every merged teammate commit is on `develop` and linked to its GitHub account.
+  - `docs/feature-request-template-1` has no PR; its file already matches `develop`.
+- Branches:
+  - `main` = tag `v0.1.0` (`f5b5199`), with the same tree as `staging`.
+  - `develop` contains `main` and everything since.
+- Two early local commit identities are not linked to an account. History is not rewritten.
+
+**Earlier status (6 Dec 2026).** 
+Verified then: 684 backend tests, 136 frontend tests, `pnpm verify` and `90-verify.ps1` passing. Milestone 2 (28 Nov) built accounts and workspaces, stored imports, preprocessing with PII masking, analysis runs (embeddings, CP-02, HDBSCAN themes, CP-03 names with checked citations, CP-04 request groups, statistics, trends), the Insights dashboard, the model benchmark, Zenodo accuracy (issue F1 0.89, request F1 0.86), the optional Gemini backup and the EXP-06 tuning tools.
 
 Added since (owner's phased brief, 4 Dec):
 - **Phase 0, data and speed.** JSON Lines import (IMP-47). Synthetic Brindlewick dataset, 10,000 + 600 records with exact ground truth, labelled synthetic everywhere (IMP-48; SYNTHETIC_ACCURACY.md). Concurrent model calls `ANALYSIS_CONCURRENCY` (IMP-49, default 4 since 5 Dec; needs `OLLAMA_NUM_PARALLEL=4`). At 4: 10,000 records take 54.9 min instead of 154.8, and Evaluation takes 8.4 min instead of 16-20; Zenodo F1 is unchanged (PERFORMANCE.md). Compact CP-02 output was tried and dropped. Flash attention (54.8 against 54.9 min at 10,000 records) and other embedding batch sizes (16 to 64 equal, 128 crashes) were measured on 5 Dec and not adopted.
@@ -112,7 +142,7 @@ Added since (owner's phased brief, 4 Dec):
 - **Workflow, 7 Dec.** GitHub Actions CI (Backend, Frontend; `ollama` tests local only), PR template, CONTRIBUTING.md, labels; `main` protected (PR and both checks required, no force-push or deletion, admins included). PR #1.
 - Navigation: "Opportunities" is now Priorities (`/priorities`), "Documents" is now PRDs (`/prds`).
 
-Decisions (details in FOUNDATION_NOTES; **proposed** = needs design sign-off). Since Milestone 2: IMP-44 theme segmentation switch (off), IMP-45 Evidence Room design, IMP-46 cited phrases (CP-03 1.1.0), IMP-47 to IMP-54 above, all **accepted** by the owner on 5 Dec; IMP-55 accepted (off by default) and IMP-56 adopted; IMP-57 implemented (its API fields **proposed** for D09); IMP-58 not adopted; IMP-59, IMP-61 and IMP-62 implemented, their schema and API additions **proposed** for D07/D09; IMP-60 **withdrawn** by the owner on 7 Dec (migration 0015). IMP-63 exact vector search, HNSW index dropped: **accepted** by the owner on 6 Dec (D05/D07). IMP-64 the Assistant (ADR-17 changed to stream checked statements; flat plan schema, similarity floor, routes and event fields for D04/D09), IMP-65 `chat_messages.answer` (D07) and IMP-66 the assistant evaluation set: all **accepted** by the owner on 6 Dec. IMP-68 evidence cut-off (question gate, CP-09 relevance call, planner fallback, D04): **accepted** by the owner on 7 Dec. IMP-67 spam and AI-instruction rules: implemented; injection signal, Review list route and the unmodelled 0.4-0.8 band **proposed** for D06/D09. Milestone 2:
+Decisions (details in FOUNDATION_NOTES; **proposed** = needs design sign-off). Since Milestone 2: IMP-44 theme segmentation switch (off), IMP-45 Evidence Room design, IMP-46 cited phrases (CP-03 1.1.0), IMP-47 to IMP-54 above, all **accepted** by the owner on 5 Dec; IMP-55 accepted (off by default) and IMP-56 adopted; IMP-57 implemented (its API fields **proposed** for D09); IMP-58 not adopted; IMP-59, IMP-61 and IMP-62 implemented, their schema and API additions **proposed** for D07/D09; IMP-60 **withdrawn** by the owner on 7 Dec (migration 0015). IMP-63 exact vector search, HNSW index dropped: **accepted** by the owner on 6 Dec (D05/D07). IMP-64 the Assistant (ADR-17 changed to stream checked statements; flat plan schema, similarity floor, routes and event fields for D04/D09), IMP-65 `chat_messages.answer` (D07) and IMP-66 the assistant evaluation set: all **accepted** by the owner on 6 Dec. IMP-68 evidence cut-off (question gate, CP-09 relevance call, planner fallback, D04): **accepted** by the owner on 7 Dec. IMP-71 user stories and IMP-72 scoring frameworks: **accepted** by the owner on 14 Dec. IMP-73 metric imports implemented (API additions **proposed** for D09); IMP-74 metric links, conflicts and usage reach: **accepted** by the owner on 15 Dec. IMP-67 spam and AI-instruction rules: implemented; injection signal, Review list route and the unmodelled 0.4-0.8 band **proposed** for D06/D09. Milestone 2:
 - IMP-30 stored imports: files under `data/uploads/<ws>/<uuid>`, DR-10 as a warning, file-check endpoint (**proposed**), metrics import refused for now.
 - IMP-31 preprocessing stored in final state; Presidio + spaCy with own phone/PAN/name-cue recognisers; fail closed.
 - IMP-32 analysis runs as a fixed list of restartable steps; `/analysis` status endpoint (**proposed**).
@@ -138,15 +168,17 @@ Open findings:
 - F-18 (resolved, PR #11) the unpinned CI image `pgvector/pgvector:pg18` moved to pgvector 1.0.0 and failed every build; CI uses `0.8.7-pg18`. Rule: pin every container image to an exact tag.
 - Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
 
-Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07, CP-08 and CP-10 (summaries) and their screens; roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, metric imports, a second local fallback model.
+Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07 and CP-10 and their screens (CP-08 summaries built in IMP-76, without editing or approval); roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Module 3 is merged (#47, #48).
 
-This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until the owner confirms); PostgreSQL 18.7 + pgvector 0.8.7 in WSL Ubuntu 24.04 (`dev-db.ps1 start`), `elucis_dev` at migration 0015, `elucis_test`; Ollama 0.40.4 with `qwen3:4b`, `qwen3:4b-instruct`, `qwen3-embedding:0.6b`; Node 22.23.5; power mode Best performance; user env `OLLAMA_NUM_PARALLEL=4`. `GEMINI_API_KEY` not set yet.
+This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until the owner confirms); PostgreSQL 18.7 + pgvector 0.8.7 in WSL Ubuntu 24.04 (`dev-db.ps1 start`), `elucis_dev` at migration 0018, `elucis_test`; Ollama 0.40.4 with `qwen3:4b`, `qwen3:4b-instruct`, `qwen3-embedding:0.6b`; Node 22.23.5; power mode Best performance; user env `OLLAMA_NUM_PARALLEL=4`. `GEMINI_API_KEY` not set yet.
 
 ## Next tasks, in order
 
-1. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
-2. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
-3. Language detection (deferred); roadmap dependencies (API-71) if wanted.
+1. Milestone 4 is complete once #70's PR merges; then the next release (step 2).
+2. Next release (CONTRIBUTING "Releases"): move `[Unreleased]` under the new version first.
+3. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
+4. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
+5. Language detection (deferred); roadmap dependencies (API-71) if wanted.
 
 Decided follow-ups: when building SVC-14, measure keyword-search latency on realistic volume; if it misses the NFR target, add a SECURITY DEFINER search function with leak tests (F-06). Before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
 
