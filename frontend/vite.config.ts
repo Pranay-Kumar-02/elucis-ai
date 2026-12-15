@@ -23,7 +23,8 @@ export default defineConfig(({ mode }) => {
       proxy: { "/api": { target: apiTarget, changeOrigin: false } },
     },
     preview: { host: "127.0.0.1", port: 4173, strictPort: true },
-    build: { sourcemap: true, target: "es2022" },
+    // No source maps in the production build: they would ship the full source to browsers.
+    build: { sourcemap: false, target: "es2022" },
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
