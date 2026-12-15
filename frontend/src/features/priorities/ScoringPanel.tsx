@@ -29,6 +29,12 @@ const WEIGHT_LABELS: Record<(typeof WEIGHT_NAMES)[number], string> = {
   ease: "Ease weight",
 };
 
+/** Whether one weight on its own is not a number from 0 to 10 (only that field is marked). */
+function weightBad(text: string | undefined): boolean {
+  const v = Number(text);
+  return text?.trim() === "" || Number.isNaN(v) || v < 0 || v > 10;
+}
+
 function weightsProblem(texts: Record<string, string>): string | null {
   const values = WEIGHT_NAMES.map((k) => Number(texts[k]));
   if (WEIGHT_NAMES.some((k) => texts[k]?.trim() === "") || values.some((v) => Number.isNaN(v))) {
@@ -38,6 +44,9 @@ function weightsProblem(texts: Record<string, string>): string | null {
   if (values.every((v) => v === 0)) return "At least one weight must be above 0.";
   return null;
 }
+
+const allZero = (texts: Record<string, string>) =>
+  WEIGHT_NAMES.every((k) => Number(texts[k]) === 0);
 
 function ScoringForm({
   ws,
@@ -138,7 +147,9 @@ function ScoringForm({
                   min="0"
                   max="10"
                   value={texts[k]}
-                  aria-invalid={problem ? true : undefined}
+                  aria-invalid={
+                    problem && (weightBad(texts[k]) || allZero(texts)) ? true : undefined
+                  }
                   aria-describedby={problem ? `${id}-problem` : undefined}
                   onChange={(e) => {
                     setTexts((t) => ({ ...t, [k]: e.target.value }));

@@ -473,7 +473,11 @@ function ReviewDetail({
           </Badge>
         )}
       </div>
-      <blockquote className="rounded-lg bg-mist/60 p-4 font-serif text-body whitespace-pre-wrap">
+      <blockquote
+        className="max-h-80 overflow-auto rounded-lg bg-mist/60 p-4 font-serif text-body whitespace-pre-wrap"
+        tabIndex={0}
+        aria-label="Feedback text"
+      >
         {detail.text}
       </blockquote>
 

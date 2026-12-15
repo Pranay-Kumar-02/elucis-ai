@@ -255,6 +255,14 @@ describe("priorities page (IMP-50)", () => {
     }
     await userEvent.click(within(panel).getByRole("button", { name: "Save framework" }));
     expect(within(panel).getByText("At least one weight must be above 0.")).toBeVisible();
+    // One weight out of range marks only that field.
+    await userEvent.clear(within(panel).getByLabelText("Reach weight"));
+    await userEvent.type(within(panel).getByLabelText("Reach weight"), "11");
+    await userEvent.type(within(panel).getByLabelText("Impact weight"), "1");
+    await userEvent.click(within(panel).getByRole("button", { name: "Save framework" }));
+    expect(within(panel).getByText("Each weight is between 0 and 10.")).toBeVisible();
+    expect(within(panel).getByLabelText("Reach weight")).toHaveAttribute("aria-invalid", "true");
+    expect(within(panel).getByLabelText("Impact weight")).not.toHaveAttribute("aria-invalid");
 
     for (const [name, value] of [
       ["Reach weight", "1"],

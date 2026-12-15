@@ -68,7 +68,9 @@ function RequestRow({
           </span>
           {identities && request.unknown_identity_records > 0 && (
             <span className="text-small text-ink-3">
-              {percent(request.identity_coverage)} identified
+              {request.identity_coverage === 0
+                ? "no customer IDs"
+                : `${percent(request.identity_coverage)} identified`}
             </span>
           )}
         </span>
