@@ -22,6 +22,9 @@ import type {
   MetricLinkIn,
   MetricLinkOut,
   MetricOut,
+  MilestoneIn,
+  MilestoneOut,
+  MilestonesOut,
   MetricOverlap,
   ModelRuntimeHealthOut,
   Page,
@@ -320,6 +323,23 @@ export const api = {
     body: { lane: RoadmapLane; position: number },
   ) =>
     apiRequest<RoadmapOut>(`/workspaces/${ws}/roadmaps/${id}/items/${itemId}`, {
+      method: "PATCH",
+      body,
+      timeoutMs: 60_000,
+    }),
+
+  milestones: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<MilestonesOut>(`/workspaces/${ws}/roadmaps/${id}/milestones`, {
+      ...(signal && { signal }),
+      timeoutMs: 60_000,
+    }),
+  suggestMilestones: (ws: string, id: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/roadmaps/${id}/milestones`, {
+      method: "POST",
+      timeoutMs: 30_000,
+    }),
+  updateMilestone: (ws: string, id: string, milestoneId: string, body: MilestoneIn) =>
+    apiRequest<MilestoneOut>(`/workspaces/${ws}/roadmaps/${id}/milestones/${milestoneId}`, {
       method: "PATCH",
       body,
       timeoutMs: 60_000,

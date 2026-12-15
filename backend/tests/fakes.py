@@ -17,7 +17,7 @@ import numpy as np
 from pydantic import BaseModel
 
 from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
-from elucis.ai.prompts import Cp03Out, Cp04Out, Cp06Out, Cp06StoriesOut
+from elucis.ai.prompts import Cp03Out, Cp04Out, Cp06Out, Cp06StoriesOut, Cp11Out
 from elucis.core.errors import ModelUnavailableError
 
 STATS = CallStats("fake", 3, 4, None, 1.0, 2.0, 3.0)
@@ -60,7 +60,7 @@ class FakeGateway:
     ``bad_cp02_batches``: CP-02 replies to multi-record batches with a key missing;
     ``bad_cp03``: CP-03 always cites an unknown ID; ``bad_cp04``: CP-04 never answers validly;
     ``bad_cp06``: CP-06 always cites an unknown ID; ``bad_stories``: the CP-06 stories step
-    always invents a number."""
+    always invents a number; ``bad_cp11``: CP-11 always cites an unknown ID."""
 
     def __init__(
         self,
@@ -72,12 +72,14 @@ class FakeGateway:
         bad_cp04: bool = False,
         bad_cp06: bool = False,
         bad_stories: bool = False,
+        bad_cp11: bool = False,
     ) -> None:
         self.bad, self.down = bad, down
         self.bad_cp02_batches, self.bad_cp03 = bad_cp02_batches, bad_cp03
         self.bad_cp04 = bad_cp04
         self.bad_cp06 = bad_cp06
         self.bad_stories = bad_stories
+        self.bad_cp11 = bad_cp11
         self.calls = 0  # embedding calls
         self.chat_calls: list[str] = []  # schema names, in order
 
@@ -89,7 +91,7 @@ class FakeGateway:
             raise InvalidModelOutputError("bad input")
         return EmbedResult(vectors=[fake_vector(t) for t in texts], stats=STATS)
 
-    def chat_json(
+    def chat_json(  # noqa: PLR0911 - one reply per call point
         self, messages: list[dict[str, str]], schema: type[BaseModel], **_: Any
     ) -> tuple[BaseModel, CallStats]:
         self.chat_calls.append(schema.__name__)
@@ -170,6 +172,17 @@ class FakeGateway:
                 "evidence": ids[-1:],
             }
             return Cp06StoriesOut.model_validate({"stories": [story, other]}), STATS
+        if schema is Cp11Out:
+            ids = [k for k, _ in found] or ["E1"]
+            cite = ["E99"] if self.bad_cp11 else ids[:1]
+            out11 = {
+                "title": "Reliable everyday use",
+                "goal": [{"text": "Customers finish their work without errors.", "evidence": cite}],
+                "rationale": [
+                    {"text": "Customers report these problems together.", "evidence": ids[-1:]}
+                ],
+            }
+            return Cp11Out.model_validate(out11), STATS
         raise AssertionError(f"unexpected schema {schema.__name__}")
 
     def close(self) -> None:

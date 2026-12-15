@@ -729,6 +729,29 @@ same thing".
 - Merges and splits between runs carry over only to the best single match.
 - Roadmap dependencies, approval and export are not built.
 
+### Milestone suggestions (IMP-75)
+
+Code: [`elucis/modules/roadmap/milestones.py`](../../backend/src/elucis/modules/roadmap/milestones.py).
+
+The product decides the groups and the model only words them, so a grouping can always be
+explained without the model.
+
+- **Links inside one lane:** a dependency, at least 2 shared customer records that are also
+  10% of the smaller item, or the same linked metric and dimension. Linked items (connected
+  components) form one milestone.
+- **The rest** of the lane is grouped in rank order up to the lane capacity. A dependency on
+  an item planned for a later lane is shown as a risk. Items in accepted milestones are left
+  out of new runs.
+- **Text:** the `suggest_milestones` job sends CP-11 the items, reasons, facts read from the
+  database and up to 9 masked evidence records. Every goal and rationale statement must cite
+  a given record and use only numbers from the facts and reasons; a broken rule is retried
+  with the reason. Text that still fails is not stored; the milestone keeps its computed
+  reasons and a fallback title.
+- **Decisions:** accept, dismiss, reopen or edit; edits are checked again like PRD edits. A
+  new run marks open suggestions superseded. Effort totals are read live.
+
+Measured on Evaluation: [MILESTONE_QUALITY.md](../evaluation/MILESTONE_QUALITY.md).
+
 ---
 
 ## 15. The Assistant: a bounded agent (CP-09)

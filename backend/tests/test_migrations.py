@@ -63,7 +63,7 @@ def _version(engine: Engine, schema: str) -> str:
 
 
 def test_d07_defines_55_tables() -> None:
-    assert len(d07_table_names()) == 55  # human_labels added (proposed, IMP-59)
+    assert len(d07_table_names()) == 56  # human_labels (IMP-59), roadmap_milestones (IMP-75)
 
 
 def test_upgrade_head_is_idempotent_and_creates_the_d07_tables(
@@ -72,7 +72,7 @@ def test_upgrade_head_is_idempotent_and_creates_the_d07_tables(
     schema, engine = scratch_schema
     upgrade_schema(database_url, schema)
     upgrade_schema(database_url, schema)  # second run is a no-op
-    assert _version(engine, schema) == "0017"
+    assert _version(engine, schema) == "0018"
     assert _tables(engine, schema) == d07_table_names()
     with engine.connect() as conn:
         ext = conn.execute(text("SELECT extversion FROM pg_extension WHERE extname='vector'"))
@@ -84,7 +84,7 @@ def test_upgrade_downgrade_upgrade_is_clean(
 ) -> None:
     schema, engine = scratch_schema
     upgrade_schema(database_url, schema)
-    assert len(_tables(engine, schema)) == 55
+    assert len(_tables(engine, schema)) == 56
 
     monkeypatch.setenv("DATABASE_MIGRATION_URL", schema_url(database_url, schema))
     get_settings.cache_clear()
@@ -107,3 +107,42 @@ def test_upgrade_downgrade_upgrade_is_clean(
     monkeypatch.delenv("DATABASE_MIGRATION_URL")
     upgrade_schema(database_url, schema)
     assert _tables(engine, schema) == d07_table_names()
+
+
+def test_the_milestones_downgrade_refuses_while_milestone_work_exists(
+    database_url: str, scratch_schema: tuple[str, Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Row-level security is forced, so the guard must see rows without a workspace set."""
+    schema, engine = scratch_schema
+    upgrade_schema(database_url, schema)
+    with engine.begin() as conn:
+        conn.execute(text(f'SET LOCAL search_path TO "{schema}"'))
+        user = conn.execute(
+            text(
+                "INSERT INTO users (email, password_hash) VALUES ('m@example.test', 'x')"
+                " RETURNING id"
+            )
+        ).scalar_one()
+        ws = conn.execute(
+            text(
+                "INSERT INTO workspaces (name, customer_key_secret, created_by)"
+                " VALUES ('W', '\\x00', :u) RETURNING id"
+            ),
+            {"u": user},
+        ).scalar_one()
+        conn.execute(text("SELECT set_config('app.workspace_id', :w, true)"), {"w": str(ws)})
+        conn.execute(
+            text(
+                "INSERT INTO jobs (workspace_id, job_type, payload)"
+                " VALUES (:w, 'suggest_milestones', '{}')"
+            ),
+            {"w": ws},
+        )
+    monkeypatch.setenv("DATABASE_MIGRATION_URL", schema_url(database_url, schema))
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(Exception, match="suggest_milestones jobs exist"):
+            command.downgrade(Config(str(BACKEND_ROOT / "alembic.ini")), "0017")
+    finally:
+        get_settings.cache_clear()
+    assert _version(engine, schema) == "0018"

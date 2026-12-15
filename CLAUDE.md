@@ -82,11 +82,15 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 ## Layout
 
 - `backend/src/elucis/`: `core/`, `db/` (models, engines, RLS), `ai/` (Ollama and Gemini clients, versioned prompts), `api/v1/`, `workers/` (queue, runtime, handlers), `modules/`: `identity`, `ingestion` (reading, mapping, validation), `imports` (API-14 to 18, ingest job), `preprocessing` (clean, noise, standardise, PII, duplicates), `analysis` (run API, orchestrator `STEPS`: embed, classify, cluster, stats, name, requests), `insights` (SQL statistics, trends, dashboard API), `evaluation` (metrics, split, sweep, synthetic plan), `prioritisation` (RICE rules, ranking, effort, carry-over between runs), `documents` (CP-06 PRD job, citation checks, edit, export), `roadmap` (lanes, moves), `review` (queue, human labels, export), `assistant` (CP-09 plan, tools, checks, SSE routes), `audit`. Error envelope `{error: {code, message, details, request_id}}`; routes under `/api/v1`.
-- `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`, `check_stories.py`, `evaluate_assistant.py` (question set in `scripts/assistant_eval/`). Migrations 0001–0017 in `backend/migrations/` (0017 in PR #48).
+- `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`, `check_stories.py`, `check_milestones.py`, `evaluate_assistant.py` (question set in `scripts/assistant_eval/`). Migrations 0001–0018 in `backend/migrations/` (0017 in PR #48, 0018 for milestones).
 - `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `roadmap` (/roadmap), `review` (/review), `themes` (/themes), `requests` (/requests), `assistant` (/assistant), `dashboard`, `system`.
 - `docs/evaluation/` (benchmark, accuracy, tuning), `docs/learning/CODE_WALKTHROUGH.md`. `database/`, `scripts/windows/`.
 
 ## Status (15 Dec 2026)
+
+**Milestone 4 in progress (owner's brief, 15 Dec).** Three items, each its own branch and PR into `develop`: (1) milestone suggestions on the Roadmap, (2) executive summary and strategy report (Reports page, Markdown and PDF export), (3) after both merge, an output-quality pass across PRDs, stories, Assistant, milestones and reports in `docs/evaluation/OUTPUT_QUALITY.md`.
+- **Item 1, milestones (IMP-75, migration 0018, CP-11 1.3.0):** branch `feat/roadmap-milestone-recommendations`, PR labelled `needs-owner-review` (migration and design additions), waiting for the owner. MILESTONE_QUALITY.md on Evaluation: 5 of 5 written, 59 of 59 markers valid, 28 of 28 cited records real, 0 invented numbers. `elucis_dev` is at 0018.
+- F-19 (open): the downgrade guards of 0016 and 0017 cannot see rows under forced RLS.
 
 **Milestone 3 done and approved by the owner (14 Dec).**
 
@@ -162,10 +166,11 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 
 ## Next tasks, in order
 
-1. Next release (CONTRIBUTING "Releases"): move `[Unreleased]` under the new version first.
-2. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
-3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
-4. Language detection (deferred); roadmap dependencies (API-71) if wanted.
+1. Milestone 4: item 2 (executive summary and Reports, CP-08), then item 3 once items 1 and 2 are merged.
+2. Next release (CONTRIBUTING "Releases"): move `[Unreleased]` under the new version first.
+3. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
+4. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
+5. Language detection (deferred); roadmap dependencies (API-71) if wanted.
 
 Decided follow-ups: when building SVC-14, measure keyword-search latency on realistic volume; if it misses the NFR target, add a SECURITY DEFINER search function with leak tests (F-06). Before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
 
