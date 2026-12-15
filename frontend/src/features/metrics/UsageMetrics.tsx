@@ -160,8 +160,8 @@ function LinkForm({ ws, item, onDone }: { ws: string; item: PriorityOut; onDone:
               setRelation(e.target.value as MetricRelation);
             }}
           >
-            <option value="positive">Moves with demand (usage)</option>
-            <option value="negative">Moves against demand (e.g. drop-off)</option>
+            <option value="positive">With demand (usage)</option>
+            <option value="negative">Against demand (drop-off)</option>
           </NativeSelect>
         </div>
       </div>
