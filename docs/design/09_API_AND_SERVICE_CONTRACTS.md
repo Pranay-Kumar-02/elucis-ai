@@ -165,6 +165,10 @@ Metric files are imported with API-15 using `source_type: "metrics"`.
 | API-65 | GET /workspaces/{ws}/claims/{id}/evidence | Records behind a claim (opens the evidence viewer) | V | S | – → Page[RecordOut] | 200, 404 | claim_evidence, feedback_records | SVC-17 | FR-DOC-07, IR-03, NFR-26 |
 | API-66 | POST /workspaces/{ws}/documents/{id}/approve | Approve an exact version; failed or unsupported claims must be acknowledged | E | S | ApproveIn → ApprovalOut | 200, 409 version mismatch, 422 unacknowledged_claims | approvals, documents, audit_logs | SVC-17 | FR-DOC-08, SEC-13, AC-DOC-05 |
 | API-67 | GET /workspaces/{ws}/documents/{id}/export | Markdown export (A-18); unapproved drafts are watermarked "Draft" | V | S | ?version → text/markdown | 200 | document_versions | SVC-16 | FR-DOC-11, FR-DSH-09 |
+| API-59a (**proposed**, IMP-76) | POST /workspaces/{ws}/reports | Generate an executive summary (queues `generate_document`) | E | A | – → JobRef | 202, 409 generation_in_progress, 422 no_priorities, 503 | documents, jobs | SVC-16 | FR-DSH-03 |
+| API-59b (**proposed**, IMP-76) | GET /workspaces/{ws}/reports | List executive summaries, newest first | V | S | – → Page[ReportOut] | 200 | documents | SVC-16 | FR-DSH-03 |
+| API-59c (**proposed**, IMP-76) | GET /workspaces/{ws}/reports/{id} | Snapshot of database figures, cited sections, facts, evidence and flags | V | S | – → ReportDetailOut | 200, 404 | documents, document_versions | SVC-16 | FR-DSH-03, AC-DSH-02 |
+| API-59d (**proposed**, IMP-76) | GET /workspaces/{ws}/reports/{id}/export | Markdown export (A-18) | V | S | – → text/markdown | 200, 404, 409 not_exportable | document_versions | SVC-16 | FR-DSH-09 |
 
 ### 3.9 Roadmaps (Module 8)
 

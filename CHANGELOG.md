@@ -40,6 +40,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   database. Each milestone shows its items, total effort and why they were grouped. Editors
   accept, edit or dismiss suggestions; edits are checked again and every decision is
   audited. Database migration 0018.
+- Executive summary reports on a new Reports page. One click writes a report of the top pain
+  points and trends, feedback and usage signals, top priorities with their framework, the
+  roadmap and accepted milestones, risks and open questions. Every figure comes from the
+  database and is shown in tables; the local model writes the narrative, every statement
+  cites customer records and no number outside the data is allowed. Export as Markdown, or
+  as PDF through the browser's print dialog.
 
 ### Security
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
