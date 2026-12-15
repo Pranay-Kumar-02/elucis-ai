@@ -91,7 +91,7 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 **Milestone 4 in progress (owner's brief, 15 Dec).** Three items, each its own branch and PR into `develop`: (1) milestone suggestions on the Roadmap, (2) executive summary and strategy report (Reports page, Markdown and PDF export), (3) after both merge, an output-quality pass across PRDs, stories, Assistant, milestones and reports in `docs/evaluation/OUTPUT_QUALITY.md`.
 - **Item 1, milestones (IMP-75, migration 0018, CP-11 1.3.0):** approved by the owner on 15 Dec and merged (#51, closes #57). MILESTONE_QUALITY.md on Evaluation: 5 of 5 written, 59 of 59 markers valid, 28 of 28 cited records real, 0 invented numbers. `elucis_dev` is at 0018.
 - **Item 2, executive summary and Reports (IMP-76, CP-08 1.1.0, no migration):** approved by the owner on 15 Dec; PR #53 (closes #58). `/reports` routes (proposed D09 API-59a-d), Reports page and reader, Markdown export, PDF via the browser's print dialog (no new dependency). REPORT_QUALITY.md on Evaluation: 3 of 3 written, 72 of 72 markers valid, 24 of 24 cited records real, 0 invented numbers, figures equal to the database. CP-08 1.0.0 failed on Evaluation (uncited roadmap/risk statements, "growing" without dates), hence 1.1.0.
-- F-19 (open): the downgrade guards of 0016 and 0017 cannot see rows under forced RLS.
+- F-19 (resolved, #56): the downgrade guards of 0016 and 0017 now lift forced RLS for their check, like 0018.
 
 **Milestone 3 done and approved by the owner (14 Dec).**
 
