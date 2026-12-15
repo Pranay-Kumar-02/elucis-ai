@@ -206,7 +206,7 @@ def main() -> None:
         )
     text = "\n".join(lines) + "\n"
     if args.out:
-        args.out.write_text(text, encoding="utf-8")
+        args.out.write_text(text, encoding="utf-8", newline="\n")
     else:
         print(text)
 
