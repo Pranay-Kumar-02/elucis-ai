@@ -27,8 +27,9 @@ Call chain::
 from __future__ import annotations
 
 import logging
+import re
 import uuid
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from functools import partial
@@ -293,9 +294,57 @@ def allowed_numbers(lines: Iterable[str]) -> set[str]:
     return set().union(*(prd._numbers(line) for line in lines))
 
 
-def check_output(out: Cp11Out, *, codes: frozenset[str], allowed: frozenset[str]) -> None:
+# Support (#67): a cited record that exists can still say nothing about the statement. Without
+# a model call, a statement must share at least one content word, and at least 1 in 10 of its
+# content words, with the records it cites. Words of 3+ letters are compared by their first
+# letters (up to 5), so "log in" meets "login" and "errors" meets "error". On Evaluation's 20
+# suggested statements the two unsupported ones shared 0 of 5 and 1 of 12 words; every other
+# shared at least 2 of 16 (OUTPUT_QUALITY.md).
+SUPPORT_SHARE = 0.1
+SUPPORT_WORD = re.compile(r"[a-z]{3,}")
+# fmt: off
+SUPPORT_STOP = frozenset([
+    "the", "and", "for", "are", "not", "but", "all", "has", "was", "its", "our", "can", "get",
+    "any", "may", "who", "how", "why", "use", "one", "two", "that", "this", "with", "from",
+    "they", "have", "when", "were", "their", "them", "what", "about", "which", "there", "would",
+    "could", "should", "into", "than", "then", "some", "more", "most", "also", "very", "only",
+    "does", "doesn", "will", "able", "make", "made", "need", "needs", "want", "wants",
+    "customers", "customer", "users", "user", "people", "report", "reports", "reported", "says",
+    "said",
+])
+# fmt: on
+
+
+def _support_words(text: str) -> set[str]:
+    return {w for w in SUPPORT_WORD.findall(text.lower()) if w not in SUPPORT_STOP}
+
+
+def supported(text: str, sources: Iterable[str]) -> bool:
+    """True when the statement shares enough content words with its cited records."""
+    mine = _support_words(text)
+    theirs = set().union(*(_support_words(t) for t in sources))
+    if not mine:
+        return True  # nothing to compare: the citation rule still applies
+    shared = [a for a in mine if any(_same_word(a, b) for b in theirs)]
+    return bool(shared) and len(shared) >= SUPPORT_SHARE * len(mine)
+
+
+def _same_word(a: str, b: str) -> bool:
+    n = min(5, len(a), len(b))
+    return a[:n] == b[:n]
+
+
+def check_output(
+    out: Cp11Out,
+    *,
+    codes: frozenset[str],
+    allowed: frozenset[str],
+    texts: Mapping[str, str] | None = None,
+) -> None:
     """Every goal and rationale statement cites at least one record in the pack, no unknown
-    IDs, and no number outside the facts and reasons. A broken rule makes run_task retry."""
+    IDs, no number outside the facts and reasons, and (given the pack's texts) shares a
+    content word with what it cites. A broken rule makes run_task retry; the reason quotes
+    the statement, as a retry at temperature 0 otherwise repeats itself."""
     problems: list[str] = []
     for section in ("goal", "rationale"):
         claims: list[Cp11Claim] = getattr(out, section)
@@ -303,10 +352,16 @@ def check_output(out: Cp11Out, *, codes: frozenset[str], allowed: frozenset[str]
             unknown = [e for e in claim.evidence if e not in codes]
             if unknown:
                 problems.append(f"{section} item {n} cites ids that were not given: {unknown}")
-            if not [e for e in claim.evidence if e in codes]:
+            cited = [e for e in claim.evidence if e in codes]
+            if not cited:
                 problems.append(f"{section} item {n} cites no record")
-    texts = [out.title, *(c.text for c in (*out.goal, *out.rationale))]
-    invented = sorted(set().union(*(prd._numbers(t) for t in texts)) - allowed)
+            elif texts is not None and not supported(claim.text, (texts[e] for e in cited)):
+                problems.append(
+                    f'{section} item {n} "{claim.text}" is not about what its records '
+                    f"{cited} say; cite records that say it, or write only what they say"
+                )
+    written = [out.title, *(c.text for c in (*out.goal, *out.rationale))]
+    invented = sorted(set().union(*(prd._numbers(t) for t in written)) - allowed)
     if invented:
         problems.append(f"numbers not among the facts: {invented}; use the facts or no numbers")
     if problems:
@@ -595,7 +650,10 @@ def run_suggest_milestones(
         outs: list[Cp11Out | None] = []
         for p in prepared:
             check = partial(
-                check_output, codes=frozenset(x.code for x in p.pack), allowed=p.allowed
+                check_output,
+                codes=frozenset(x.code for x in p.pack),
+                allowed=p.allowed,
+                texts={x.code: x.text for x in p.pack},
             )
             # With no evidence (items not in the current analysis) nothing could be cited.
             outs.append(run_task(tc, CP11, p.content, Cp11Out, check) if p.pack else None)

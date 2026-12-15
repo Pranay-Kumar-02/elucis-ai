@@ -24,6 +24,7 @@ from elucis.modules.roadmap.milestones import (
     check_text,
     group,
     run_suggest_milestones,
+    supported,
 )
 from elucis.workers.runtime import Worker
 from tests.conftest import ApiClient
@@ -113,6 +114,33 @@ def test_only_given_citations_and_known_numbers_pass() -> None:
     ):
         with pytest.raises(OutputRuleError, match=problem):
             check_output(out, codes=frozenset({"E1"}), allowed=frozenset({"120"}))
+
+
+def test_a_statement_its_cited_records_do_not_support_is_refused() -> None:
+    """#67: a real, cited record can still say nothing about the statement. On Evaluation a
+    privacy goal cited only verification-code records; "log in" against "login" must pass."""
+    texts = {
+        "E1": "cannot access line, tried logging but not receive verification codes",
+        "E2": "why cannot login account?! can not logging into account",
+    }
+    codes = frozenset(texts)
+
+    def check(text: str, cite: str) -> None:
+        check_output(_out([cite], text), codes=codes, allowed=frozenset(), texts=texts)
+
+    check("Customers can log in without errors after updates", "E2")
+    check("Customers receive verification codes when logging in", "E1")
+    with pytest.raises(OutputRuleError, match="Customers can control data sharing") as err:
+        check("Customers can control data sharing with third parties", "E1")
+    assert "['E1']" in str(err.value)  # the retry names the statement and its records
+    with pytest.raises(OutputRuleError, match="not about what its records"):
+        check(
+            "The data privacy features are requested by the same customers who report login "
+            "issues, showing a connection between user frustration and privacy concerns",
+            "E1",
+        )
+    assert supported("Anything at all.", []) is False
+    assert supported("It is so.", []) is True  # no content word to compare
 
 
 def test_stored_text_flags_unknown_markers_and_uncited_statements() -> None:
@@ -221,12 +249,17 @@ def test_milestones_are_suggested_with_checked_citations_then_accepted_edited_di
 
 
 @pytest.mark.db
+@pytest.mark.parametrize("fault", ["bad_cp11", "unsupported_cp11"])
 def test_text_that_keeps_breaking_the_rules_is_not_shown_and_the_grouping_stays(
-    roadmap: dict[str, Any], worker_engine: Engine, api_settings: Settings, owner_engine: Engine
+    roadmap: dict[str, Any],
+    worker_engine: Engine,
+    api_settings: Settings,
+    owner_engine: Engine,
+    fault: str,
 ) -> None:
     owner, path = roadmap["owner"], roadmap["path"]
     owner.call("POST", path)
-    _work_all(worker_engine, api_settings, FakeGateway(bad_cp11=True))
+    _work_all(worker_engine, api_settings, FakeGateway(**{fault: True}))
     listed = owner.call("GET", path).json()
     assert listed["last_run"] == "succeeded_with_errors"
     first = listed["milestones"][0]
