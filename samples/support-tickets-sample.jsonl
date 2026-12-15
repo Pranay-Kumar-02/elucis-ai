@@ -1,0 +1,12 @@
+{"ticket_id": "T001", "created_at": "2026-11-03", "channel": "email", "subject": "Can't reset password", "text": "I clicked forgot password but the reset email never arrived."}
+{"ticket_id": "T002", "created_at": "2026-11-05", "channel": "chat", "subject": "Export to PDF", "text": "Is there a way to export my reports as PDF? I need to share them with my manager."}
+{"ticket_id": "T003", "created_at": "2026-11-08", "channel": "email", "subject": "Login code not received", "text": "The verification code takes too long and expires before I can use it."}
+{"ticket_id": "T004", "created_at": "2026-11-10", "channel": "phone", "subject": "App is slow", "text": "The dashboard takes almost a minute to load every morning."}
+{"ticket_id": "T005", "created_at": "2026-11-12", "channel": "chat", "subject": "Charged twice", "text": "I was billed twice this month. My email is ravi@example.com, please check."}
+{"ticket_id": "T006", "created_at": "2026-11-15", "channel": "email", "subject": "Dark mode request", "text": "Please add a dark mode, the white screen is hard on the eyes at night."}
+{"ticket_id": "T007", "created_at": "2026-11-18", "channel": "chat", "subject": "Logged out randomly", "text": "I keep getting logged out while I am working and lose my changes."}
+{"ticket_id": "T008", "created_at": "2026-11-20", "channel": "phone", "subject": "Slow search", "text": "Searching old records is very slow and sometimes shows no results."}
+{"ticket_id": "T009", "created_at": "2026-11-24", "channel": "email", "subject": "Export to Excel", "text": "We need to export data to a spreadsheet for our monthly review."}
+{"ticket_id": "T010", "created_at": "2026-11-27", "channel": "chat", "subject": "Password reset again", "text": "Reset link says it has expired as soon as I open it."}
+{"ticket_id": "T011", "created_at": "2026-12-01", "channel": "email", "subject": "Dashboard timeout", "text": "The dashboard shows a timeout error when I open last month's data."}
+{"ticket_id": "T012", "created_at": "2026-12-04", "channel": "chat", "subject": "Great support", "text": "Thanks for fixing my billing issue so quickly, really happy with the service."}
