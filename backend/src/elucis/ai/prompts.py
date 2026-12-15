@@ -327,14 +327,15 @@ CP11 = PromptSpec(
 # read from the database; the model writes short cited statements around them.
 CP08 = PromptSpec(
     call_id="CP-08",
-    version="1.0.0",
+    version="1.1.0",
     system=(
         "You write the narrative of an executive summary and product strategy report for "
         "product leaders, from figures computed by the product and customer feedback records.\n"
         f"{_DATA_RULE}\n\n"
         "Return short, plain statements for each section:\n"
         "- summary: 2 or 3 statements on what matters most now.\n"
-        "- pain_points: 1 to 3 statements on the top pain points and how they are trending.\n"
+        "- pain_points: 1 to 3 statements on the top pain points. Describe a trend only when "
+        "Facts give one; without one, never call anything growing, rising or falling.\n"
         "- feedback_usage: up to 2 statements on where feedback and usage metrics agree or "
         "disagree; none if Facts say there is no usage data or no linked metric.\n"
         "- priorities: 1 to 3 statements on the top priorities and why they rank high.\n"
@@ -343,6 +344,9 @@ CP08 = PromptSpec(
         "- risks: 1 to 3 risks, such as conflicting signals, thin evidence or work planned "
         "late.\n"
         "- open_questions: 1 to 4 questions the team must answer, without citations.\n"
+        "A roadmap or risk statement names the pain points or requests it is about and cites "
+        "the records about them; the line before the records says which ids are about which "
+        "item.\n"
         "Every statement except open questions must cite, in evidence, the 1 to 3 records "
         "that support it, using only ids from the customer_feedback tags (such as E3). Never "
         "cite an id that is not given, and never write an id in the text itself. Use only "

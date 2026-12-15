@@ -52,6 +52,8 @@ def run_summary(
         summary.check_output,
         codes=frozenset(p.code for p in prepared.pack),
         allowed=summary.allowed_numbers(prepared.fact_lines),
+        usage=summary.has_usage(prepared.snapshot),
+        trend=summary.has_trend(prepared.snapshot),
     )
     out = run_task(tc, CP08, prepared.content, Cp08Out, check) if prepared.pack else None
     _save(ctx, doc_id, prepared, out, tc, settings.ollama_chat_model)
@@ -101,7 +103,7 @@ def _save(  # noqa: PLR0917 - the job's results in one transaction
             logger.warning("summary broke the rules after retries", extra={"doc": str(doc_id)})
             doc.status = "generation_failed"
             return
-        sections = summary.sections(out)
+        sections = summary.sections(out, usage=summary.has_usage(prepared.snapshot))
         issues = summary.check_sections(sections, (p.code for p in prepared.pack))
         db.add(
             DocumentVersion(

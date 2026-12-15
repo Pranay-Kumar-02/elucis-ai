@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine
 
-from elucis.ai.prompts import Cp08Out
+from elucis.ai.prompts import CP08, Cp08Out, Cp11Claim
 from elucis.core.config import Settings
 from elucis.modules.analysis.orchestrator import run_analysis
 from elucis.modules.analysis.tasks import OutputRuleError
@@ -82,6 +82,30 @@ def test_only_given_citations_and_numbers_from_the_facts_pass() -> None:
     ):
         with pytest.raises(OutputRuleError, match=problem):
             summary.check_output(out, codes=codes, allowed=allowed)
+
+
+def test_undated_pain_points_get_one_line_and_no_trend_claims() -> None:
+    undated = {**SNAP, "pain_points": [{**SNAP["pain_points"][0], "trend": "undated"}]}
+    lines = summary.fact_lines(undated)
+    assert "Pain point “Checkout freezes”: rank 1, 120 records" in lines
+    assert "Pain points without dated records have no trend" in lines
+    assert not summary.has_trend(undated) and summary.has_trend(SNAP)
+    codes, allowed = frozenset({"E1"}), frozenset()
+    growing = _out("Checkout complaints are growing.")
+    summary.check_output(growing, codes=codes, allowed=allowed, trend=True)
+    with pytest.raises(OutputRuleError, match="“Checkout complaints are growing\\.”"):
+        summary.check_output(growing, codes=codes, allowed=allowed, trend=False)
+
+
+def test_without_linked_usage_the_models_usage_text_is_dropped() -> None:
+    claim = Cp11Claim(text="Usage agrees with feedback.", evidence=["E9"])
+    out = _out().model_copy(update={"feedback_usage": [claim]})
+    assert not summary.has_usage(SNAP)
+    summary.check_output(out, codes=frozenset({"E1"}), allowed=frozenset(), usage=False)
+    with pytest.raises(OutputRuleError, match="feedback_usage item 1 cites ids"):
+        summary.check_output(out, codes=frozenset({"E1"}), allowed=frozenset(), usage=True)
+    usage = next(s for s in summary.sections(out, usage=False) if s["key"] == "feedback_usage")
+    assert usage["markdown"] == ""
 
 
 def test_sections_follow_the_template_and_open_questions_need_no_citation() -> None:
@@ -154,7 +178,7 @@ def test_a_report_is_written_from_database_figures_with_checked_citations(
     report = owner.call("GET", f"/workspaces/{ws}/reports/{doc_id}").json()
     assert report["status"] == "draft" and report["issues_list"] == []
     assert [s["key"] for s in report["sections"]] == [k for k, _ in summary.SECTIONS]
-    assert report["prompt_version"] == "1.0.0"
+    assert report["prompt_version"] == CP08.version
     codes = {e["code"] for e in report["evidence"]}
     cited = {c for s in report["sections"] for c in prd.MARKER.findall(s["markdown"])}
     assert codes and cited <= codes

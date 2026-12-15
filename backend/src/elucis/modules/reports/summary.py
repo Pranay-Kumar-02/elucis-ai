@@ -19,6 +19,7 @@ Call chain::
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
@@ -56,6 +57,11 @@ SECTIONS = (
     ("open_questions", "Open questions"),
 )
 CITED = frozenset(k for k, _ in SECTIONS) - {"open_questions"}
+# Words that claim a direction: refused when no pain point has a dated trend (AIR-16).
+TREND_WORDS = re.compile(
+    r"\b(trending|rising|falling|growing|increasing|decreasing|declining|surging|on the rise)\b",
+    re.IGNORECASE,
+)
 
 
 # ---------------------------------------------------------------- snapshot
@@ -159,10 +165,12 @@ def fact_lines(snap: dict[str, Any]) -> list[str]:
     """The figures worded once; the model may write no other number (AIR-16, AC-DSH-02)."""
     lines = [f"Priority items ranked: {snap['item_count']} by {snap['framework']}"]
     for p in snap["pain_points"]:
+        trend = "" if p["trend"] == "undated" else f", trend {TREND[p['trend']]}"
         lines.append(
-            f"Pain point “{p['title']}”: rank {p['rank']}, {p['records']:,} records, trend "
-            f"{TREND[p['trend']]}"
+            f"Pain point “{p['title']}”: rank {p['rank']}, {p['records']:,} records{trend}"
         )
+    if any(p["trend"] == "undated" for p in snap["pain_points"]):
+        lines.append("Pain points without dated records have no trend")
     for r in snap["requests"]:
         lines.append(f"Feature request “{r['title']}”: rank {r['rank']}, {r['records']:,} records")
     for p in snap["priorities"]:
@@ -183,7 +191,11 @@ def fact_lines(snap: dict[str, Any]) -> list[str]:
         )
     for c in usage["conflicts"]:
         lines.append(f"Conflict on “{c['title']}”: {c['conflict']}")
-    road = snap["roadmap"]
+    return lines + _roadmap_lines(snap["roadmap"])
+
+
+def _roadmap_lines(road: dict[str, Any] | None) -> list[str]:
+    lines: list[str] = []
     if road is None:
         lines.append("Roadmap: none proposed yet")
     else:
@@ -268,17 +280,46 @@ def user_content(
     )
 
 
-def check_output(out: Cp08Out, *, codes: frozenset[str], allowed: frozenset[str]) -> None:
+def has_usage(snap: dict[str, Any]) -> bool:
+    """Whether any priority item is linked to a usage metric; otherwise the Feedback and usage
+    section shows the database's message and the model's text for it is dropped."""
+    return bool(snap["usage"]["linked"])
+
+
+def has_trend(snap: dict[str, Any]) -> bool:
+    return any(p["trend"] in {"up", "down"} for p in snap["pain_points"])
+
+
+def check_output(
+    out: Cp08Out,
+    *,
+    codes: frozenset[str],
+    allowed: frozenset[str],
+    usage: bool = True,
+    trend: bool = True,
+) -> None:
     problems: list[str] = []
-    for key in CITED:
+    keys = CITED if usage else CITED - {"feedback_usage"}
+    for key in sorted(keys):
         claims: list[Cp11Claim] = getattr(out, key)
         for n, claim in enumerate(claims, start=1):
             unknown = [e for e in claim.evidence if e not in codes]
             if unknown:
                 problems.append(f"{key} item {n} cites ids that were not given: {unknown}")
             if not [e for e in claim.evidence if e in codes]:
-                problems.append(f"{key} item {n} cites no record")
-    texts = [c.text for key in CITED for c in getattr(out, key)] + list(out.open_questions)
+                problems.append(
+                    f"{key} item {n} cites no record; name the items it is about and cite "
+                    "their records"
+                )
+    texts = [c.text for key in keys for c in getattr(out, key)] + list(out.open_questions)
+    if not trend:
+        worded = [t for t in texts if TREND_WORDS.search(t)]
+        if worded:
+            quoted = "; ".join(f"“{t}”" for t in worded)
+            problems.append(
+                f"Facts give no trend (the records are undated), so rewrite without words such "
+                f"as growing, rising or falling: {quoted}"
+            )
     invented = sorted(set().union(*(prd._numbers(t) for t in texts)) - allowed)
     if invented:
         problems.append(f"numbers not among the facts: {invented}; use the facts or no numbers")
@@ -290,7 +331,7 @@ def allowed_numbers(lines: Iterable[str]) -> frozenset[str]:
     return frozenset(set().union(*(prd._numbers(line) for line in lines)))
 
 
-def sections(out: Cp08Out) -> list[dict[str, str]]:
+def sections(out: Cp08Out, *, usage: bool = True) -> list[dict[str, str]]:
     def cited(claims: Sequence[Cp11Claim]) -> str:
         return "\n".join(
             f"- {c.text.strip()} " + " ".join(f"[{e}]" for e in dict.fromkeys(c.evidence))
@@ -298,6 +339,8 @@ def sections(out: Cp08Out) -> list[dict[str, str]]:
         )
 
     body = {key: cited(getattr(out, key)) for key in CITED}
+    if not usage:
+        body["feedback_usage"] = ""
     body["open_questions"] = "\n".join(f"- {q.strip()}" for q in out.open_questions)
     return [{"key": key, "title": title, "markdown": body[key]} for key, title in SECTIONS]
 
