@@ -48,6 +48,12 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
 - Release to main: PR `staging` → `main`, with `staging` exactly what is released. After merging, tag `v0.x.0` on `main` and publish the release with that version's `CHANGELOG.md` section as its notes (`gh release create`), then a back-merge PR `main` → `develop`. Release notes live in `CHANGELOG.md` (Keep a Changelog): before the release PR to staging, move `[Unreleased]` under the version heading and add anything missing.
 - Never push directly to `develop`, `staging` or `main`, never force-push, never merge with failing checks. One pull request per logical change.
 
+**Issues, discussions and credit (owner's instruction, 15 Dec 2026; standing, done genuinely, no padded activity):**
+- Every real feature, bug or docs task gets a GitHub issue with its `area:`/`type:` labels and, when it belongs to one, its milestone (Milestone 4 = milestone 1). The PR body starts with `Closes #N`. `gh pr edit` needs a scope the token lacks: edit PR bodies and milestones through `gh api` (REST).
+- Questions go to GitHub Discussions (Q&A category), not issues.
+- `Co-authored-by` only for a real teammate who genuinely contributed to that change, with their GitHub noreply email. Never Claude or any AI as co-author; the attribution setting stays off (`"attribution": {"commit": "", "pr": ""}` in the user settings).
+- PRs small and logical, but never split work just to raise the PR count.
+
 ### Releases
 
 - **v0.1.0, 13 Dec 2026.**
