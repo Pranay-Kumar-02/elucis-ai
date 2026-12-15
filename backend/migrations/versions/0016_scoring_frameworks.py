@@ -41,12 +41,18 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Row-level security is forced on the table, so the owner's check would see no rows
+    # without a workspace setting (F-19). Lifting it inside this transaction lets the check
+    # see every workspace; a refusal rolls the whole downgrade back, so it is restored
+    # either way.
+    op.execute("ALTER TABLE scoring_configs NO FORCE ROW LEVEL SECURITY")
     op.execute("""
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM scoring_configs WHERE framework NOT IN ('rice', 'ice')) THEN
         RAISE EXCEPTION 'scoring_configs uses a framework added in 0016; switch it back first';
     END IF;
 END $$""")
+    op.execute("ALTER TABLE scoring_configs FORCE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE scoring_configs DROP CONSTRAINT IF EXISTS ck_scoring_configs_weights")
     op.execute("ALTER TABLE scoring_configs DROP COLUMN IF EXISTS weights")
     op.execute("ALTER TABLE scoring_configs DROP CONSTRAINT ck_scoring_configs_framework")

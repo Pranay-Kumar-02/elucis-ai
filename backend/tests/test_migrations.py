@@ -12,7 +12,7 @@ from collections.abc import Iterator
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.pool import NullPool
 
 from elucis.core.config import BACKEND_ROOT, REPO_ROOT, get_settings
@@ -146,3 +146,91 @@ def test_the_milestones_downgrade_refuses_while_milestone_work_exists(
     finally:
         get_settings.cache_clear()
     assert _version(engine, schema) == "0018"
+
+
+def _workspace(conn: Connection, schema: str) -> uuid.UUID:
+    """One user and workspace in the scratch schema, with the workspace set for RLS."""
+    conn.execute(text(f'SET LOCAL search_path TO "{schema}"'))
+    user = conn.execute(
+        text("INSERT INTO users (email, password_hash) VALUES ('g@example.test', 'x') RETURNING id")
+    ).scalar_one()
+    ws: uuid.UUID = conn.execute(
+        text(
+            "INSERT INTO workspaces (name, customer_key_secret, created_by)"
+            " VALUES ('W', '\\x00', :u) RETURNING id"
+        ),
+        {"u": user},
+    ).scalar_one()
+    conn.execute(text("SELECT set_config('app.workspace_id', :w, true)"), {"w": str(ws)})
+    return ws
+
+
+def _column(engine: Engine, schema: str, table: str, column: str) -> bool:
+    with engine.connect() as conn:
+        return bool(
+            conn.execute(
+                text(
+                    "SELECT 1 FROM information_schema.columns"
+                    " WHERE table_schema = :s AND table_name = :t AND column_name = :c"
+                ),
+                {"s": schema, "t": table, "c": column},
+            ).first()
+        )
+
+
+@pytest.mark.parametrize(
+    ("target", "seed", "refusal", "kept"),
+    [
+        (
+            "0016",
+            "INSERT INTO metric_definitions (workspace_id, name) VALUES (:w, 'active_users')"
+            " RETURNING id",
+            "usage reach",
+            ("scoring_configs", "usage_reach_metric_id"),
+        ),
+        ("0015", None, "framework added in 0016", ("scoring_configs", "weights")),
+    ],
+    ids=["0017-usage-reach", "0016-framework"],
+)
+def test_the_scoring_downgrades_refuse_while_their_rows_exist(  # noqa: PLR0917
+    database_url: str,
+    scratch_schema: tuple[str, Engine],
+    monkeypatch: pytest.MonkeyPatch,
+    target: str,
+    seed: str | None,
+    refusal: str,
+    kept: tuple[str, str],
+) -> None:
+    """F-19: forced row-level security hid these rows from the 0016 and 0017 guards, so a
+    downgrade dropped the columns holding them instead of refusing."""
+    schema, engine = scratch_schema
+    upgrade_schema(database_url, schema)
+    with engine.begin() as conn:
+        ws = _workspace(conn, schema)
+        metric = conn.execute(text(seed), {"w": ws}).scalar_one() if seed else None
+        conn.execute(
+            text(
+                "INSERT INTO scoring_configs (workspace_id, framework, impact_scale,"
+                " confidence_rules, usage_reach_metric_id, is_active)"
+                " VALUES (:w, :f, '{}', '{}', :m, true)"
+            ),
+            {"w": ws, "f": "rice" if metric else "value_effort", "m": metric},
+        )
+    monkeypatch.setenv("DATABASE_MIGRATION_URL", schema_url(database_url, schema))
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(Exception, match=refusal):
+            command.downgrade(Config(str(BACKEND_ROOT / "alembic.ini")), target)
+    finally:
+        get_settings.cache_clear()
+    assert _column(engine, schema, *kept)  # nothing dropped
+    with engine.begin() as conn:
+        conn.execute(text(f'SET LOCAL search_path TO "{schema}"'))
+        forced = conn.execute(
+            text(
+                "SELECT relforcerowsecurity FROM pg_class c JOIN pg_namespace n"
+                " ON n.oid = c.relnamespace WHERE n.nspname = :s AND c.relname = :t"
+            ),
+            {"s": schema, "t": kept[0]},
+        ).scalar_one()
+    assert forced  # the guard put forced row-level security back
