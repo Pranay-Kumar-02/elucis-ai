@@ -14,6 +14,11 @@ real records that do not support them. Two Assistant questions that passed on 6 
 the planner refuses one, and the other ends in "Not enough evidence". Four of 13 user stories
 read "so that I can to …". Each finding has an issue (#67 to #70).
 
+**After the fixes (same day, one pull request per issue):** the Assistant passes 25 of 25,
+milestones show no statement their records do not support, and no story reads "so that I can
+to". Citations stayed 100% valid and no invented number appeared. Details in
+[Fixes and final results](#fixes-and-final-results).
+
 ## What was run
 
 - **When and what:** 15 Dec 2026, 07:26-07:31 UTC, `develop` at `2a53579`. The local
@@ -128,6 +133,43 @@ can still overstate them, so this is a floor on unsupported statements, not a co
    - The product's sentence template then reads "so that I can to authenticate after app
      updates", in the PRD reader and in the export.
 
+## Fixes and final results
+
+Each finding was fixed in its own pull request into `develop`, then measured again on
+Evaluation with the same scripts (15 Dec, 08:00-10:15 UTC).
+
+| Issue | Root cause | Fix |
+|---|---|---|
+| #68 | The Assistant's code and Evaluation's analysis run were the same as on 6 Dec. Its plan index lists up to 10 PRDs, and this pass wrote the same 3 PRDs again (4 lines became 7, for 4 titles). With 6 Dec's 4 PRD lines the plan for A6 is `count_records`; with today's 7 it is `unrelated`. | The index lists each PRD title once, newest first. |
+| #69 | C4's plan, tool results and history were the same as on 6 Dec: two searches, no `get_theme`, so no record count in the facts. On 6 Dec the answer gave no figure and the chart carried the sizes; now the model counts the quotes it was shown and the number check removes those statements. The 6 Dec pass was fragile. | A plan that names two or more themes or request groups reads each named theme (`get_theme`) instead of searching within it, as its prompt already asked. |
+| #67 | Items without records in the current analysis were grouped with one that has records, and the model cited that item's records for all of them. | Milestone validation requires each statement to share at least one content word, and 1 in 10 of its content words, with its cited records (3+ letter words, first 5 letters); a failing statement is retried with it quoted, then the milestone keeps its grouping without text. |
+| #70 | The prompt asks for a verb phrase after "so that I can"; the model often starts it with "to". | A leading "to " (also after "so that I can") is dropped when stories are saved. |
+
+| Measure | First pass | After the fixes |
+|---|---|---|
+| Assistant, 25 questions | 23 of 25 (A6, C4 fail) | **25 of 25**; 73 of 73 citations valid; 0 invented numbers; median 4.3 s, slowest 14.0 s |
+| Assistant, TurboTax set (10) | 9 of 10 | 9 of 10 (TA1 misses its expected theme link, as on 6 Dec) |
+| Milestones written | 5 of 5 | 4 of 5: the Later mix of verification codes and two items without records is refused and kept as grouping only |
+| Milestone statements not supported (product rule) | 2 of 20 | 0 of 16; 49 of 49 markers, 25 of 25 records real, 0 invented numbers |
+| Stories reading "so that I can to" | 4 of 13 | 0 of 13 (31 of 31 markers valid before, all markers valid after) |
+| PRDs, reports | as above | not re-run: their code did not change |
+
+The support signal after the fixes:
+
+| Output | Cited statements | Median overlap | No shared content word |
+|---|---|---|---|
+| PRDs (problem and evidence) | 16 | 0.30 | 0 |
+| User stories | 13 | 0.10 | 1 (the appeals story, read above as partly supported) |
+| Milestone suggestions | 16 | 0.29 | 1 ("log in" against "login": the script's matching is stricter than the product's) |
+| Executive summary | 11 | 0.22 | 0 |
+| Assistant answers | 39 | 0.33 | 3 (count answers, "1585 records were analysed", whose cited records are sample quotes) |
+
+**Thin margin.** The milestone support threshold was set on Evaluation's 20 statements: the
+two unsupported ones shared 0 of 5 and 1 of 12 words, every other at least 2 of 16. It is a
+lexical floor, not proof of support, and is applied to milestones only. The same rule would
+flag 1 story statement and 2 report statements on Evaluation; they were not read for this
+pass.
+
 ## Limits
 
 - One workspace of public app reviews, one model, one day, and a handful of runs per output.
@@ -140,7 +182,7 @@ can still overstate them, so this is a floor on unsupported statements, not a co
   (REPORT_QUALITY.md). Nothing checks words like these.
 - **Run-to-run variation:** the Assistant's results vary between runs by a question or two
   (ASSISTANT_QUALITY.md). Both failures here repeated in every rerun, so they are not that
-  variation.
+  variation. The fixes were measured in one run each.
 - **Repeated runs pile up data:** every run of `check_prds.py`, `check_stories.py`,
   `check_milestones.py` and `check_reports.py` adds PRDs, story versions, superseded
   suggestions and reports to Evaluation. Finding 2 shows that this can change other results.

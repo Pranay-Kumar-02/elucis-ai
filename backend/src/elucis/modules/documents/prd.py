@@ -71,7 +71,8 @@ STORIES = "stories"  # the issues' section key for user stories
 STORY_PREFIXES = {
     "as_a": re.compile(r"^\s*as an?\s+", re.IGNORECASE),
     "i_want": re.compile(r"^\s*(?:i (?:want|need)\s+)?to\s+|^\s*i (?:want|need)\s+", re.IGNORECASE),
-    "so_that": re.compile(r"^\s*so that\s+i can\s+|^\s*so that\s+|^\s*i can\s+", re.IGNORECASE),
+    # "so that I can to authenticate" (#70): the model often starts the phrase with "to".
+    "so_that": re.compile(r"^\s*(?:so that\s+)?(?:i can\s+)?(?:to\s+)?", re.IGNORECASE),
 }
 
 
