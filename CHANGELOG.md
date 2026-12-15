@@ -64,6 +64,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Milestone suggestions no longer state goals their cited records do not support. A goal
   or rationale must share enough words with the records it cites; otherwise it is retried
   and, if it still fails, the milestone keeps its grouping without generated text.
+- User stories no longer read "so that I can to …": a leading "to" in the benefit is
+  dropped when stories are saved.
 - Downgrading the database past migrations 0016 or 0017 now refuses while Value vs Effort
   or Weighted scoring, metric dimensions or usage reach are in use, instead of dropping that
   data: row-level security had hidden those rows from the check.
