@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDay } from "@/features/imports/labels";
+import { UsageMetrics } from "@/features/metrics/UsageMetrics";
 import { useRequestDetail, useThemeDetail } from "@/features/insights/queries";
 import { EvidenceQuote, TrendLabel } from "@/features/insights/ThemeExplorer";
 import { useSetEffort } from "@/features/priorities/queries";
@@ -21,6 +22,7 @@ const originLabel: Record<ScoreInputOut["origin"], string> = {
   data: "From the data",
   person: "Estimated by a person",
   default: "Default, not estimated",
+  usage: "From a linked usage metric",
 };
 
 const sourceLabel = (source: string) =>
@@ -178,11 +180,14 @@ function Evidence({ ws, item }: { ws: string; item: PriorityOut }) {
 export function PriorityDossier({
   ws,
   item,
+  formula,
   canEdit,
   onMoved,
 }: {
   ws: string;
   item: PriorityOut;
+  /** The framework's formula in words (IMP-72). */
+  formula: string;
   canEdit: boolean;
   /** Called with the items whose rank changed after the estimate was saved (FR-PRI-05). */
   onMoved: (moves: Record<string, number>) => void;
@@ -210,7 +215,7 @@ export function PriorityDossier({
             {item.score.toLocaleString()}
           </p>
           <p className="text-small text-ink-2">
-            Rank {item.rank} · Reach × Impact × Confidence ÷ Effort
+            Rank {item.rank} · {formula}
           </p>
         </div>
         <p className="rounded-lg bg-mist px-3 py-2 font-mono text-small text-ink-2">
@@ -261,7 +266,10 @@ export function PriorityDossier({
             </p>
           )}
         </InputCard>
+        {item.ease && <InputCard name="Ease" input={item.ease} value={item.ease.label} />}
       </div>
+
+      <UsageMetrics ws={ws} item={item} canEdit={canEdit} />
 
       <section
         ref={evidenceRef}

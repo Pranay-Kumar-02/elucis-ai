@@ -69,7 +69,7 @@ from elucis.db.models.prioritisation import (
     ScoreSnapshot,
     ScoringConfig,
 )
-from elucis.db.models.roadmaps import Roadmap, RoadmapDependency, RoadmapItem
+from elucis.db.models.roadmaps import Roadmap, RoadmapDependency, RoadmapItem, RoadmapMilestone
 
 # Tables without row-level security (D07 §5): identity and global registries.
 UNSCOPED_TABLES = frozenset(
@@ -124,6 +124,7 @@ __all__ = [
     "Roadmap",
     "RoadmapDependency",
     "RoadmapItem",
+    "RoadmapMilestone",
     "ScoreInput",
     "ScoreSnapshot",
     "ScoringConfig",

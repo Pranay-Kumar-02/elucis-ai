@@ -16,7 +16,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from functools import cache
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -92,6 +92,59 @@ class Cp06Out(_Strict):
     requirements: list[str] = Field(min_length=2, max_length=8)
     success_metrics: list[str] = Field(min_length=1, max_length=5)
     open_questions: list[str] = Field(min_length=1, max_length=5)
+
+
+class Cp06Criterion(_Strict):
+    given: str = Field(min_length=3, max_length=200)
+    when: str = Field(min_length=3, max_length=200)
+    then: str = Field(min_length=3, max_length=200)
+
+
+class Cp06Story(_Strict):
+    """ "As a <user>, I want <goal>, so that <benefit>", with testable criteria."""
+
+    as_a: str = Field(min_length=3, max_length=80)
+    i_want: str = Field(min_length=5, max_length=200)
+    so_that: str = Field(min_length=5, max_length=200)
+    evidence: list[str] = Field(max_length=3, description="Evidence IDs such as E3")
+    criteria: list[Cp06Criterion] = Field(min_length=1, max_length=4)
+
+
+class Cp06StoriesOut(_Strict):
+    """User stories for a PRD (CP-06 stories step; IMP-71)."""
+
+    stories: list[Cp06Story] = Field(min_length=2, max_length=6)
+
+
+class Cp11Claim(_Strict):
+    text: str = Field(min_length=10, max_length=400)
+    # The pattern goes into the decoding grammar: an ID cannot come out as ": E3".
+    evidence: list[Annotated[str, Field(pattern=r"^E[0-9]{1,3}$")]] = Field(
+        max_length=4, description="Evidence IDs such as E3"
+    )
+
+
+class Cp11Out(_Strict):
+    """A milestone's name, goal and rationale (IMP-75); goal and rationale cite evidence IDs."""
+
+    title: str = Field(min_length=5, max_length=90)
+    goal: list[Cp11Claim] = Field(min_length=1, max_length=2)
+    rationale: list[Cp11Claim] = Field(min_length=1, max_length=3)
+
+
+class Cp08Out(_Strict):
+    """An executive summary's narrative (IMP-76): every statement cites evidence IDs; the
+    figures and tables around it come from the database, not from the model."""
+
+    summary: list[Cp11Claim] = Field(min_length=2, max_length=3)
+    pain_points: list[Cp11Claim] = Field(min_length=1, max_length=3)
+    feedback_usage: list[Cp11Claim] = Field(max_length=2)
+    priorities: list[Cp11Claim] = Field(min_length=1, max_length=3)
+    roadmap: list[Cp11Claim] = Field(max_length=2)
+    risks: list[Cp11Claim] = Field(min_length=1, max_length=3)
+    open_questions: list[Annotated[str, Field(min_length=10, max_length=200)]] = Field(
+        min_length=1, max_length=4
+    )
 
 
 # ---------------------------------------------------------------- specs
@@ -215,7 +268,96 @@ CP06 = PromptSpec(
     max_output_tokens=1800,
 )
 
-PROMPTS = (CP02, CP03, CP04, CP06)
+# The stories step of CP-06 (D04 §3: "(3) stories and criteria"), a call of its own after the
+# PRD is written, so a failed story step never costs the PRD.
+CP06_STORIES = PromptSpec(
+    call_id="CP-06/stories",
+    version="1.5.0",
+    system=(
+        "You write user stories for a product team, from a PRD and the customer feedback "
+        "behind it.\n"
+        f"{_DATA_RULE}\n\n"
+        "Return 2 to 5 stories. Each story has:\n"
+        "- as_a: the kind of user the records describe (no 'As a').\n"
+        "- i_want: what they want to do, a verb phrase that reads after 'I want to' (do not "
+        "write 'I want to').\n"
+        "- so_that: what that lets them do, a verb phrase that reads after 'so that I can' "
+        "(do not write 'so that I can').\n"
+        "- evidence: the 1 to 3 records that show the need, using only ids from the "
+        "customer_feedback tags (such as E3). Never cite an id that is not given.\n"
+        "- criteria: 1 to 3 acceptance criteria, each a testable given (the starting "
+        "situation), when (the user's action or event) and then (the observable result).\n"
+        "Cover the PRD's requirements, one need per story. Use only numbers listed under "
+        "Facts or written in the Requirements, or no numbers at all: never invent a time "
+        "limit, count or percentage; describe the result instead. Do not name people. "
+        "Write plain, specific sentences."
+    ),
+    schema=Cp06StoriesOut,
+    max_output_tokens=1800,
+)
+
+# CP-11 (IMP-75, proposed for D04): the product groups roadmap items into milestones; the model
+# only names each group and states its goal and rationale, citing the records it was given.
+CP11 = PromptSpec(
+    call_id="CP-11",
+    version="1.3.0",
+    system=(
+        "You describe one release milestone for a product team. The roadmap items in it, "
+        "the reasons they were grouped and the facts were computed by the product; you only "
+        "name the milestone and explain it from the customer feedback given.\n"
+        f"{_DATA_RULE}\n\n"
+        "Return:\n"
+        "- title: a milestone name of at most 8 words stating the outcome for customers, not "
+        "a list of the items.\n"
+        "- goal: 1 or 2 statements of what customers get when this milestone ships.\n"
+        "- rationale: 1 to 3 statements of why these items belong in one release, based on "
+        "the grouping reasons and on what customers report.\n"
+        "Every goal and rationale statement must cite, in evidence, the 1 to 3 records that "
+        "support it, using only ids from the customer_feedback tags (such as E3). Never cite "
+        "an id that is not given, and never write an id in the text itself. Use only numbers "
+        "listed under Facts, or no numbers at all. "
+        "Do not name people. Write plain, specific sentences based only on the records and "
+        "facts given."
+    ),
+    schema=Cp11Out,
+    max_output_tokens=900,
+)
+
+# CP-08 (D04; IMP-76): the executive summary's narrative. The report's figures and tables are
+# read from the database; the model writes short cited statements around them.
+CP08 = PromptSpec(
+    call_id="CP-08",
+    version="1.1.0",
+    system=(
+        "You write the narrative of an executive summary and product strategy report for "
+        "product leaders, from figures computed by the product and customer feedback records.\n"
+        f"{_DATA_RULE}\n\n"
+        "Return short, plain statements for each section:\n"
+        "- summary: 2 or 3 statements on what matters most now.\n"
+        "- pain_points: 1 to 3 statements on the top pain points. Describe a trend only when "
+        "Facts give one; without one, never call anything growing, rising or falling.\n"
+        "- feedback_usage: up to 2 statements on where feedback and usage metrics agree or "
+        "disagree; none if Facts say there is no usage data or no linked metric.\n"
+        "- priorities: 1 to 3 statements on the top priorities and why they rank high.\n"
+        "- roadmap: up to 2 statements on what the roadmap and milestones deliver first; none "
+        "if Facts say there is no roadmap.\n"
+        "- risks: 1 to 3 risks, such as conflicting signals, thin evidence or work planned "
+        "late.\n"
+        "- open_questions: 1 to 4 questions the team must answer, without citations.\n"
+        "A roadmap or risk statement names the pain points or requests it is about and cites "
+        "the records about them; the line before the records says which ids are about which "
+        "item.\n"
+        "Every statement except open questions must cite, in evidence, the 1 to 3 records "
+        "that support it, using only ids from the customer_feedback tags (such as E3). Never "
+        "cite an id that is not given, and never write an id in the text itself. Use only "
+        "numbers listed under Facts, or no numbers at all. Do not name people. Base every "
+        "statement only on the facts and records given."
+    ),
+    schema=Cp08Out,
+    max_output_tokens=1800,
+)
+
+PROMPTS = (CP02, CP03, CP04, CP06, CP06_STORIES, CP08, CP11)
 
 
 def render_records(records: list[tuple[str, str]]) -> str:

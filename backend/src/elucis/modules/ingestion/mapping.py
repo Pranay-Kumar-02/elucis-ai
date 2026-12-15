@@ -96,7 +96,7 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "speaker": ("speaker", "speaker_name"),
     "metric_name": ("metric_name", "metric", "kpi", "name"),
     "metric_value": ("metric_value", "value", "count", "amount"),
-    "dimension": ("dimension", "segment", "platform", "region", "country"),
+    "dimension": ("dimension", "segment", "area", "feature", "platform", "region", "country"),
 }
 
 

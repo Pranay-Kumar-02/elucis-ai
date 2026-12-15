@@ -23,7 +23,7 @@ Code paths are relative to the repository root. `elucis/` means `backend/src/elu
 9. [Insights statistics](#9-insights-statistics)
 10. [Workspace isolation and exact vector search](#10-workspace-isolation-and-exact-vector-search)
 11. [The job queue and the worker](#11-the-job-queue-and-the-worker)
-12. [RICE prioritisation](#12-rice-prioritisation)
+12. [Prioritisation: RICE and the other frameworks](#12-prioritisation-rice-and-the-other-frameworks)
 13. [PRD generation and its checks (CP-06)](#13-prd-generation-and-its-checks-cp-06)
 14. [Roadmap and carry-over between runs](#14-roadmap-and-carry-over-between-runs)
 15. [The Assistant: a bounded agent (CP-09)](#15-the-assistant-a-bounded-agent-cp-09)
@@ -527,7 +527,7 @@ results. It's one less service to run on a laptop.
 
 ---
 
-## 12. RICE prioritisation
+## 12. Prioritisation: RICE and the other frameworks
 
 Code: [`elucis/modules/prioritisation/scoring.py`](../../backend/src/elucis/modules/prioritisation/scoring.py), [`service.py`](../../backend/src/elucis/modules/prioritisation/service.py) (IMP-50).
 
@@ -548,7 +548,45 @@ No model is involved. Every input carries its value, its origin and the reasons 
 **Why rules and not a model.** Prioritisation must be explainable and repeatable: the same
 inputs always give the same score (AC-PRI-01), and every input shows *why*.
 
-**Limits.** Impact comes from labels, not from business value, and ICE scoring is not built.
+### Frameworks per workspace (IMP-72)
+
+Code: `scoring.apply`, `service.set_scoring`; migration 0016.
+
+An Owner chooses the framework on the Priorities page (`PUT /workspaces/{ws}/scoring`). Each
+framework reads the **same evidence inputs** described above, so switching never changes what
+the evidence says. It changes only how the inputs are combined:
+
+| Framework | Score | Notes |
+|---|---|---|
+| **RICE** (default) | Reach × Impact × Confidence ÷ Effort | As above |
+| **ICE** | Impact × Confidence × Ease, each 1 to 10 | Impact {0.25, 0.5, 1, 2, 3} → {2, 4, 6, 8, 10}; Confidence × 10; no Reach |
+| **Value vs Effort** | (Reach × Impact) ÷ Effort | Confidence is not used |
+| **Weighted** | 100 × Σ weightᵢ × inputᵢ ÷ Σ weights | Inputs scaled 0 to 1: Reach ÷ the largest Reach in the ranking, Impact ÷ 3, Confidence, Ease ÷ 10. Weights 0 to 10, default 3, 3, 2, 2 |
+
+**Ease** is the inverse of Effort in fixed bands. Up to 1 week gives 10, up to 2 weeks 8, up
+to 4 weeks 6, up to 8 weeks 4 and up to 16 weeks 2; anything longer gives 1. Ease is shown as
+its own input card with its reason, and it follows the person's estimate when there is one.
+
+**Storage.** `scoring_configs` (D07, unused before) stores each choice as a new version. The
+previous row stays stored and inactive, and a partial unique index keeps one active row per
+workspace. Each row also stores the impact and confidence levels in force at the time.
+
+**Permissions and audit.**
+- Viewers and Editors can read the framework (`GET …/scoring`); only Owners change it.
+- Each change writes `scoring.changed` to the audit log, with the framework, the previous one,
+  the version and the weights.
+- Choosing the current framework again stores nothing.
+
+**Where the framework reaches.**
+- The roadmap places items by rank, so it follows the framework.
+- PRD facts say "rank 2 of 9 by ICE score 640".
+- The Assistant reads the same ranking.
+
+**Limits.**
+- Impact comes from labels, not from business value.
+- Weighted Reach is relative to the current ranking, so one item's score can change when another
+  grows.
+- ICE scores often tie. Ties are broken by Effort, then by record count.
 
 ---
 
@@ -597,7 +635,50 @@ evidence or figures.
 
 - The checks prove that citations exist and numbers are real. They do not prove a statement
   is a fair reading of its record; a person still reviews the draft.
-- Stories and acceptance criteria (CP-07) are not built.
+
+### User stories (CP-06 stories step, IMP-71)
+
+```mermaid
+flowchart LR
+    B["Write user stories (PRD page)<br/>or PRD with user stories (Requests)"] --> J["generate_document job, stories: true"]
+    J --> V["Current version: problem, requirements, facts, the same evidence pack"]
+    V --> M["CP-06/stories (schema-constrained)"]
+    M --> C{"check_stories_output"}
+    C -- fails --> M
+    C -- passes --> S["Next PRD version with the stories"]
+```
+
+1. **Input.** The PRD's problem (markers removed) and requirements, its facts block and the
+   same evidence pack, so a story can only cite records the PRD already cites from.
+2. **Output.** 2 to 6 stories: `as_a`, `i_want` (read after "I want to"), `so_that` (read after
+   "so that I can"), 1 to 3 evidence codes, and 1 to 4 Given/When/Then criteria. The model
+   writes the phrases; the product writes the sentence, removes a repeated "As a" or "I want
+   to", and lowers a capital first letter.
+3. **`check_stories_output` rules**, each broken one fed back for a retry:
+   - every story cites at least one code in the pack, and no unknown code;
+   - **no number** in any story or criterion that is not in the facts or the PRD's
+     requirements (the stories restate requirements such as "24/7").
+4. **Saved as the next version** of the PRD, with the sections unchanged and
+   `content.stories`; `check_stories` adds a flag for a story citing an unknown record or
+   none, on generation and on every edit. Edits send the stories with the sections; leaving
+   them out keeps them. The Markdown export lists them after the sections.
+5. **Status.** `stories_status` comes from the latest job asked to write stories for that
+   PRD: `writing` while it runs, `failed` when the stories still broke the rules (nothing is
+   saved), otherwise `none`. A request group can get a PRD and its stories in one job; a
+   retried job finds the PRD written and goes straight to the stories.
+
+**Why in the version's JSON.** D07's `user_stories` and `acceptance_criteria` tables have no
+place for the cited records, and PRD sections already live in the version (IMP-51). Keeping
+stories there versions them with the PRD and needs no migration. The tables stay unused
+(**proposed** change to D07).
+
+**Measured** ([STORY_QUALITY.md](../evaluation/STORY_QUALITY.md)): stories for 4 of 4 PRDs
+in 10–25 s, every story citing a record, every marker valid, no number outside the facts and
+requirements. Five prompt versions were tried on the same PRDs to get there.
+
+**Limits.** The number rule matches digits, not their meaning, and numbers written as words
+are not checked. Criteria are often generic and are drafts for the team to sharpen. No CP-07
+support check and no approval flow yet.
 
 ---
 
@@ -647,6 +728,51 @@ same thing".
 
 - Merges and splits between runs carry over only to the best single match.
 - Roadmap dependencies, approval and export are not built.
+
+### Milestone suggestions (IMP-75)
+
+Code: [`elucis/modules/roadmap/milestones.py`](../../backend/src/elucis/modules/roadmap/milestones.py).
+
+The product decides the groups and the model only words them, so a grouping can always be
+explained without the model.
+
+- **Links inside one lane:** a dependency, at least 2 shared customer records that are also
+  10% of the smaller item, or the same linked metric and dimension. Linked items (connected
+  components) form one milestone.
+- **The rest** of the lane is grouped in rank order up to the lane capacity. A dependency on
+  an item planned for a later lane is shown as a risk. Items in accepted milestones are left
+  out of new runs.
+- **Text:** the `suggest_milestones` job sends CP-11 the items, reasons, facts read from the
+  database and up to 9 masked evidence records. Every goal and rationale statement must cite
+  a given record and use only numbers from the facts and reasons; a broken rule is retried
+  with the reason. Text that still fails is not stored; the milestone keeps its computed
+  reasons and a fallback title.
+- **Decisions:** accept, dismiss, reopen or edit; edits are checked again like PRD edits. A
+  new run marks open suggestions superseded. Effort totals are read live.
+
+Measured on Evaluation: [MILESTONE_QUALITY.md](../evaluation/MILESTONE_QUALITY.md).
+
+### Executive summary reports (IMP-76)
+
+Code: [`elucis/modules/reports/`](../../backend/src/elucis/modules/reports/).
+
+Figures come from the database and the model writes only the narrative around them.
+
+- **Snapshot:** the job reads the framework, top pain points with trends, top requests, top
+  priorities with score and effort, linked usage metrics and conflicts, and the newest
+  roadmap with its accepted milestones. The snapshot is saved with the report, and the page
+  and the Markdown export draw their tables from it.
+- **Text:** CP-08 gets the snapshot worded as facts plus 8 masked records of the top
+  priorities. Every statement except the open questions must cite a given record; numbers
+  must be among the facts; words such as "growing" are refused when no trend is known.
+  Without a linked usage metric, the Feedback and usage section shows the database's message
+  instead of model text. A report that keeps failing is saved as not written.
+- **Export:** Markdown from the server (`/reports/{id}/export`); PDF through the browser's
+  print dialog, with the app shell hidden by print styles.
+
+Measured on Evaluation: [REPORT_QUALITY.md](../evaluation/REPORT_QUALITY.md).
+
+All five generated outputs (PRDs, stories, Assistant, milestones, reports) were re-checked together on 15 Dec: [OUTPUT_QUALITY.md](../evaluation/OUTPUT_QUALITY.md).
 
 ---
 

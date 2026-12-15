@@ -31,7 +31,9 @@ from elucis.db.models import (
     RequestMembership,
     Theme,
     ThemeMembership,
+    ThemeMetricLink,
 )
+from elucis.modules.analytics import links
 
 THRESHOLD = 0.5
 
@@ -98,17 +100,19 @@ def carry_over(db: Session, ws: uuid.UUID, previous: uuid.UUID | None, run_id: u
         return 0
     o, t, r = Opportunity, Theme, AggregatedRequest
     carried = 0
-    for membership, group, column, title_query in (
+    for membership, group, column, link_column, title_query in (
         (
             ThemeMembership,
             ThemeMembership.theme_id,
             o.theme_id,
+            ThemeMetricLink.theme_id,
             select(t.id, t.name).where(t.workspace_id == ws, t.first_run_id == run_id),
         ),
         (
             RequestMembership,
             RequestMembership.request_id,
             o.request_id,
+            ThemeMetricLink.request_id,
             select(r.id, r.title).where(r.workspace_id == ws, r.first_run_id == run_id),
         ),
     ):
@@ -119,13 +123,19 @@ def carry_over(db: Session, ws: uuid.UUID, previous: uuid.UUID | None, run_id: u
             ).all()
             if gid is not None
         }
-        old = _members(db, ws, previous, membership, group, groups=list(opportunities))
+        # Metric links follow their group too (IMP-74).
+        linked = links.linked_groups(db, ws, link_column)
+        old = _members(
+            db, ws, previous, membership, group, groups=list(set(opportunities) | linked)
+        )
         if not old:
             continue
         titles: dict[uuid.UUID, str] = dict(db.execute(title_query).all())
         for pair in match(old, _members(db, ws, run_id, membership, group)):
-            if pair.new in opportunities:  # already has its own row (one per group)
-                continue
+            if pair.old in linked:
+                links.carry_links(db, ws, link_column, pair.old, pair.new)
+            if pair.old not in opportunities or pair.new in opportunities:
+                continue  # nothing to carry, or the new group has its own row
             db.execute(
                 update(o)
                 .where(o.workspace_id == ws, o.id == opportunities[pair.old])

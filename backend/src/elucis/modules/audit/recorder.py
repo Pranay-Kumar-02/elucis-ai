@@ -30,6 +30,14 @@ ALLOWED_DETAIL_KEYS = frozenset(
         "version",  # label.reviewed (IMP-59): the version saved
         "decision",  # label.reviewed: accepted or corrected
         "tools",  # assistant.answered (IMP-64): how many tool calls the answer made
+        "framework",  # scoring.changed (IMP-72): the framework chosen
+        "previous_framework",  # scoring.changed: the framework it replaced
+        "weights",  # scoring.changed: Weighted scoring weights, numbers only
+        "usage_reach_metric_id",  # scoring.changed (IMP-74): the usage-reach metric, or null
+        "item_kind",  # metric_link.created (IMP-74): theme or request
+        "item_id",  # metric_link.created: the linked theme or request group
+        "metric_id",  # metric_link.created: the linked metric
+        "expected_relation",  # metric_link.created: positive or negative
     }
 )
 

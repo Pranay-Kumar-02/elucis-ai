@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import BigInteger, Boolean, Index, Integer, Numeric, Text, Uuid, text
-from sqlalchemy.dialects.postgresql import REAL
+from sqlalchemy.dialects.postgresql import JSONB, REAL
 from sqlalchemy.orm import Mapped, mapped_column
 
 from elucis.db.base import Base
@@ -31,18 +31,24 @@ class ScoringConfig(StdColumns, Base):
     __tablename__ = "scoring_configs"
     __table_args__ = std_args(
         "scoring_configs",
-        check_in("scoring_configs", "framework", "rice", "ice"),
+        check_in("scoring_configs", "framework", "rice", "ice", "value_effort", "weighted"),
+        check("scoring_configs", "weights", "(framework = 'weighted') = (weights IS NOT NULL)"),
         Index(
             "uq_scoring_configs_active",
             "workspace_id",
             unique=True,
             postgresql_where=text("is_active"),
         ),
+        tenant_fk("scoring_configs", "usage_reach_metric_id", "metric_definitions"),
     )
 
     framework: Mapped[str] = mapped_column(Text)
     impact_scale: Mapped[dict[str, Any]] = mapped_column(Json)
     confidence_rules: Mapped[dict[str, Any]] = mapped_column(Json)
+    # Weighted scoring only (IMP-72, 0016).
+    weights: Mapped[dict[str, float] | None] = mapped_column(JSONB(none_as_null=True))
+    # The metric whose linked values count users for Reach; NULL = count records (0017).
+    usage_reach_metric_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     lane_capacity_weeks: Mapped[float] = mapped_column(REAL, server_default=text("6"))
     version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { applyMove } from "@/features/roadmap/queries";
-import type { RoadmapItemOut, RoadmapOut } from "@/lib/api/types";
+import type { MilestoneOut, RoadmapItemOut, RoadmapOut } from "@/lib/api/types";
 import {
   healthyResponse,
   json,
@@ -170,5 +170,156 @@ describe("Roadmap (IMP-52)", () => {
     expect(await screen.findByRole("region", { name: "Now" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Move Item/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Propose/ })).toBeNull();
+  });
+
+  describe("Milestones (IMP-75)", () => {
+    const milestone: MilestoneOut = {
+      id: "m1",
+      status: "suggested",
+      lane: "now",
+      position: 0,
+      title: "Reliable checkout",
+      goal: "- Customers finish paying without errors. [E1]",
+      rationale: "- Both items come from the same failed payments. [E2]",
+      written: true,
+      edited: false,
+      reasons: [
+        { kind: "shared_records", text: "“Item 1” and “Item 2” share 12 customer records." },
+      ],
+      facts: ["Lane: Now"],
+      items: [
+        {
+          item_id: "i1",
+          title: "Item 1",
+          kind: "theme",
+          source_id: "t1",
+          lane: "now",
+          rank: 1,
+          score: 19,
+          effort_weeks: 2,
+        },
+        {
+          item_id: "i2",
+          title: "Item 2",
+          kind: "theme",
+          source_id: "t2",
+          lane: "next",
+          rank: 2,
+          score: 18,
+          effort_weeks: 2,
+        },
+      ],
+      effort_weeks: 4,
+      evidence: [
+        {
+          code: "E1",
+          record_id: "r1",
+          text: "Payment spins forever.",
+          source_type: "review",
+          occurred_at: null,
+        },
+        {
+          code: "E2",
+          record_id: "r2",
+          text: "Card declined twice.",
+          source_type: "ticket",
+          occurred_at: null,
+        },
+      ],
+      issues: [],
+      model: "qwen3:4b",
+      prompt_version: "1.0.0",
+      created_at: "2026-12-15T10:00:00Z",
+      decided_at: null,
+    };
+    const base = {
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/roadmaps`]: () =>
+        json({ items: [{ id: RM, name: "Roadmap", created_at: "x", item_count: 4 }] }),
+      [`${WS}/roadmaps/${RM}`]: () => json(roadmap),
+    };
+
+    function milestonesRoute(body: object) {
+      return { [`${WS}/roadmaps/${RM}/milestones`]: () => json(body) };
+    }
+
+    it("starts a suggestion run and says it is running", async () => {
+      let started = false;
+      mockFetch({
+        ...base,
+        [`${WS}/roadmaps/${RM}/milestones`]: (_path, init) => {
+          if (init?.method === "POST") {
+            started = true;
+            return json({ job_id: "j1", resource_id: RM, status: "queued" }, 202);
+          }
+          return json({ roadmap_id: RM, generating: started, last_run: null, milestones: [] });
+        },
+      });
+      await renderSignedIn("/roadmap");
+      expect(await screen.findByText(/No milestones yet/)).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Suggest milestones" }));
+      expect(await screen.findByText(/Suggesting milestones\./)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Suggesting…" })).toBeDisabled();
+      expect(started).toBe(true);
+    });
+
+    it("shows cited goals, computed reasons and moved items, and accepts a milestone", async () => {
+      const patches: unknown[] = [];
+      mockFetch({
+        ...base,
+        ...milestonesRoute({
+          roadmap_id: RM,
+          generating: false,
+          last_run: "succeeded",
+          milestones: [milestone],
+        }),
+        [`${WS}/roadmaps/${RM}/milestones/m1`]: (_path, init) => {
+          patches.push(jsonBody(init));
+          return json({ ...milestone, status: "accepted" });
+        },
+      });
+      await renderSignedIn("/roadmap");
+      const card = await screen.findByRole("listitem", { name: "Reliable checkout" });
+      expect(within(card).getByText("Now · 2 items · 4 weeks")).toBeVisible();
+      expect(within(card).getByRole("button", { name: "Open evidence E1" })).toBeVisible();
+      expect(within(card).getByText(/share 12 customer records/)).toBeVisible();
+      expect(within(card).getByText(/moved to Next/)).toBeVisible();
+      expect(within(card).getByRole("link", { name: "Item 1" })).toHaveAttribute(
+        "href",
+        "/priorities?item=t1",
+      );
+      await userEvent.click(within(card).getByRole("button", { name: "Accept" }));
+      await waitFor(() => {
+        expect(patches).toEqual([{ status: "accepted" }]);
+      });
+    });
+
+    it("says when a goal failed the checks, and gives Viewers no controls", async () => {
+      mockFetch({
+        ...base,
+        "/api/v1/auth/me": () =>
+          json({ ...signedInMe, memberships: [{ ...signedInMe.memberships[0], role: "viewer" }] }),
+        ...milestonesRoute({
+          roadmap_id: RM,
+          generating: false,
+          last_run: "succeeded_with_errors",
+          milestones: [
+            {
+              ...milestone,
+              written: false,
+              goal: "",
+              rationale: "",
+              title: "Now: Item 1 and 1 more",
+            },
+          ],
+        }),
+      });
+      await renderSignedIn("/roadmap");
+      const card = await screen.findByRole("listitem", { name: "Now: Item 1 and 1 more" });
+      expect(within(card).getByText(/did not pass the evidence checks/)).toBeVisible();
+      expect(screen.getByText(/Some goals did not pass the evidence checks/)).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Suggest/ })).toBeNull();
+    });
   });
 });

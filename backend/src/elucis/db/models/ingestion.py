@@ -39,6 +39,7 @@ JOB_TYPES = (
     "delete_import",
     "delete_workspace",
     "evaluation",
+    "suggest_milestones",  # IMP-75 (migration 0018)
 )
 JOB_STATUSES = (
     "queued",

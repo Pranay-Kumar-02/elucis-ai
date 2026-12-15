@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GeneratePrdButton } from "@/features/documents/GeneratePrdButton";
 import { formatWhen } from "@/features/imports/labels";
+import { Milestones } from "@/features/roadmap/Milestones";
 import {
   LANES,
   useMoveItem,
@@ -410,6 +411,7 @@ export function RoadmapPage() {
             change an estimate there.
           </p>
           <Board ws={ws} roadmap={roadmap.data} canEdit={canEdit} />
+          <Milestones ws={ws} roadmap={roadmap.data} canEdit={canEdit} />
           {canEdit && (
             <div className="rounded-xl border bg-card p-5">
               <ProposeForm ws={ws} again />

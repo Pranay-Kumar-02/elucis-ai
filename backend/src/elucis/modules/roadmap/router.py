@@ -1,5 +1,6 @@
-"""Roadmap API (IMP-52, proposed): propose, list, read and reorder (D09 API-68 to API-70).
-Dependencies (API-71), approval (API-72) and export (API-73) are not built yet."""
+"""Roadmap API (IMP-52, proposed): propose, list, read and reorder (D09 API-68 to API-70),
+and milestone suggestions (IMP-75, proposed). Dependencies (API-71), approval (API-72) and
+export (API-73) are not built yet."""
 
 from __future__ import annotations
 
@@ -8,9 +9,19 @@ import uuid
 from fastapi import APIRouter, status
 
 from elucis.api.auth import DbDep, EditorDep, ViewerDep
+from elucis.api.deps import SettingsDep
 from elucis.api.pagination import Page
-from elucis.modules.roadmap import service
-from elucis.modules.roadmap.schemas import MoveIn, ProposeIn, RoadmapOut, RoadmapSummaryOut
+from elucis.modules.identity.schemas import JobRef
+from elucis.modules.roadmap import milestones, service
+from elucis.modules.roadmap.schemas import (
+    MilestoneIn,
+    MilestoneOut,
+    MilestonesOut,
+    MoveIn,
+    ProposeIn,
+    RoadmapOut,
+    RoadmapSummaryOut,
+)
 
 router = APIRouter(prefix="/workspaces/{ws}", tags=["roadmaps"])
 
@@ -42,3 +53,37 @@ def move_item(
     *, roadmap_id: uuid.UUID, item_id: uuid.UUID, body: MoveIn, ctx: EditorDep, db: DbDep
 ) -> RoadmapOut:
     return service.move_item(db, ctx, roadmap_id, item_id, body)
+
+
+@router.post(
+    "/roadmaps/{roadmap_id}/milestones",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Suggest milestones for a roadmap (IMP-75, proposed)",
+)
+def suggest_milestones(
+    *, roadmap_id: uuid.UUID, ctx: EditorDep, db: DbDep, settings: SettingsDep
+) -> JobRef:
+    return milestones.start(db, settings, ctx, roadmap_id)
+
+
+@router.get(
+    "/roadmaps/{roadmap_id}/milestones",
+    summary="Milestone suggestions and decisions for a roadmap (IMP-75, proposed)",
+)
+def list_milestones(*, roadmap_id: uuid.UUID, ctx: ViewerDep, db: DbDep) -> MilestonesOut:
+    return milestones.milestones(db, ctx, roadmap_id)
+
+
+@router.patch(
+    "/roadmaps/{roadmap_id}/milestones/{milestone_id}",
+    summary="Accept, dismiss or edit a milestone (IMP-75, proposed)",
+)
+def update_milestone(
+    *,
+    roadmap_id: uuid.UUID,
+    milestone_id: uuid.UUID,
+    body: MilestoneIn,
+    ctx: EditorDep,
+    db: DbDep,
+) -> MilestoneOut:
+    return milestones.update(db, ctx, roadmap_id, milestone_id, body)

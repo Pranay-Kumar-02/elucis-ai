@@ -1,4 +1,5 @@
-"""Priorities: every pain point and request group of the current run, scored with RICE and
+"""Priorities: every pain point and request group of the current run, scored with the
+workspace's framework (RICE by default; ICE, Value vs Effort or Weighted scoring, IMP-72) and
 ranked (SVC-15; IMP-50, proposed). Reach, Impact and Confidence are computed when read from
 the stored run, the same way Insights figures are (IMP-35); only a person's Effort is stored,
 as a ``score_inputs`` row with origin ``person`` on the item's ``opportunities`` row, which is
@@ -12,6 +13,7 @@ Call chain::
       _sources / _efforts / ...            -> the remaining inputs
       _item(...)                           -> one PriorityOut with every reason
     set_effort(db, ctx, kind, id, weeks)   -> the rescored item
+    scoring_config / set_scoring           -> the framework, kept as versions (scoring_configs)
 """
 
 from __future__ import annotations
@@ -28,14 +30,17 @@ from elucis.core.errors import NotFoundError
 from elucis.db.models import (
     AggregatedRequest,
     FeedbackRecord,
+    MetricDefinition,
     Opportunity,
     RecordClassification,
     RequestMembership,
     ScoreInput,
+    ScoringConfig,
     Theme,
     ThemeMembership,
     ThemeRunStats,
 )
+from elucis.modules.analytics import links
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.insights import service as insights
@@ -48,8 +53,11 @@ from elucis.modules.prioritisation.schemas import (
     PrioritiesOut,
     PriorityOut,
     ScoreInputOut,
+    ScoringIn,
+    ScoringOut,
+    Weights,
 )
-from elucis.modules.prioritisation.scoring import DIVIDED_BY, TIMES, number, pct, weeks
+from elucis.modules.prioritisation.scoring import weeks
 
 
 def _sources(
@@ -183,17 +191,13 @@ def _item(
             reasons=[f"Default of {weeks(effort_value)} until someone estimates it."],
             set_at=None,
         )
-    score = scoring.rice(n, imp.value, conf.value, effort_value)
     return PriorityOut(
         kind=kind,
         id=gid,
         title=title,
         rank=0,
-        score=score,
-        formula=(
-            f"{records} {TIMES} {number(imp.value)} ({imp.label}) {TIMES} {pct(conf.value)} "
-            f"{DIVIDED_BY} {weeks(effort_value)} = {number(score)}"
-        ),
+        score=0,  # set by _score, once every item's Reach is known
+        formula="",
         record_count=n,
         known_customers=s.known_customers,
         sources=sources,
@@ -209,18 +213,224 @@ def _item(
     )
 
 
+def _apply_behaviour(item: PriorityOut, config: ScoringOut) -> None:
+    """Linked metrics change two inputs, both with their reasons shown (IMP-74):
+
+    * a feedback-versus-behaviour conflict lowers Confidence one level (D03 SVC-15 factor 4,
+      FR-PRI-10);
+    * with usage reach on, Reach is the linked metric's latest value (D03: "or a linked
+      metric's user count"); items without such a link keep counting records, and say so.
+    """
+    conflicted = [m for m in item.metrics if m.conflict]
+    if conflicted:
+        levels = scoring.CONFIDENCE_LEVELS
+        at = next(
+            (k for k, (v, _l) in enumerate(levels) if v == item.confidence.value), len(levels) - 1
+        )
+        value, label = levels[min(at + 1, len(levels) - 1)]
+        kept = [
+            r.replace("Not lowered:", "Evidence checks passed:", 1) for r in item.confidence.reasons
+        ]
+        item.confidence = ScoreInputOut(
+            value=value,
+            label=label,
+            origin=item.confidence.origin,
+            reasons=[
+                *kept,
+                (
+                    f"Lowered one level from {item.confidence.label}"
+                    if label != item.confidence.label
+                    else "Already at the lowest level"
+                )
+                + ": feedback and a linked metric disagree (see Usage metrics).",
+            ],
+        )
+    metric_id = config.usage_reach_metric_id
+    if metric_id is None:
+        return
+    found = links.usage_reach(item, metric_id)
+    name = config.usage_reach_metric_name or "the usage metric"
+    if found is None:
+        item.reach.reasons.append(
+            f"Usage reach is on, but this item has no link to {name} with a value, so Reach "
+            "counts records."
+        )
+        return
+    n, reasons = found
+    item.reach = ScoreInputOut(
+        value=n,
+        label=f"{n:,} ({name})",
+        origin="usage",
+        reasons=[
+            f"Usage reach: the latest {name} for the linked dimension"
+            f"{'s' if len(reasons) > 1 else ''}.",
+            *reasons,
+            f"Feedback alone: {item.record_count:,} records.",
+        ],
+    )
+
+
+def _score(items: list[PriorityOut], config: ScoringOut) -> None:
+    """Score every item with the workspace's framework, from the same inputs."""
+    weights = (config.weights or Weights(**scoring.DEFAULT_WEIGHTS)).model_dump()
+    max_reach = max((int(i.reach.value) for i in items), default=0)
+    for item in items:
+        scored = scoring.apply(
+            config.framework,
+            weights,
+            reach=int(item.reach.value),
+            impact_value=item.impact.value,
+            impact_label=item.impact.label,
+            confidence_value=item.confidence.value,
+            effort_weeks=item.effort.value,
+            max_reach=max_reach,
+            reach_label=item.reach.label if item.reach.origin == "usage" else None,
+        )
+        item.score, item.formula = scored.score, scored.formula
+        if config.framework in ("ice", "weighted"):
+            e = scoring.ease(item.effort.value)
+            item.ease = ScoreInputOut(
+                value=e.value, label=e.label, origin=item.effort.origin, reasons=list(e.reasons)
+            )
+
+
+def _out(
+    framework: str,
+    weights: dict[str, float] | None,
+    version: int,
+    at: Any,
+    usage: tuple[uuid.UUID, str] | None = None,
+) -> ScoringOut:
+    return ScoringOut(
+        framework=framework,  # type: ignore[arg-type]
+        name=scoring.FRAMEWORK_NAMES[framework],
+        formula=scoring.FRAMEWORK_FORMULAS[framework],
+        usage_reach_metric_id=usage[0] if usage else None,
+        usage_reach_metric_name=usage[1] if usage else None,
+        weights=Weights(**weights) if weights else None,
+        version=version,
+        changed_at=at,
+    )
+
+
+def _active(db: Session, ws: uuid.UUID) -> ScoringConfig | None:
+    return db.execute(
+        select(ScoringConfig).where(ScoringConfig.workspace_id == ws, ScoringConfig.is_active)
+    ).scalar_one_or_none()
+
+
+def scoring_config(db: Session, ws: uuid.UUID) -> ScoringOut:
+    """The workspace's framework: the active ``scoring_configs`` row, or RICE until an Owner
+    chooses (IMP-72)."""
+    row = _active(db, ws)
+    if row is None:
+        return _out("rice", None, 0, None)
+    usage = None
+    if row.usage_reach_metric_id is not None:
+        name = db.execute(
+            select(MetricDefinition.name).where(
+                MetricDefinition.workspace_id == ws,
+                MetricDefinition.id == row.usage_reach_metric_id,
+            )
+        ).scalar_one()
+        usage = (row.usage_reach_metric_id, name)
+    return _out(row.framework, row.weights, row.version, row.created_at, usage)
+
+
+def set_scoring(db: Session, ctx: WorkspaceContext, body: ScoringIn) -> ScoringOut:
+    """Choose the framework (Owner). Each change is a new version; the old one stays stored,
+    inactive. Choosing the current framework and weights again changes nothing."""
+    ws = ctx.workspace_id
+    weights = (
+        (body.weights or Weights(**scoring.DEFAULT_WEIGHTS)).model_dump()
+        if body.framework == "weighted"
+        else None
+    )
+    current = db.execute(
+        select(ScoringConfig)
+        .where(ScoringConfig.workspace_id == ws, ScoringConfig.is_active)
+        .with_for_update()
+    ).scalar_one_or_none()
+    previous = current.framework if current else "rice"
+    previous_usage = current.usage_reach_metric_id if current else None
+    if body.usage_reach_metric_id is not None and (
+        db.execute(
+            select(MetricDefinition.id).where(
+                MetricDefinition.workspace_id == ws,
+                MetricDefinition.id == body.usage_reach_metric_id,
+            )
+        ).scalar_one_or_none()
+        is None
+    ):
+        raise NotFoundError("The metric was not found.")
+    if (
+        previous == body.framework
+        and (current.weights if current else None) == weights
+        and previous_usage == body.usage_reach_metric_id
+    ):
+        return scoring_config(db, ws)
+    version = (
+        db.execute(
+            select(func.coalesce(func.max(ScoringConfig.version), 0)).where(
+                ScoringConfig.workspace_id == ws
+            )
+        ).scalar_one()
+        + 1
+    )
+    if current is not None:
+        current.is_active = False
+        db.flush()  # one active row per workspace (uq_scoring_configs_active)
+    row = ScoringConfig(
+        workspace_id=ws,
+        framework=body.framework,
+        weights=weights,
+        # The fixed rules the inputs were read with, kept with the version (D07 §3.6).
+        impact_scale={label: value for value, label in scoring.IMPACT_SCALE},
+        confidence_rules={label: value for value, label in scoring.CONFIDENCE_LEVELS},
+        usage_reach_metric_id=body.usage_reach_metric_id,
+        version=version,
+        is_active=True,
+    )
+    db.add(row)
+    db.flush()
+    details: dict[str, Any] = {
+        "framework": body.framework,
+        "previous_framework": previous,
+        "version": version,
+    }
+    if weights:
+        details["weights"] = weights
+    if body.usage_reach_metric_id or previous_usage:
+        details["usage_reach_metric_id"] = (
+            str(body.usage_reach_metric_id) if body.usage_reach_metric_id else None
+        )
+    record(
+        db,
+        action="scoring.changed",
+        workspace_id=ws,
+        actor_user_id=ctx.principal.user_id,
+        target_type="scoring_config",
+        target_id=row.id,
+        details=details,
+        ip=ctx.principal.ip,
+    )
+    return scoring_config(db, ws)
+
+
 def priorities(db: Session, ctx: WorkspaceContext) -> PrioritiesOut:
     return ranking(db, ctx.workspace_id)
 
 
 def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
     """The ranked items of the workspace's current run (also used by the PRD job)."""
+    config = scoring_config(db, ws)
     run = insights._run(db, ws, None)
     if run is None:
         return PrioritiesOut(
             run_id=None,
             run_finished_at=None,
             default_effort_weeks=scoring.DEFAULT_EFFORT_WEEKS,
+            scoring=config,
             items=[],
         )
     tm, rm = ThemeMembership, RequestMembership
@@ -295,6 +505,10 @@ def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
         )
 
     carried = carried_into(db, ws, run.id)
+    links.attach(db, ws, items)
+    for item in items:
+        _apply_behaviour(item, config)
+    _score(items, config)
     items.sort(key=lambda i: (-i.score, i.effort.value, -i.record_count, i.title, str(i.id)))
     for rank, item in enumerate(items, start=1):
         item.rank = rank
@@ -303,6 +517,7 @@ def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
         run_id=run.id,
         run_finished_at=run.finished_at,
         default_effort_weeks=scoring.DEFAULT_EFFORT_WEEKS,
+        scoring=config,
         items=items,
     )
 

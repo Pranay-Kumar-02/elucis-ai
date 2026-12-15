@@ -17,7 +17,7 @@ import numpy as np
 from pydantic import BaseModel
 
 from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
-from elucis.ai.prompts import Cp03Out, Cp04Out, Cp06Out
+from elucis.ai.prompts import Cp03Out, Cp04Out, Cp06Out, Cp06StoriesOut, Cp08Out, Cp11Out
 from elucis.core.errors import ModelUnavailableError
 
 STATS = CallStats("fake", 3, 4, None, 1.0, 2.0, 3.0)
@@ -59,7 +59,10 @@ class FakeGateway:
     """``bad``: texts whose embedding fails; ``down``: every call fails as unreachable;
     ``bad_cp02_batches``: CP-02 replies to multi-record batches with a key missing;
     ``bad_cp03``: CP-03 always cites an unknown ID; ``bad_cp04``: CP-04 never answers validly;
-    ``bad_cp06``: CP-06 always cites an unknown ID."""
+    ``bad_cp06``: CP-06 always cites an unknown ID; ``bad_stories``: the CP-06 stories step
+    always invents a number; ``bad_cp11``: CP-11 always cites an unknown ID;
+    ``unsupported_cp11``: CP-11's goal is about something its records do not say; ``bad_cp08``:
+    CP-08 always invents a number."""
 
     def __init__(
         self,
@@ -70,11 +73,19 @@ class FakeGateway:
         bad_cp03: bool = False,
         bad_cp04: bool = False,
         bad_cp06: bool = False,
+        bad_stories: bool = False,
+        bad_cp11: bool = False,
+        unsupported_cp11: bool = False,
+        bad_cp08: bool = False,
     ) -> None:
         self.bad, self.down = bad, down
         self.bad_cp02_batches, self.bad_cp03 = bad_cp02_batches, bad_cp03
         self.bad_cp04 = bad_cp04
         self.bad_cp06 = bad_cp06
+        self.bad_stories = bad_stories
+        self.bad_cp11 = bad_cp11
+        self.unsupported_cp11 = unsupported_cp11
+        self.bad_cp08 = bad_cp08
         self.calls = 0  # embedding calls
         self.chat_calls: list[str] = []  # schema names, in order
 
@@ -86,7 +97,7 @@ class FakeGateway:
             raise InvalidModelOutputError("bad input")
         return EmbedResult(vectors=[fake_vector(t) for t in texts], stats=STATS)
 
-    def chat_json(
+    def chat_json(  # noqa: PLR0911 - one reply per call point
         self, messages: list[dict[str, str]], schema: type[BaseModel], **_: Any
     ) -> tuple[BaseModel, CallStats]:
         self.chat_calls.append(schema.__name__)
@@ -143,6 +154,70 @@ class FakeGateway:
                 "open_questions": ["Which devices are affected most?"],
             }
             return Cp06Out.model_validate(out6), STATS
+        if schema is Cp06StoriesOut:
+            ids = [k for k, _ in found] or ["E1"]
+            benefit = "see 70% fewer failures" if self.bad_stories else "keep my work"
+            story = {
+                "as_a": "As a customer on mobile",
+                "i_want": "I want to finish the task on the first try",
+                "so_that": benefit,
+                "evidence": ids[:2],
+                "criteria": [
+                    {
+                        "given": "a customer has started the task",
+                        "when": "they confirm it",
+                        "then": "the task completes and they see a confirmation",
+                    }
+                ],
+            }
+            other = {
+                **story,
+                "as_a": "support agent",
+                "i_want": "see why a task failed",
+                "so_that": "help the customer",
+                "evidence": ids[-1:],
+            }
+            return Cp06StoriesOut.model_validate({"stories": [story, other]}), STATS
+        if schema is Cp11Out:
+            ids = [k for k, _ in found] or ["E1"]
+            cite = ["E99"] if self.bad_cp11 else ids[:1]
+
+            def said(i: int) -> str:  # a statement about what the cited record says
+                return (
+                    "Customers no longer hit: "
+                    + " ".join(w for w in found[i][1].split()[:8] if w.isalpha())
+                    if found
+                    else "x"
+                )
+
+            goal = (
+                "Customers control data sharing with third parties."
+                if self.unsupported_cp11
+                else said(0)
+            )
+            out11 = {
+                "title": "Reliable everyday use",
+                "goal": [{"text": goal, "evidence": cite}],
+                "rationale": [{"text": said(-1), "evidence": ids[-1:]}],
+            }
+            return Cp11Out.model_validate(out11), STATS
+        if schema is Cp08Out:
+            ids = [k for k, _ in found] or ["E1"]
+
+            def claim(text: str, cite: list[str]) -> dict[str, Any]:
+                return {"text": text, "evidence": cite}
+
+            top = "Customers lose work in 99 ways." if self.bad_cp08 else "Customers lose work."
+            out8 = {
+                "summary": [claim(top, ids[:1]), claim("Two problems lead the list.", ids[-1:])],
+                "pain_points": [claim("The leading pain point keeps coming up.", ids[:2])],
+                "feedback_usage": [],
+                "priorities": [claim("The top items have the most support.", ids[:1])],
+                "roadmap": [claim("The first lane tackles the top problem.", ids[:1])],
+                "risks": [claim("Evidence for some items is thin.", ids[-1:])],
+                "open_questions": ["Which customers are affected most?"],
+            }
+            return Cp08Out.model_validate(out8), STATS
         raise AssertionError(f"unexpected schema {schema.__name__}")
 
     def close(self) -> None:

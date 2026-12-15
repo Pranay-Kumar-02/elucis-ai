@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 
 from elucis.api.pagination import Page, decode_cursor, encode_cursor
 from elucis.core.config import Settings
-from elucis.core.errors import NotFoundError, ValidationFailedError
+from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from elucis.db.models import DataSource, ImportJob, ImportRowError, Job, SourceFile
+from elucis.modules.analytics import observations
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.identity.repository import enqueue_job
@@ -144,7 +145,12 @@ def check_file(
 ) -> ValidationReportOut:
     """The validation report for a stored file, exactly as an import would see it."""
     row = _stored_file(db, ctx.workspace_id, file_id)
-    return validate_source(load_source(settings, row), data.source_type, data.column_mapping)
+    src = load_source(settings, row)
+    report = validate_source(src, data.source_type, data.column_mapping)
+    if data.source_type is SourceType.METRICS:
+        keys = observations.file_keys(src, data.column_mapping)
+        report.existing_overlap = len(observations.existing_keys(db, ctx.workspace_id, keys))
+    return report
 
 
 # ---------------------------------------------------------------- API-15
@@ -156,22 +162,40 @@ def start_import(
     idempotency_key: str | None,
 ) -> JobRef:
     key = _idempotency_key(idempotency_key)
-    if data.source_type is SourceType.METRICS:
-        raise ValidationFailedError(
-            "Importing product metrics is not available yet; choose a feedback source type.",
-            details=[{"field": "source_type", "issue": "not_supported_yet"}],
-        )
     row = _stored_file(db, ctx.workspace_id, data.source_file_id)
+    src = load_source(settings, row)
     # The same checks the job will apply: mapping fits the file, record limit (A-05).
-    adapter = open_for_rows(load_source(settings, row), data.source_type, data.column_mapping)
+    adapter = open_for_rows(src, data.source_type, data.column_mapping)
     assert adapter.mapping is not None  # noqa: S101 - open_for_rows guarantees it
+    payload: dict[str, str] = {}
+    if data.source_type is SourceType.METRICS:
+        overlap = len(
+            observations.existing_keys(
+                db, ctx.workspace_id, observations.file_keys(src, data.column_mapping)
+            )
+        )
+        if overlap and data.metric_overlap is None:
+            raise ConflictError(
+                f"{overlap:,} row{'' if overlap == 1 else 's'} repeat a metric, date and "
+                "dimension that already hold a value. Choose to replace or keep the stored "
+                "values, or cancel.",
+                code="metric_overlap",
+                details=[{"field": "metric_overlap", "issue": "choice_required", "rows": overlap}],
+            )
+        # Never overwrite without a choice: an overlap that appears later is kept.
+        payload["metric_overlap"] = data.metric_overlap or "keep"
+    elif data.metric_overlap is not None:
+        raise ValidationFailedError(
+            "metric_overlap applies to product metrics only.",
+            details=[{"field": "metric_overlap", "issue": "metrics_only"}],
+        )
 
     import_id = uuid.uuid4()
     job_id = enqueue_job(
         db,
         workspace_id=ctx.workspace_id,
         job_type="ingest",
-        payload={"import_job_id": str(import_id)},
+        payload={"import_job_id": str(import_id), **payload},
         created_by=ctx.principal.user_id,
         idempotency_key=key,
     )

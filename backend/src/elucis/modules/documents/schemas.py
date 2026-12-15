@@ -47,13 +47,35 @@ class EvidenceItemOut(BaseModel):
     occurred_at: datetime | None
 
 
+class Criterion(BaseModel):
+    given: str = Field(min_length=1, max_length=300)
+    when: str = Field(min_length=1, max_length=300)
+    then: str = Field(min_length=1, max_length=300)
+
+
+class Story(BaseModel):
+    """ "As a <as_a>, I want <i_want>, so that <so_that>" (IMP-71, proposed)."""
+
+    as_a: str = Field(min_length=1, max_length=120)
+    i_want: str = Field(min_length=1, max_length=300)
+    so_that: str = Field(min_length=1, max_length=300)
+    evidence: list[str] = Field(max_length=10, description="Evidence markers such as E3")
+    criteria: list[Criterion] = Field(min_length=1, max_length=10)
+
+
 class DocumentDetailOut(DocumentOut):
     sections: list[SectionOut]
+    stories: list[Story] = Field(description="User stories with acceptance criteria")
+    stories_status: Literal["none", "writing", "failed"] = Field(
+        description="The latest request to write user stories: still running, or failed "
+        "(nothing was saved); 'none' otherwise"
+    )
     issues_list: list[IssueOut]
     evidence: list[EvidenceItemOut]
     facts: list[str] = Field(description="Figures computed by the product, given to the model")
     model: str | None
     prompt_version: str | None
+    stories_prompt_version: str | None
     change_note: str | None
 
 
@@ -66,3 +88,6 @@ class DocumentEditIn(BaseModel):
     base_version: int = Field(ge=1)
     title: str = Field(min_length=1, max_length=200)
     sections: list[SectionIn]
+    stories: list[Story] | None = Field(
+        default=None, max_length=12, description="Omit to keep the current stories"
+    )

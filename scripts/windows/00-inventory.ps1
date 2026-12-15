@@ -239,4 +239,4 @@ $md | Out-File -FilePath (Join-Path $ReportDir 'inventory.md') -Encoding utf8
 
 Write-Host ''
 Write-Host "Inventory written to $ReportDir" -ForegroundColor Green
-Write-Host 'Nothing was installed or changed. You can tell Claude it is done.'
+Write-Host 'Nothing was installed or changed.'

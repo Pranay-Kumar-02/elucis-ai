@@ -221,7 +221,7 @@ def _work(
         # not in the index ("printer support"); search it, so the reply says what was found.
         search = PlanCall(tool="search_records", query=run.question[:200], code="")
         plan = Cp09Plan(question_type="about_this_feedback", calls=[search])
-    yield from _run_tools(run, box, sessions, plan, gateway)
+    yield from _run_tools(run, box, sessions, _compare(plan), gateway)
     if not box.evidence:
         return "insufficient"
     with sessions() as db:
@@ -283,6 +283,27 @@ def _plan(
         return Cp09Plan(question_type="about_this_feedback", calls=[search])
     _logged(run, PLAN, "ok", stats, [PLAN.system, user])
     return plan
+
+
+ITEM_CODE = re.compile(r"^[TG]\d{1,3}$")
+
+
+def _compare(plan: Cp09Plan) -> Cp09Plan:
+    """A plan that names two or more themes or request groups compares them, and a comparison
+    needs each item's size. The plan prompt asks for get_theme per item, but the model often
+    searches within each theme instead; the answer then has no counts, counts the quotes it
+    was shown, and the number check removes those statements (#69). So each search within a
+    named theme becomes that theme's detail, whose facts carry its record count."""
+    codes = {c.code.strip().upper() for c in plan.calls}
+    if sum(1 for code in codes if ITEM_CODE.match(code)) < 2:
+        return plan
+    calls = [
+        PlanCall(tool="get_theme", query="", code=c.code.strip().upper())
+        if c.tool == "search_records" and c.code.strip().upper().startswith("T")
+        else c
+        for c in plan.calls
+    ]
+    return plan.model_copy(update={"calls": calls})
 
 
 def _relevant(run: _Run, gateway: AssistantGateway, pending: Pending) -> set[int]:
