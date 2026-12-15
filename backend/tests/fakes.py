@@ -60,7 +60,8 @@ class FakeGateway:
     ``bad_cp02_batches``: CP-02 replies to multi-record batches with a key missing;
     ``bad_cp03``: CP-03 always cites an unknown ID; ``bad_cp04``: CP-04 never answers validly;
     ``bad_cp06``: CP-06 always cites an unknown ID; ``bad_stories``: the CP-06 stories step
-    always invents a number; ``bad_cp11``: CP-11 always cites an unknown ID; ``bad_cp08``:
+    always invents a number; ``bad_cp11``: CP-11 always cites an unknown ID;
+    ``unsupported_cp11``: CP-11's goal is about something its records do not say; ``bad_cp08``:
     CP-08 always invents a number."""
 
     def __init__(
@@ -74,6 +75,7 @@ class FakeGateway:
         bad_cp06: bool = False,
         bad_stories: bool = False,
         bad_cp11: bool = False,
+        unsupported_cp11: bool = False,
         bad_cp08: bool = False,
     ) -> None:
         self.bad, self.down = bad, down
@@ -82,6 +84,7 @@ class FakeGateway:
         self.bad_cp06 = bad_cp06
         self.bad_stories = bad_stories
         self.bad_cp11 = bad_cp11
+        self.unsupported_cp11 = unsupported_cp11
         self.bad_cp08 = bad_cp08
         self.calls = 0  # embedding calls
         self.chat_calls: list[str] = []  # schema names, in order
@@ -178,12 +181,24 @@ class FakeGateway:
         if schema is Cp11Out:
             ids = [k for k, _ in found] or ["E1"]
             cite = ["E99"] if self.bad_cp11 else ids[:1]
+
+            def said(i: int) -> str:  # a statement about what the cited record says
+                return (
+                    "Customers no longer hit: "
+                    + " ".join(w for w in found[i][1].split()[:8] if w.isalpha())
+                    if found
+                    else "x"
+                )
+
+            goal = (
+                "Customers control data sharing with third parties."
+                if self.unsupported_cp11
+                else said(0)
+            )
             out11 = {
                 "title": "Reliable everyday use",
-                "goal": [{"text": "Customers finish their work without errors.", "evidence": cite}],
-                "rationale": [
-                    {"text": "Customers report these problems together.", "evidence": ids[-1:]}
-                ],
+                "goal": [{"text": goal, "evidence": cite}],
+                "rationale": [{"text": said(-1), "evidence": ids[-1:]}],
             }
             return Cp11Out.model_validate(out11), STATS
         if schema is Cp08Out:
