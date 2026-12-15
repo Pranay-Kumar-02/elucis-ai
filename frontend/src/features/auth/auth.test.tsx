@@ -76,7 +76,7 @@ describe("sign-in guard", () => {
     await userEvent.type(screen.getByLabelText("Password"), "correct horse battery");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByText("Too many attempts")).toBeInTheDocument();
-    expect(screen.getByText(/try again in 3 minutes/)).toBeInTheDocument();
+    expect(screen.getByText(/paused for 3 minutes/)).toBeInTheDocument();
   });
 
   it("signs out and returns to sign-in", async () => {
