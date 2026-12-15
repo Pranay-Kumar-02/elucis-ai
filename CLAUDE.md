@@ -92,7 +92,7 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - **Item 1, milestones (IMP-75, migration 0018, CP-11 1.3.0):** approved by the owner on 15 Dec and merged (#51, closes #57). MILESTONE_QUALITY.md on Evaluation: 5 of 5 written, 59 of 59 markers valid, 28 of 28 cited records real, 0 invented numbers. `elucis_dev` is at 0018.
 - **Item 2, executive summary and Reports (IMP-76, CP-08 1.1.0, no migration):** approved by the owner on 15 Dec and merged (#53, closes #58). `/reports` routes (proposed D09 API-59a-d), Reports page and reader, Markdown export, PDF via the browser's print dialog (no new dependency). REPORT_QUALITY.md on Evaluation: 3 of 3 written, 72 of 72 markers valid, 24 of 24 cited records real, 0 invented numbers, figures equal to the database. CP-08 1.0.0 failed on Evaluation (uncited roadmap/risk statements, "growing" without dates), hence 1.1.0.
 - **Item 3, output quality (#59):** OUTPUT_QUALITY.md, one pass on Evaluation on 15 Dec (`develop` 2a53579). Every citation real and 0 invented numbers in all five outputs; Assistant 23 of 25 (A6 refused by the planner, C4 "Not enough evidence"). `check_support.py` (word overlap between a statement and its cited records) flagged 5 statements; 2 in one milestone are genuinely unsupported. Follow-up issues: #67 (milestone cites one item's records for items not in the run), #68 (planner refuses a count question when the index lists many PRDs), #69 (C4 comparison), #70 (stories "so that I can to").
-- F-19 (open): the downgrade guards of 0016 and 0017 cannot see rows under forced RLS.
+- F-19 (resolved, #56, PR #66): the downgrade guards of 0016 and 0017 now lift forced RLS for their check, like 0018.
 
 **Milestone 3 done and approved by the owner (14 Dec).**
 
@@ -168,7 +168,7 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 
 ## Next tasks, in order
 
-1. Milestone 4 follow-ups #67 to #70 (from OUTPUT_QUALITY.md), once the owner picks which to fix; #66 (F-19) awaits owner review.
+1. Milestone 4 follow-ups #67 to #70 (from OUTPUT_QUALITY.md): #68 and #69, then #67, then #70, one PR each (owner, 15 Dec).
 2. Next release (CONTRIBUTING "Releases"): move `[Unreleased]` under the new version first.
 3. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
 4. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.

@@ -55,6 +55,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   are trusted from nginx only and cannot be forged, and only nginx can reach the API.
 
 ### Fixed
+- Downgrading the database past migrations 0016 or 0017 now refuses while Value vs Effort
+  or Weighted scoring, metric dimensions or usage reach are in use, instead of dropping that
+  data: row-level security had hidden those rows from the check.
 - CSV imports skip blank lines before the header row, and say how many were skipped,
   instead of rejecting the file as having an empty header.
 
