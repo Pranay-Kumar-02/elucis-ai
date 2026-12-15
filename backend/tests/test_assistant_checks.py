@@ -9,8 +9,8 @@ import pytest
 from pydantic import ValidationError
 
 from elucis.modules.assistant.checks import problems
-from elucis.modules.assistant.prompts import Cp09Statement, PlanCall, ToolName
-from elucis.modules.assistant.service import _arguments, tidy
+from elucis.modules.assistant.prompts import Cp09Plan, Cp09Statement, PlanCall, ToolName
+from elucis.modules.assistant.service import _arguments, _compare, tidy
 from elucis.modules.assistant.tools import TOOLS, distinct_titles
 from elucis.modules.documents.schemas import DocumentOut
 
@@ -146,3 +146,28 @@ def test_the_plan_index_lists_each_prd_title_once_newest_first() -> None:
     assert [d.title for d in kept] == ["Fix login", "Account recovery", "Privacy controls"]
     assert kept[0] is newest[0] and kept[1] is newest[1]
     assert distinct_titles(newest, 2) == kept[:2]
+
+
+def test_a_plan_naming_two_items_reads_each_theme_so_its_size_is_a_fact() -> None:
+    """C4 "Compare account suspension complaints with verification code problems" was
+    planned as a search within each theme, so no record count reached the answer (#69)."""
+
+    def plan(*calls: tuple[ToolName, str, str]) -> Cp09Plan:
+        return Cp09Plan(
+            question_type="about_this_feedback",
+            calls=[PlanCall(tool=t, query=q, code=c) for t, q, c in calls],
+        )
+
+    compared = _compare(
+        plan(("search_records", "account suspension", "T5"), ("search_records", "codes", "t8"))
+    )
+    assert [(c.tool, c.code) for c in compared.calls] == [("get_theme", "T5"), ("get_theme", "T8")]
+    mixed = _compare(plan(("search_records", "login", "T2"), ("get_request_group", "", "G1")))
+    assert [(c.tool, c.code) for c in mixed.calls] == [
+        ("get_theme", "T2"),
+        ("get_request_group", "G1"),
+    ]
+    one = plan(("search_records", "checkout", "T3"), ("get_theme", "", "T3"))
+    assert _compare(one) == one  # one item is not a comparison: its search stays
+    free = plan(("search_records", "refunds", ""), ("count_records", "refund", ""))
+    assert _compare(free) == free
