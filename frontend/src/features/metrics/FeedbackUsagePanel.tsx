@@ -45,7 +45,7 @@ export function FeedbackUsagePanel({ ws }: { ws: string }) {
         {conflicts.data && !conflicts.data.behaviour_data && (
           <p className="text-small text-ink-3">
             {conflicts.data.message}{" "}
-            <Link to="/imports" className="text-lagoon hover:underline">
+            <Link to="/imports" className="text-lagoon underline underline-offset-2">
               Import metrics
             </Link>
           </p>
@@ -53,7 +53,7 @@ export function FeedbackUsagePanel({ ws }: { ws: string }) {
         {conflicts.data?.behaviour_data && linked.length === 0 && (
           <p className="text-small text-ink-3">
             {conflicts.data.message} Link a metric from an item on{" "}
-            <Link to="/priorities" className="text-lagoon hover:underline">
+            <Link to="/priorities" className="text-lagoon underline underline-offset-2">
               Priorities
             </Link>
             .
