@@ -227,6 +227,8 @@ def main() -> None:
         "- The checks prove that each cited record exists and that every number comes from the "
         "database; they do not prove that a record supports the statement citing it. That needs "
         "a human reading the quotes (the report shows them under each statement).",
+        "- Wording is not checked: a statement may call a count of records a count of users "
+        "or customers, which the data does not say.",
         "- One workspace, a handful of runs: indicative, not a benchmark.",
     ]
     if args.out:
