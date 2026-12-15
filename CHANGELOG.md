@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+From evidence to plans. PRDs now come with user stories, prioritisation follows the
+framework your team uses, product metrics sit next to the feedback, and the Roadmap and the
+new Reports page turn priorities into milestones and an executive summary. Every generated
+statement still cites customer records, and every number still comes from the database.
+
 ### Added
 - User stories for PRDs: "As a …, I want to …, so that I can …" with Given/When/Then
   acceptance criteria, written by the local model from the PRD's requirements and evidence.
@@ -48,7 +55,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   as PDF through the browser's print dialog.
 - An output-quality evaluation across PRDs, user stories, the Assistant, milestone
   suggestions and executive summaries (`docs/evaluation/OUTPUT_QUALITY.md`), with a script
-  that flags cited statements sharing no words with their cited records.
+  that flags cited statements sharing no words with their cited records. The story and report
+  statements a word-overlap rule would flag were read against their records and found
+  supported, so that rule applies to milestones only.
+- A support tickets sample file (`samples/support-tickets-sample.jsonl`) for trying the
+  JSON Lines import.
+- A technical report (`docs/TECHNICAL_REPORT.md`): the problem, objectives, architecture, the
+  ten modules, the AI design, data and privacy, evaluation results, testing and CI,
+  limitations and future work, in one document.
 
 ### Security
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
@@ -110,5 +124,6 @@ and local models through Ollama.
 - Continuous integration pins the pgvector database image to an exact version, after an
   unpinned image moved to a new major version and failed every build
 
-[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.1.0
