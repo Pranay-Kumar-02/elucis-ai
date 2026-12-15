@@ -690,6 +690,62 @@ export interface RoadmapOut {
   lane_weeks: Record<RoadmapLane, number>;
 }
 
+// ---- Milestones (IMP-75, proposed)
+export type MilestoneStatus = "suggested" | "accepted" | "dismissed";
+
+export interface MilestoneOut {
+  id: string;
+  status: MilestoneStatus;
+  lane: "now" | "next" | "later";
+  position: number;
+  title: string;
+  /** Markdown lines with [E3] markers; empty when the model's text failed the checks. */
+  goal: string;
+  rationale: string;
+  /** The model wrote the title, goal and rationale. */
+  written: boolean;
+  edited: boolean;
+  /** Why the items were grouped, computed by the product. */
+  reasons: {
+    kind: "shared_records" | "dependency" | "shared_metric" | "priority" | "risk";
+    text: string;
+  }[];
+  facts: string[];
+  items: {
+    item_id: string;
+    title: string;
+    kind: PriorityKind;
+    source_id: string;
+    /** The item's lane now; it may have moved since the suggestion. */
+    lane: RoadmapLane;
+    rank: number | null;
+    score: number | null;
+    effort_weeks: number;
+  }[];
+  effort_weeks: number;
+  evidence: DocEvidence[];
+  issues: { section: string; kind: string; detail: string }[];
+  model: string | null;
+  prompt_version: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface MilestonesOut {
+  roadmap_id: string;
+  generating: boolean;
+  last_run: "succeeded" | "succeeded_with_errors" | "failed" | null;
+  milestones: MilestoneOut[];
+}
+
+export interface MilestoneIn {
+  status?: MilestoneStatus;
+  title?: string;
+  goal?: string;
+  rationale?: string;
+  item_ids?: string[];
+}
+
 export interface RoadmapSummaryOut {
   id: string;
   name: string;
