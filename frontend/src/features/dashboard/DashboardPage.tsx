@@ -151,7 +151,8 @@ const sum = (values: Record<string, number> | undefined) =>
  * analysis found. No step repeats another's number.
  */
 function Pipeline({ imports, data }: { imports: ImportOut[]; data: InsightsOut | undefined }) {
-  const done = imports.filter((i) => i.report);
+  // Feedback only: metric rows are usage data, never cleaned, masked or analysed here.
+  const done = imports.filter((i) => i.report && i.source_type !== "metrics");
   const received = done.reduce((n, i) => n + (i.report?.received ?? 0), 0);
   const kept = done.reduce((n, i) => n + (i.report?.imported ?? 0), 0);
   const masked = done.reduce((n, i) => n + sum(i.report?.pii_masked), 0);
