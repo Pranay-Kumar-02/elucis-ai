@@ -91,12 +91,12 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 **Milestone 4 in progress (owner's brief, 15 Dec).** Three items, each its own branch and PR into `develop`: (1) milestone suggestions on the Roadmap, (2) executive summary and strategy report (Reports page, Markdown and PDF export), (3) after both merge, an output-quality pass across PRDs, stories, Assistant, milestones and reports in `docs/evaluation/OUTPUT_QUALITY.md`.
 - **Item 1, milestones (IMP-75, migration 0018, CP-11 1.3.0):** approved by the owner on 15 Dec and merged (#51, closes #57). MILESTONE_QUALITY.md on Evaluation: 5 of 5 written, 59 of 59 markers valid, 28 of 28 cited records real, 0 invented numbers. `elucis_dev` is at 0018.
 - **Item 2, executive summary and Reports (IMP-76, CP-08 1.1.0, no migration):** approved by the owner on 15 Dec and merged (#53, closes #58). `/reports` routes (proposed D09 API-59a-d), Reports page and reader, Markdown export, PDF via the browser's print dialog (no new dependency). REPORT_QUALITY.md on Evaluation: 3 of 3 written, 72 of 72 markers valid, 24 of 24 cited records real, 0 invented numbers, figures equal to the database. CP-08 1.0.0 failed on Evaluation (uncited roadmap/risk statements, "growing" without dates), hence 1.1.0.
-- **Item 3, output quality (#59):** OUTPUT_QUALITY.md, one pass on Evaluation on 15 Dec (`develop` 2a53579). Every citation real and 0 invented numbers in all five outputs; Assistant 23 of 25 (A6 refused by the planner, C4 "Not enough evidence"). `check_support.py` (word overlap between a statement and its cited records) flagged 5 statements; 2 in one milestone are genuinely unsupported. Follow-up issues: #67 (milestone cites one item's records for items not in the run), #68 (planner refuses a count question when the index lists many PRDs), #69 (C4 comparison), #70 (stories "so that I can to").
+- **Item 3, output quality (#59, merged #71):** OUTPUT_QUALITY.md on Evaluation, 15 Dec. First pass: every citation real, 0 invented numbers; Assistant 23 of 25; 2 unsupported milestone statements; 4 of 13 stories "so that I can to". Fixed the same day, one PR each: #68 (PR #72, plan index lists each PRD title once), #69 (PR #73, a plan naming 2+ items reads each theme), #67 (PR #74, milestone support rule: 1+ shared content word and 1 in 10, retried, else grouping only; recorded in IMP-75), #70 (stories drop a leading "to"). After: Assistant 25 of 25, TurboTax 9 of 10 (TA1 as on 6 Dec), 0 unsupported milestone statements (4 of 5 written), 0 of 13 stories with "can to". F-19 fixed and merged (#66).
 - F-19 (resolved, #56, PR #66): the downgrade guards of 0016 and 0017 now lift forced RLS for their check, like 0018.
 
 **Milestone 3 done and approved by the owner (14 Dec).**
 
-The last verified run was 90-verify on 15 Dec for PR #48: 13 of 13 checks, 764 backend tests and 154 frontend tests. `develop` holds everything since v0.1.0.
+The last verified run was 90-verify on 15 Dec for the #67 fix (PR #74): 13 of 13 checks, 799 backend tests and 162 frontend tests. `develop` holds everything since v0.1.0.
 
 - **User stories** (IMP-71, PR #36). CP-06/stories 1.5.0 runs in the `generate_document` job. Every story cites records of the PRD's evidence and uses no invented numbers. Stories are stored in `document_versions.content`, edited with the PRD and exported with its Markdown. STORY_QUALITY.md: 4 of 4 PRDs, 42 of 42 markers valid.
 - **Configurable scoring** (IMP-72, PR #39, migration 0016). An Owner chooses RICE (default), ICE, Value vs Effort or Weighted. All four use the same inputs. Choices are versions in `scoring_configs` and are audited as `scoring.changed`.
@@ -168,7 +168,7 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 
 ## Next tasks, in order
 
-1. Milestone 4 follow-ups #67 to #70 (from OUTPUT_QUALITY.md): #68 and #69, then #67, then #70, one PR each (owner, 15 Dec).
+1. Milestone 4 is complete once #70's PR merges; then the next release (step 2).
 2. Next release (CONTRIBUTING "Releases"): move `[Unreleased]` under the new version first.
 3. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
 4. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
