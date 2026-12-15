@@ -46,6 +46,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   database and is shown in tables; the local model writes the narrative, every statement
   cites customer records and no number outside the data is allowed. Export as Markdown, or
   as PDF through the browser's print dialog.
+- An output-quality evaluation across PRDs, user stories, the Assistant, milestone
+  suggestions and executive summaries (`docs/evaluation/OUTPUT_QUALITY.md`), with a script
+  that flags cited statements sharing no words with their cited records.
 
 ### Security
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses

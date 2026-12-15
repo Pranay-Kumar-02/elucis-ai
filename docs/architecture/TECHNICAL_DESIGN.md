@@ -772,6 +772,8 @@ Figures come from the database and the model writes only the narrative around th
 
 Measured on Evaluation: [REPORT_QUALITY.md](../evaluation/REPORT_QUALITY.md).
 
+All five generated outputs (PRDs, stories, Assistant, milestones, reports) were re-checked together on 15 Dec: [OUTPUT_QUALITY.md](../evaluation/OUTPUT_QUALITY.md).
+
 ---
 
 ## 15. The Assistant: a bounded agent (CP-09)
