@@ -125,7 +125,7 @@ flowchart LR
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
 | Planned | AI-suggested impact and effort, decisions | 🗺️ Planned |
-| | Approvals and executive summaries | 🗺️ Planned |
+| | Approvals; editing and approval of executive summaries | 🗺️ Planned |
 | | Roadmap dependencies, approval and export; theme merge and split | 🗺️ Planned |
 | | A model for borderline spam (rules only today), language detection and non-English feedback | 🗺️ Planned |
 | | Live connectors (app stores, help desks); suggested metric links | 🗺️ Planned |
@@ -272,7 +272,7 @@ of the evidence cut-off are thin and are rechecked on each new workspace.
 **PRDs.** 3 of 3 drafts written in 13-17 s, with all 42 citation markers valid.
 
 **User stories.** Written for 4 of 4 PRDs in 10-25 s (14 stories, 16 acceptance criteria):
-every story cites a record of its PRD's evidence, all 42 markers valid, no number outside the
+every story cites a record of its PRD's evidence, all 39 markers valid, no number outside the
 PRD's facts and requirements.
 
 **Speed** (RTX 4060 laptop, 4 model calls at once):
@@ -545,6 +545,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | Document | What it covers |
 |---|---|
 | [Docs index](docs/README.md) | Where every document lives |
+| [Technical report](docs/TECHNICAL_REPORT.md) | The project in one formal report: problem, objectives, architecture, the ten modules, AI design, privacy, evaluation, testing, limitations and future work |
 | [User guide](docs/USER_GUIDE.md) | What each page of the app does and how to use it |
 | [Glossary](docs/GLOSSARY.md) and [FAQ](docs/FAQ.md) | Terms used in the app and the docs; common questions |
 | [Changelog](CHANGELOG.md) | What changed in each release |
@@ -552,7 +553,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
 | [Technical design](docs/architecture/TECHNICAL_DESIGN.md) | How each core part works and why: pipeline, PII masking, classification, clustering, RLS and vector search, job queue, prioritisation frameworks, PRDs, roadmap, Assistant, measurement |
-| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD, user story and Assistant quality |
+| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD, user story, milestone, report, Assistant and cross-output quality |
 | [Windows setup](docs/setup/WINDOWS_SETUP.md) | Setup, daily commands, troubleshooting |
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |
 | [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | Every module step by step: function calls, common errors, and how to debug with SQL and logs |
