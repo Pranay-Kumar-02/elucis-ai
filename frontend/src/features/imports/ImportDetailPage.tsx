@@ -237,7 +237,15 @@ function FactList({ title, empty, items }: { title: string; empty: string; items
   );
 }
 
-function RowErrors({ ws, id }: { ws: string; id: string }) {
+function RowErrors({ ws, id, report }: { ws: string; id: string; report: ImportReport | null }) {
+  // Duplicates and filtered rows are not errors, but they did not make it through either.
+  const setAside = report
+    ? report.duplicates + Object.values(report.filtered).reduce((a, b) => a + b, 0)
+    : 0;
+  const allClear =
+    setAside === 0
+      ? "Every row made it through."
+      : `${setAside.toLocaleString()} ${setAside === 1 ? "row was" : "rows were"} set aside as duplicates or filtered; the report above counts them.`;
   const [kind, setKind] = useState("");
   const [stage, setStage] = useState("");
   const errors = useImportErrors(ws, id, { kind, stage }, true);
@@ -297,9 +305,7 @@ function RowErrors({ ws, id }: { ws: string; id: string }) {
             compact
             icon={CheckCircle2}
             title="No rejected or failed rows"
-            description={
-              kind || stage ? "Nothing matches these filters." : "Every row made it through."
-            }
+            description={kind || stage ? "Nothing matches these filters." : allClear}
           />
         )}
         {errors.isSuccess && errors.data.items.length > 0 && (
@@ -403,7 +409,9 @@ export function ImportDetailPage() {
           </Alert>
         )}
         {data.report && "received" in data.report && <Reconciliation report={data.report} />}
-        {isFinal(data.status) && ws && importId && <RowErrors ws={ws} id={importId} />}
+        {isFinal(data.status) && ws && importId && (
+          <RowErrors ws={ws} id={importId} report={data.report} />
+        )}
       </div>
     </>
   );
