@@ -118,6 +118,13 @@ describe("import report (UI-04)", () => {
     expect(screen.getByText(/Reconciliation error/)).toBeInTheDocument();
     expect(screen.getByText("Counts do not add up")).toBeInTheDocument();
     expect(await screen.findByText("No rejected or failed rows")).toBeInTheDocument();
+    // The duplicate is not an error, but it did not make it through.
+    expect(
+      screen.getByText(
+        "1 row was set aside as duplicates or filtered; the report above counts them.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Every row made it through.")).toBeNull();
   });
 });
 
