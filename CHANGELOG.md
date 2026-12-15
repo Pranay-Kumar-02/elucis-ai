@@ -58,6 +58,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Assistant again answers "How many records were analysed?" instead of refusing it:
   repeated drafts of the same PRD in its list of workspace items no longer confuse the
   planner (each PRD title is listed once).
+- The Assistant answers comparisons of two themes with each theme's record count again,
+  instead of "Not enough evidence": a plan that names two or more items now reads each
+  theme's details rather than only searching within it.
 - Downgrading the database past migrations 0016 or 0017 now refuses while Value vs Effort
   or Weighted scoring, metric dimensions or usage reach are in use, instead of dropping that
   data: row-level security had hidden those rows from the check.
