@@ -55,6 +55,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   are trusted from nginx only and cannot be forged, and only nginx can reach the API.
 
 ### Fixed
+- The Assistant again answers "How many records were analysed?" instead of refusing it:
+  repeated drafts of the same PRD in its list of workspace items no longer confuse the
+  planner (each PRD title is listed once).
 - Downgrading the database past migrations 0016 or 0017 now refuses while Value vs Effort
   or Weighted scoring, metric dimensions or usage reach are in use, instead of dropping that
   data: row-level security had hidden those rows from the check.
