@@ -54,6 +54,12 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
 - `Co-authored-by` only for a real teammate who genuinely contributed to that change, with their GitHub noreply email. Never Claude or any AI as co-author; the attribution setting stays off (`"attribution": {"commit": "", "pr": ""}` in the user settings).
 - PRs small and logical, but never split work just to raise the PR count.
 
+**Authorship and contribution (owner's instruction, 15 Dec 2026; standing):**
+- All commits, PRs, issues, comments, reviews, code comments and docs read as written by me, the repo owner, in a professional first-person style. Never mention Claude, AI or "generated" (as in who wrote them) anywhere in them.
+- Attribution stays off. Never an AI co-author.
+- GitHub achievements only through genuine work: small, logical PRs for real changes (Pull Shark); real issues closed by PRs, including closing genuine duplicates quickly (Quickdraw). Never fake accounts, fake stars, empty PRs or padded activity.
+- A real bug or docs mistake found in a library we use is noted to me, so I can submit a genuine upstream fix.
+
 ### Releases
 
 - **v0.1.0, 13 Dec 2026.**
