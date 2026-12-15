@@ -67,6 +67,11 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
   - Tag `v0.1.0` on `main` (`f5b5199`), GitHub release notes from `CHANGELOG.md`.
   - Regression on `d3f9eb6`: 90-verify 13 of 13, 707 backend tests, 140 frontend tests. Smoke test on Evaluation: 0 failures (recorded in #31).
   - Start Ollama before 90-verify: without it, `/health/model-runtime` fails and the live-model tests are skipped.
+- **v0.2.0, 15 Dec 2026** (#82).
+  - PRs: #83 (release notes, version 0.2.0 in pyproject, `__init__`, package.json, uv.lock), #84 (`develop` → `staging`), #85 (`staging` → `main`) and #86 (back-merge).
+  - Tag `v0.2.0` on `main` (`e0ca162`), GitHub release notes from `CHANGELOG.md`.
+  - Regression on `2d8ce47` (tree equal to `develop` at `1718dfe`): 90-verify 13 of 13, 804 backend tests, 162 frontend tests. Smoke test (`tmp/smoke.py`, 12 pages, scoring, stories, milestones, reports and export, metrics on a metrics workspace, one Assistant answer): 0 failures (recorded in #84).
+  - Migrations 0016-0018 shipped; each was owner-approved in its own PR.
 - **Next release:** same steps (CONTRIBUTING "Releases"). Before the PR to `staging`, move `[Unreleased]` under the new version.
 
 ## Stack
@@ -102,7 +107,7 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 
 **Milestone 3 done and approved by the owner (14 Dec).**
 
-The last verified run was 90-verify on 15 Dec for the #70 fix: 13 of 13 checks, 804 backend tests and 162 frontend tests. `develop` holds everything since v0.1.0.
+The last verified run was the v0.2.0 regression on 15 Dec: 90-verify 13 of 13 checks, 804 backend tests and 162 frontend tests. `main` = tag `v0.2.0`. Since then: TECHNICAL_REPORT.md (#81), and the story/report statements flagged by the milestone support rule read and found supported (#79, rule stays milestones-only).
 
 - **User stories** (IMP-71, PR #36). CP-06/stories 1.5.0 runs in the `generate_document` job. Every story cites records of the PRD's evidence and uses no invented numbers. Stories are stored in `document_versions.content`, edited with the PRD and exported with its Markdown. STORY_QUALITY.md: 4 of 4 PRDs, 39 of 39 markers valid.
 - **Configurable scoring** (IMP-72, PR #39, migration 0016). An Owner chooses RICE (default), ICE, Value vs Effort or Weighted. All four use the same inputs. Choices are versions in `scoring_configs` and are audited as `scoring.changed`.
@@ -174,11 +179,10 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 
 ## Next tasks, in order
 
-1. Milestone 4 is complete once #70's PR merges; then the next release (step 2).
-2. Next release (CONTRIBUTING "Releases"): move `[Unreleased]` under the new version first.
-3. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
-4. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
-5. Language detection (deferred); roadmap dependencies (API-71) if wanted.
+1. Milestone 4 and release v0.2.0 are done (15 Dec). Next release: same steps; move `[Unreleased]` under the new version first.
+2. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
+3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
+4. Language detection (deferred); roadmap dependencies (API-71) if wanted.
 
 Decided follow-ups: when building SVC-14, measure keyword-search latency on realistic volume; if it misses the NFR target, add a SECURITY DEFINER search function with leak tests (F-06). Before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
 
