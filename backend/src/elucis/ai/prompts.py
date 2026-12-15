@@ -16,7 +16,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from functools import cache
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -114,6 +114,22 @@ class Cp06StoriesOut(_Strict):
     """User stories for a PRD (CP-06 stories step; IMP-71)."""
 
     stories: list[Cp06Story] = Field(min_length=2, max_length=6)
+
+
+class Cp11Claim(_Strict):
+    text: str = Field(min_length=10, max_length=400)
+    # The pattern goes into the decoding grammar: an ID cannot come out as ": E3".
+    evidence: list[Annotated[str, Field(pattern=r"^E[0-9]{1,3}$")]] = Field(
+        max_length=4, description="Evidence IDs such as E3"
+    )
+
+
+class Cp11Out(_Strict):
+    """A milestone's name, goal and rationale (IMP-75); goal and rationale cite evidence IDs."""
+
+    title: str = Field(min_length=5, max_length=90)
+    goal: list[Cp11Claim] = Field(min_length=1, max_length=2)
+    rationale: list[Cp11Claim] = Field(min_length=1, max_length=3)
 
 
 # ---------------------------------------------------------------- specs
@@ -265,7 +281,34 @@ CP06_STORIES = PromptSpec(
     max_output_tokens=1800,
 )
 
-PROMPTS = (CP02, CP03, CP04, CP06, CP06_STORIES)
+# CP-11 (IMP-75, proposed for D04): the product groups roadmap items into milestones; the model
+# only names each group and states its goal and rationale, citing the records it was given.
+CP11 = PromptSpec(
+    call_id="CP-11",
+    version="1.3.0",
+    system=(
+        "You describe one release milestone for a product team. The roadmap items in it, "
+        "the reasons they were grouped and the facts were computed by the product; you only "
+        "name the milestone and explain it from the customer feedback given.\n"
+        f"{_DATA_RULE}\n\n"
+        "Return:\n"
+        "- title: a milestone name of at most 8 words stating the outcome for customers, not "
+        "a list of the items.\n"
+        "- goal: 1 or 2 statements of what customers get when this milestone ships.\n"
+        "- rationale: 1 to 3 statements of why these items belong in one release, based on "
+        "the grouping reasons and on what customers report.\n"
+        "Every goal and rationale statement must cite, in evidence, the 1 to 3 records that "
+        "support it, using only ids from the customer_feedback tags (such as E3). Never cite "
+        "an id that is not given, and never write an id in the text itself. Use only numbers "
+        "listed under Facts, or no numbers at all. "
+        "Do not name people. Write plain, specific sentences based only on the records and "
+        "facts given."
+    ),
+    schema=Cp11Out,
+    max_output_tokens=900,
+)
+
+PROMPTS = (CP02, CP03, CP04, CP06, CP06_STORIES, CP11)
 
 
 def render_records(records: list[tuple[str, str]]) -> str:
