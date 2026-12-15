@@ -80,6 +80,7 @@ describe("application shell", () => {
     );
     expect(within(nav).getByRole("link", { name: "PRDs" })).toHaveAttribute("href", "/prds");
     expect(within(nav).getByRole("link", { name: "Roadmap" })).toHaveAttribute("href", "/roadmap");
+    expect(within(nav).getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(within(nav).getByRole("link", { name: "Review" })).toHaveAttribute("href", "/review");
     expect(within(nav).getByRole("link", { name: "Themes" })).toHaveAttribute("href", "/themes");
     expect(within(nav).getByRole("link", { name: "Requests" })).toHaveAttribute(
