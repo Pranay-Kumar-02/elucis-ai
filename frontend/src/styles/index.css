@@ -46,7 +46,7 @@
   --ember: #a8432a;
   --ember-bar: #c4553a;
   --ember-soft: #f9e6df;
-  --success: #18794e;
+  --success: #156b45; /* 4.5:1 on its own 15% tint over mist (WCAG AA, QA) */
   --warning: #8a5a0e;
   --track: #e8edec;
   /* Chart series, fixed order (dataviz validator: light on #ffffff, dark on #121e23). */
