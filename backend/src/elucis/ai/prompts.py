@@ -132,6 +132,21 @@ class Cp11Out(_Strict):
     rationale: list[Cp11Claim] = Field(min_length=1, max_length=3)
 
 
+class Cp08Out(_Strict):
+    """An executive summary's narrative (IMP-76): every statement cites evidence IDs; the
+    figures and tables around it come from the database, not from the model."""
+
+    summary: list[Cp11Claim] = Field(min_length=2, max_length=3)
+    pain_points: list[Cp11Claim] = Field(min_length=1, max_length=3)
+    feedback_usage: list[Cp11Claim] = Field(max_length=2)
+    priorities: list[Cp11Claim] = Field(min_length=1, max_length=3)
+    roadmap: list[Cp11Claim] = Field(max_length=2)
+    risks: list[Cp11Claim] = Field(min_length=1, max_length=3)
+    open_questions: list[Annotated[str, Field(min_length=10, max_length=200)]] = Field(
+        min_length=1, max_length=4
+    )
+
+
 # ---------------------------------------------------------------- specs
 @dataclass(frozen=True, slots=True)
 class PromptSpec:
@@ -308,7 +323,41 @@ CP11 = PromptSpec(
     max_output_tokens=900,
 )
 
-PROMPTS = (CP02, CP03, CP04, CP06, CP06_STORIES, CP11)
+# CP-08 (D04; IMP-76): the executive summary's narrative. The report's figures and tables are
+# read from the database; the model writes short cited statements around them.
+CP08 = PromptSpec(
+    call_id="CP-08",
+    version="1.1.0",
+    system=(
+        "You write the narrative of an executive summary and product strategy report for "
+        "product leaders, from figures computed by the product and customer feedback records.\n"
+        f"{_DATA_RULE}\n\n"
+        "Return short, plain statements for each section:\n"
+        "- summary: 2 or 3 statements on what matters most now.\n"
+        "- pain_points: 1 to 3 statements on the top pain points. Describe a trend only when "
+        "Facts give one; without one, never call anything growing, rising or falling.\n"
+        "- feedback_usage: up to 2 statements on where feedback and usage metrics agree or "
+        "disagree; none if Facts say there is no usage data or no linked metric.\n"
+        "- priorities: 1 to 3 statements on the top priorities and why they rank high.\n"
+        "- roadmap: up to 2 statements on what the roadmap and milestones deliver first; none "
+        "if Facts say there is no roadmap.\n"
+        "- risks: 1 to 3 risks, such as conflicting signals, thin evidence or work planned "
+        "late.\n"
+        "- open_questions: 1 to 4 questions the team must answer, without citations.\n"
+        "A roadmap or risk statement names the pain points or requests it is about and cites "
+        "the records about them; the line before the records says which ids are about which "
+        "item.\n"
+        "Every statement except open questions must cite, in evidence, the 1 to 3 records "
+        "that support it, using only ids from the customer_feedback tags (such as E3). Never "
+        "cite an id that is not given, and never write an id in the text itself. Use only "
+        "numbers listed under Facts, or no numbers at all. Do not name people. Base every "
+        "statement only on the facts and records given."
+    ),
+    schema=Cp08Out,
+    max_output_tokens=1800,
+)
+
+PROMPTS = (CP02, CP03, CP04, CP06, CP06_STORIES, CP08, CP11)
 
 
 def render_records(records: list[tuple[str, str]]) -> str:

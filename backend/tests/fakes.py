@@ -17,7 +17,7 @@ import numpy as np
 from pydantic import BaseModel
 
 from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
-from elucis.ai.prompts import Cp03Out, Cp04Out, Cp06Out, Cp06StoriesOut, Cp11Out
+from elucis.ai.prompts import Cp03Out, Cp04Out, Cp06Out, Cp06StoriesOut, Cp08Out, Cp11Out
 from elucis.core.errors import ModelUnavailableError
 
 STATS = CallStats("fake", 3, 4, None, 1.0, 2.0, 3.0)
@@ -60,7 +60,8 @@ class FakeGateway:
     ``bad_cp02_batches``: CP-02 replies to multi-record batches with a key missing;
     ``bad_cp03``: CP-03 always cites an unknown ID; ``bad_cp04``: CP-04 never answers validly;
     ``bad_cp06``: CP-06 always cites an unknown ID; ``bad_stories``: the CP-06 stories step
-    always invents a number; ``bad_cp11``: CP-11 always cites an unknown ID."""
+    always invents a number; ``bad_cp11``: CP-11 always cites an unknown ID; ``bad_cp08``:
+    CP-08 always invents a number."""
 
     def __init__(
         self,
@@ -73,6 +74,7 @@ class FakeGateway:
         bad_cp06: bool = False,
         bad_stories: bool = False,
         bad_cp11: bool = False,
+        bad_cp08: bool = False,
     ) -> None:
         self.bad, self.down = bad, down
         self.bad_cp02_batches, self.bad_cp03 = bad_cp02_batches, bad_cp03
@@ -80,6 +82,7 @@ class FakeGateway:
         self.bad_cp06 = bad_cp06
         self.bad_stories = bad_stories
         self.bad_cp11 = bad_cp11
+        self.bad_cp08 = bad_cp08
         self.calls = 0  # embedding calls
         self.chat_calls: list[str] = []  # schema names, in order
 
@@ -183,6 +186,23 @@ class FakeGateway:
                 ],
             }
             return Cp11Out.model_validate(out11), STATS
+        if schema is Cp08Out:
+            ids = [k for k, _ in found] or ["E1"]
+
+            def claim(text: str, cite: list[str]) -> dict[str, Any]:
+                return {"text": text, "evidence": cite}
+
+            top = "Customers lose work in 99 ways." if self.bad_cp08 else "Customers lose work."
+            out8 = {
+                "summary": [claim(top, ids[:1]), claim("Two problems lead the list.", ids[-1:])],
+                "pain_points": [claim("The leading pain point keeps coming up.", ids[:2])],
+                "feedback_usage": [],
+                "priorities": [claim("The top items have the most support.", ids[:1])],
+                "roadmap": [claim("The first lane tackles the top problem.", ids[:1])],
+                "risks": [claim("Evidence for some items is thin.", ids[-1:])],
+                "open_questions": ["Which customers are affected most?"],
+            }
+            return Cp08Out.model_validate(out8), STATS
         raise AssertionError(f"unexpected schema {schema.__name__}")
 
     def close(self) -> None:

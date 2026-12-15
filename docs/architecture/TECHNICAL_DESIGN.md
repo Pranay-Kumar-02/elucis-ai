@@ -752,6 +752,26 @@ explained without the model.
 
 Measured on Evaluation: [MILESTONE_QUALITY.md](../evaluation/MILESTONE_QUALITY.md).
 
+### Executive summary reports (IMP-76)
+
+Code: [`elucis/modules/reports/`](../../backend/src/elucis/modules/reports/).
+
+Figures come from the database and the model writes only the narrative around them.
+
+- **Snapshot:** the job reads the framework, top pain points with trends, top requests, top
+  priorities with score and effort, linked usage metrics and conflicts, and the newest
+  roadmap with its accepted milestones. The snapshot is saved with the report, and the page
+  and the Markdown export draw their tables from it.
+- **Text:** CP-08 gets the snapshot worded as facts plus 8 masked records of the top
+  priorities. Every statement except the open questions must cite a given record; numbers
+  must be among the facts; words such as "growing" are refused when no trend is known.
+  Without a linked usage metric, the Feedback and usage section shows the database's message
+  instead of model text. A report that keeps failing is saved as not written.
+- **Export:** Markdown from the server (`/reports/{id}/export`); PDF through the browser's
+  print dialog, with the app shell hidden by print styles.
+
+Measured on Evaluation: [REPORT_QUALITY.md](../evaluation/REPORT_QUALITY.md).
+
 ---
 
 ## 15. The Assistant: a bounded agent (CP-09)

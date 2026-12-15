@@ -115,6 +115,7 @@ flowchart LR
 | Roadmap | Now, Next and Later lanes proposed from the priorities by score, effort and lane capacity | ✅ Available |
 | | Drag (or use arrows and a lane menu) to reorder; placements kept and marked; each item links to its score, evidence and PRD | ✅ Available |
 | | Milestone suggestions: releases grouped by shared records, dependencies, linked metrics and priority, each with a cited goal, its items, total effort and reasons; accept, edit or dismiss | ✅ Available |
+| | Executive summary reports: pain points and trends, feedback and usage, priorities with their framework, roadmap and milestones, risks and open questions; figures from the database, every statement cited; Markdown and PDF export | ✅ Available |
 | Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
 | | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
 | Metrics | Product metric imports with a replace-or-keep choice for repeated values; charts by dimension with release markers, gaps shown as gaps | ✅ Available |
@@ -421,7 +422,9 @@ docker compose up --build           # then open http://localhost:8080
 8. **Plan the roadmap.** **Propose roadmap** places the top priorities in Now, Next and Later
    by score and lane capacity; drag cards (or use the arrows and lane menu) to reorder.
    **Suggest milestones** groups the lanes into releases, each with a goal that cites
-   customer records; accept, edit or dismiss each one.
+   customer records; accept, edit or dismiss each one. On Reports, **Generate executive
+   summary** writes a report for leadership: the figures come from the database and every
+   statement cites customer records. Export it as Markdown, or as PDF from the print dialog.
 
    ![Roadmap: Now, Next and Later lanes with capacity, each card linked to its score and PRD](docs/images/roadmap.png)
 

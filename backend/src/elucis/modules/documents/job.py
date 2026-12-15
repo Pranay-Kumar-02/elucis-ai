@@ -1,5 +1,6 @@
 """The ``generate_document`` job: one PRD draft from a priority item (SVC-16; IMP-51, proposed),
-and its user stories when the payload has ``"stories": true`` (IMP-71, proposed).
+and its user stories when the payload has ``"stories": true`` (IMP-71, proposed). An
+executive summary document goes to ``reports.job.run_summary`` instead (IMP-76, proposed).
 
 Call chain::
 
@@ -47,6 +48,7 @@ from elucis.modules.documents import prd
 from elucis.modules.insights import service as insights
 from elucis.modules.insights.stats import Filters
 from elucis.modules.prioritisation import service as prioritisation
+from elucis.modules.reports import job as report_job
 from elucis.workers.runtime import JobContext
 
 logger = logging.getLogger(__name__)
@@ -75,6 +77,8 @@ def run_generate_document(
     wants_stories = bool(ctx.job.payload.get("stories"))
     gateway = gateway_factory(settings)
     try:
+        if _doc_type(ctx, doc_id) == "executive_summary":  # IMP-76
+            return report_job.run_summary(ctx, settings, gateway, doc_id)
         prepared = _prepare(ctx, doc_id)
         wrote_prd = prepared is not None
         if prepared is not None:
@@ -105,6 +109,12 @@ def run_generate_document(
         raise
     finally:
         gateway.close()
+
+
+def _doc_type(ctx: JobContext, doc_id: uuid.UUID) -> str | None:
+    with ctx.step() as (db, _queue):
+        doc = db.get(Document, doc_id)
+        return doc.doc_type if doc else None
 
 
 def _mark_failed(ctx: JobContext, doc_id: uuid.UUID) -> None:

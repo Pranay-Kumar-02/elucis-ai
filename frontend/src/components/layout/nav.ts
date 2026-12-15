@@ -10,6 +10,7 @@ import {
   Lightbulb,
   ListChecks,
   Map,
+  ScrollText,
   Settings,
   Target,
   type LucideIcon,
@@ -38,6 +39,7 @@ export const mainNav: NavItem[] = [
   { label: "Priorities", icon: Target, to: "/priorities" },
   { label: "PRDs", icon: FileText, to: "/prds" },
   { label: "Roadmap", icon: Map, to: "/roadmap" },
+  { label: "Reports", icon: ScrollText, to: "/reports" },
   { label: "Assistant", icon: Bot, to: "/assistant" },
 ];
 
