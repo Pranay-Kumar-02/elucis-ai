@@ -96,7 +96,7 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 
 **Milestone 3 done and approved by the owner (14 Dec).**
 
-The last verified run was 90-verify on 15 Dec for the #67 fix (PR #74): 13 of 13 checks, 799 backend tests and 162 frontend tests. `develop` holds everything since v0.1.0.
+The last verified run was 90-verify on 15 Dec for the #70 fix: 13 of 13 checks, 804 backend tests and 162 frontend tests. `develop` holds everything since v0.1.0.
 
 - **User stories** (IMP-71, PR #36). CP-06/stories 1.5.0 runs in the `generate_document` job. Every story cites records of the PRD's evidence and uses no invented numbers. Stories are stored in `document_versions.content`, edited with the PRD and exported with its Markdown. STORY_QUALITY.md: 4 of 4 PRDs, 42 of 42 markers valid.
 - **Configurable scoring** (IMP-72, PR #39, migration 0016). An Owner chooses RICE (default), ICE, Value vs Effort or Weighted. All four use the same inputs. Choices are versions in `scoring_configs` and are audited as `scoring.changed`.
