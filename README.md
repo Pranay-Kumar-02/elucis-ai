@@ -286,7 +286,8 @@ The same 10,000 records took 154.8 min one call at a time. The fast classifier i
 default: on real reviews it only answers bug or request, and its sentiment has seen only
 generated text.
 
-Reports: [accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
+Reports: [QA of v0.2.0](docs/evaluation/QA_REPORT.md) ·
+[accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
 [model benchmark](docs/evaluation/MODEL_BENCHMARK.md) ·
 [tuning method](docs/evaluation/TUNING_REPORT.md) ·
 [synthetic accuracy](docs/evaluation/SYNTHETIC_ACCURACY.md) ·

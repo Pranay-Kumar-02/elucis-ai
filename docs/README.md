@@ -14,6 +14,7 @@ Start here to find the right document.
 - [Decision log](architecture/FOUNDATION_NOTES.md): design decisions and findings
 
 ## Quality and accuracy
+- [QA report, v0.2.0](evaluation/QA_REPORT.md): production-readiness check, what was fixed and what is open
 - [Accuracy report](evaluation/ACCURACY_REPORT.md)
 - [Model benchmark](evaluation/MODEL_BENCHMARK.md)
 - [Assistant quality](evaluation/ASSISTANT_QUALITY.md)
