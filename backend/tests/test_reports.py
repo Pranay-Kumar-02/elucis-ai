@@ -69,6 +69,10 @@ def test_facts_word_every_figure_and_say_what_is_missing() -> None:
     assert "Priority rank 1: “Checkout freezes”, RICE score 30.5, effort 2 person-weeks" in lines
     assert "Usage data: none imported, so feedback cannot be compared with usage" in lines
     assert "Roadmap: none proposed yet" in lines
+    one = {**SNAP, "pain_points": [{**SNAP["pain_points"][0], "records": 1}]}
+    assert "Pain point “Checkout freezes”: rank 1, 1 record, trend rising" in (
+        summary.fact_lines(one)
+    )
 
 
 def test_only_given_citations_and_numbers_from_the_facts_pass() -> None:

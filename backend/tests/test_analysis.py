@@ -209,6 +209,28 @@ def test_runtime_down_leaves_the_run_for_a_retry_and_keeps_the_current_one(
     )
 
 
+@pytest.mark.usefixtures("no_model_check")
+def test_a_runtime_that_stays_down_fails_the_run_in_plain_words(
+    workspace: dict[str, Any], worker_engine: Engine, owner_engine: Engine, api_settings: Settings
+) -> None:
+    owner, ws = workspace["owner"], workspace["ws"]
+    run_id = _start(owner, ws).json()["resource_id"]
+    for _ in range(3):  # every attempt the job has
+        _work(worker_engine, api_settings, FakeGateway(down=True))
+        with owner_engine.begin() as conn:
+            bind(conn, uuid.UUID(ws))
+            conn.execute(
+                text(
+                    "UPDATE jobs SET run_after = now() - interval '1 hour'"
+                    " WHERE status = 'retry_wait'"
+                )
+            )
+    run = owner.call("GET", f"/workspaces/{ws}/analysis-runs/{run_id}").json()
+    assert run["status"] == "failed"
+    assert "Start it, then run the analysis again" in run["report"]["error"]
+    assert "ModelUnavailableError" not in run["report"]["error"]
+
+
 def test_fake_vectors_are_not_normalised_so_the_norm_check_means_something() -> None:
     vec = fake_vector("x")
     assert abs(math.sqrt(sum(v * v for v in vec)) - 1) > 0.5

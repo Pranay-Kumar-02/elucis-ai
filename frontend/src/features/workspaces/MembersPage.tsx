@@ -149,6 +149,11 @@ function MemberRow({
         ) : (
           roleLabels[member.role]
         )}
+        {manage && (
+          <p role="status" className="mt-1 text-caption text-success">
+            {change.isSuccess ? `Saved: ${roleLabels[member.role]}` : ""}
+          </p>
+        )}
       </TableCell>
       {manage && (
         <TableCell className="w-40 text-right">

@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { formatRemaining } from "@/features/analysis/queries";
 
@@ -14,6 +14,12 @@ import {
   signedInMe,
   workspaceId,
 } from "@/test/utils";
+
+// The Dashboard route is lazy-loaded. Load its code once here, outside any test's timeout:
+// with every test file running in parallel, a cold transform can take over 5 s.
+beforeAll(async () => {
+  await import("@/features/dashboard/DashboardPage");
+}, 30_000);
 
 const STATUS = `/api/v1/workspaces/${workspaceId}/analysis`;
 const RUNS = `/api/v1/workspaces/${workspaceId}/analysis-runs`;
@@ -59,8 +65,7 @@ describe("analysis panel (UI-05)", () => {
         }),
     });
     await renderSignedIn("/");
-    // Importing is the next step; the analysis step waits and offers no run button. The first
-    // test in this file loads the Dashboard's code cold, which can pass 1 s in a full run.
+    // Importing is the next step; the analysis step waits and offers no run button.
     expect(
       await screen.findByRole("link", { name: "Import feedback" }, { timeout: 5000 }),
     ).toHaveAttribute("href", "/imports");

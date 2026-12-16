@@ -69,7 +69,12 @@ export function mockFetch(handlers: Record<string, Handler>) {
 
 export function renderRoute(path: string) {
   const client = createQueryClient();
-  client.setDefaultOptions({ queries: { retry: false, refetchInterval: false } });
+  // The app's own defaults, without retries and polling.
+  const defaults = client.getDefaultOptions();
+  client.setDefaultOptions({
+    ...defaults,
+    queries: { ...defaults.queries, retry: false, refetchInterval: false },
+  });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   return render(
     <QueryClientProvider client={client}>
