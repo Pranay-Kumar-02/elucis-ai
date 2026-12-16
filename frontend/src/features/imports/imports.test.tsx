@@ -128,6 +128,19 @@ describe("import report (UI-04)", () => {
   });
 });
 
+describe("records flagged as spam or AI instructions", () => {
+  it("uses the same name as the Review page", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () =>
+        json({ ...finished, report: { ...finished.report, filtered: { spam: 1 } } }),
+      [`${IMPORTS}/import-1/errors`]: () => json({ items: [], next_cursor: null }),
+    });
+    await renderSignedIn("/imports/import-1");
+    expect(await screen.findByText("Spam or AI instructions: 1")).toBeInTheDocument();
+  });
+});
+
 describe("imports page roles and history", () => {
   it("shows Viewers the history only", async () => {
     mockFetch({
@@ -148,6 +161,7 @@ describe("imports page roles and history", () => {
     const link = await screen.findByRole("link", { name: "reviews.csv" });
     expect(link).toHaveAttribute("href", "/imports/import-1");
     expect(screen.getByText("Completed with errors")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Duplicates" })).toBeInTheDocument();
   });
 
   it("warns when the same file was imported before (DR-10)", async () => {
