@@ -13,7 +13,8 @@ export function useHealth() {
   return useQuery({
     queryKey: healthKeys.overall(),
     queryFn: ({ signal }) => api.health(signal),
-    refetchInterval: 30_000,
+    // Faster while it fails, so the page notices quickly when the server is back.
+    refetchInterval: (query) => (query.state.status === "error" ? 5_000 : 30_000),
   });
 }
 

@@ -54,6 +54,7 @@ def run_summary(
         allowed=summary.allowed_numbers(prepared.fact_lines),
         usage=summary.has_usage(prepared.snapshot),
         trend=summary.has_trend(prepared.snapshot),
+        moving=summary.metric_directions(prepared.snapshot),
     )
     out = run_task(tc, CP08, prepared.content, Cp08Out, check) if prepared.pack else None
     _save(ctx, doc_id, prepared, out, tc, settings.ollama_chat_model)

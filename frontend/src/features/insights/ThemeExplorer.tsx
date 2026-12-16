@@ -262,7 +262,12 @@ function ThemeDossier({
               {theme.known_customers.toLocaleString()} customer
               {theme.known_customers === 1 ? "" : "s"}
               {theme.unknown_identity_records > 0 && (
-                <span className="text-ink-3">· {percent(theme.identity_coverage)} identified</span>
+                <span className="text-ink-3">
+                  ·{" "}
+                  {theme.identity_coverage === 0
+                    ? "no customer IDs"
+                    : `${percent(theme.identity_coverage)} identified`}
+                </span>
               )}
             </FactChip>
           ) : (

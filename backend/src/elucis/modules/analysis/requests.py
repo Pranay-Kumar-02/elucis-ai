@@ -55,6 +55,25 @@ REQUEST_CUES = re.compile(
     re.IGNORECASE,
 )
 
+_CONTACT = r"(?:\[(?:EMAIL|PHONE)\]|\+?\d[\d\s().-]{5,}\d)"
+# "Contact me at [EMAIL] or call [PHONE]", "my number is [PHONE]": how to reach the customer,
+# never what they ask for (IMP-78). The clause must hold a masked or written contact detail.
+CONTACT_LINE = re.compile(
+    r"(?:\b(?:please|you can|feel free to)\s+)?"
+    r"\b(?:(?:contact|call|e-?mail|text|phone|ring|reach|message|write(?: to)?)\s+(?:me|us)"
+    rf"|my\s+(?:e-?mail|phone|number|mobile|cell)(?:\s+\w+)?\s+is)\b[^.!?\n]*{_CONTACT}[.!?]*",
+    re.IGNORECASE,
+)
+
+
+def without_contact_lines(text: str) -> str:
+    """The feedback without its contact details; empty when nothing else was said."""
+    rest = CONTACT_LINE.sub(" ", text)
+    if rest == text:
+        return text
+    words = re.sub(r"\[[A-Z]+\]", " ", rest)
+    return " ".join(rest.split()) if re.search(r"[^\W\d_]{2,}", words) else ""
+
 
 def is_candidate(category: str | None, text: str) -> bool:
     return category == "feature_request" or bool(REQUEST_CUES.search(text))
@@ -116,9 +135,10 @@ def requests_step(ctx: JobContext, run: RunContext) -> None:
             .order_by(fr.created_at, fr.row_number, fr.segment_index, fr.id)
         ).all()
     candidates = [
-        (r.id, r.processed_text or "")
+        (r.id, said)
         for r in rows
-        if is_candidate(r.category, r.processed_text or "")
+        if (said := without_contact_lines(r.processed_text or ""))
+        and is_candidate(r.category, said)
     ]
     tc = TaskContext(
         run.gateway,
