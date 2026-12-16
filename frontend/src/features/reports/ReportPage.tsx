@@ -375,7 +375,7 @@ export function ReportPage() {
         <div className="rounded-xl border bg-card">
           <EmptyState
             title="This report was not written"
-            description="The model's drafts kept citing records it was not given or numbers that are not in the data, so none was saved. Try again from Reports; a new analysis can also help."
+            description="None of the model's drafts passed the checks against your data, so none was saved. Try again from Reports; a new analysis can also help."
             action={
               <Button asChild>
                 <Link to="/reports">Open Reports</Link>

@@ -69,6 +69,10 @@ def test_facts_word_every_figure_and_say_what_is_missing() -> None:
     assert "Priority rank 1: “Checkout freezes”, RICE score 30.5, effort 2 person-weeks" in lines
     assert "Usage data: none imported, so feedback cannot be compared with usage" in lines
     assert "Roadmap: none proposed yet" in lines
+    one = {**SNAP, "pain_points": [{**SNAP["pain_points"][0], "records": 1}]}
+    assert "Pain point “Checkout freezes”: rank 1, 1 record, trend rising" in (
+        summary.fact_lines(one)
+    )
 
 
 def test_only_given_citations_and_numbers_from_the_facts_pass() -> None:
@@ -95,6 +99,31 @@ def test_undated_pain_points_get_one_line_and_no_trend_claims() -> None:
     summary.check_output(growing, codes=codes, allowed=allowed, trend=True)
     with pytest.raises(OutputRuleError, match="“Checkout complaints are growing\\.”"):
         summary.check_output(growing, codes=codes, allowed=allowed, trend=False)
+
+
+def test_undated_records_still_allow_the_direction_of_a_named_linked_metric() -> None:
+    link = {"title": "Dark mode", "rank": 2, "metric": "active_users (Checkout)",
+            "direction": "down", "change": -0.09, "conflict": None}  # fmt: skip
+    snap = {
+        **SNAP,
+        "pain_points": [{**SNAP["pain_points"][0], "trend": "undated"}],
+        "usage": {**SNAP["usage"], "behaviour_data": True, "linked": [link]},
+    }
+    moving = summary.metric_directions(snap)
+    assert moving == {"active users": "down"}
+    codes, allowed = frozenset({"E1"}), summary.allowed_numbers(summary.fact_lines(snap))
+    rule = partial(summary.check_output, codes=codes, allowed=allowed, trend=False, moving=moving)
+    rule(_out("Active users (Checkout) are declining (-9%)."))
+    rising = {"title": "Dark mode", "rank": 2, "demand": "3 records, rising", "conflict": "…"}
+    with_conflict = {**snap, "usage": {**snap["usage"], "conflicts": [rising]}}
+    assert summary.has_trend(with_conflict) and not summary.has_trend(snap)
+    for text in (
+        "Active users are rising.",  # the metric falls
+        "Dark mode demand is growing while active users are falling.",  # records are undated
+        "Checkout complaints are declining.",  # no linked metric named
+    ):
+        with pytest.raises(OutputRuleError, match="Facts give no trend"):
+            rule(_out(text))
 
 
 def test_without_linked_usage_the_models_usage_text_is_dropped() -> None:

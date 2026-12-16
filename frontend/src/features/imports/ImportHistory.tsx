@@ -50,6 +50,7 @@ export function ImportHistory({ workspaceId }: { workspaceId: string }) {
                 <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Imported</TableHead>
+                <TableHead className="text-right">Duplicates</TableHead>
                 <TableHead className="text-right">Rejected</TableHead>
                 <TableHead>Started</TableHead>
               </TableRow>
@@ -71,6 +72,11 @@ export function ImportHistory({ workspaceId }: { workspaceId: string }) {
                   </TableCell>
                   <TableCell className="tabular text-right">
                     {item.report ? item.report.imported.toLocaleString() : "–"}
+                  </TableCell>
+                  <TableCell className="tabular text-right">
+                    {item.report && item.source_type !== "metrics"
+                      ? item.report.duplicates.toLocaleString()
+                      : "–"}
                   </TableCell>
                   <TableCell className="tabular text-right">
                     {item.report ? item.report.rejected.toLocaleString() : "–"}

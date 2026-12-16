@@ -5,6 +5,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-16
+
+Fixes from the production-readiness QA of v0.2.0 ([QA report](docs/evaluation/QA_REPORT.md)). No migration.
+
+### Security
+- Phone numbers written as `415-555-0142`, `020 7946 0958` or "call 555-0142" are masked, and product words such as "Dashboard" are no longer masked as names. Records imported earlier keep their old masking (#103).
+- In production the API refuses to start with a placeholder `SESSION_SECRET` or one shorter than 32 characters (#106).
+- Production builds no longer include source maps (#95).
+
+### Fixed
+- Reports are written when a linked metric moves against the feedback (#98).
+- The Dashboard counts feedback imports only (#91).
+- Text contrast and inline links meet WCAG AA (#105).
+- Contact details no longer become a ranked feature request (#119).
+- A stopped worker shows as stopped before a job waits for it (#119).
+- The page says when the server can't be reached, and stays open (#115).
+- Clearer import reports, import history, failure messages, role changes and scoring errors (#93, #97, #108, #115).
+
+### Changed
+- Requests shows 50 groups at a time, so the page is fast on phones (#119).
+
 ## [0.2.0] - 2026-12-15
 
 From evidence to plans. PRDs now come with user stories, prioritisation follows the
@@ -124,6 +145,7 @@ and local models through Ollama.
 - Continuous integration pins the pgvector database image to an exact version, after an
   unpinned image moved to a new major version and failed every build
 
-[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.1.0
