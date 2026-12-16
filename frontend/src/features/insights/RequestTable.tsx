@@ -44,7 +44,7 @@ function RequestRow({
   const detail = useRequestDetail(ws, request.id, filters, open);
   const others = request.asks.filter((a) => a.ask !== request.title).slice(0, 3);
   return (
-    <li className="px-5 py-4">
+    <li className="px-5 py-4 [contain-intrinsic-size:auto_6rem] [content-visibility:auto]">
       <div className={GRID}>
         <span className="text-heading font-semibold text-ink-3">{rank}</span>
         <div className="min-w-0">

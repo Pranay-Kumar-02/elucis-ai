@@ -30,6 +30,7 @@ from sqlalchemy import and_, func, select, update
 from elucis.ai.gemini import GeminiClient
 from elucis.ai.ollama import OllamaClient
 from elucis.core.config import Settings
+from elucis.core.errors import ModelUnavailableError
 from elucis.db.models import (
     AggregatedRequest,
     AnalysisRun,
@@ -125,7 +126,7 @@ def run_analysis(
         return "succeeded"
     except Exception as exc:
         if ctx.job.attempts >= ctx.job.max_attempts:
-            _fail(ctx, run_id, f"The analysis stopped: {type(exc).__name__}.")
+            _fail(ctx, run_id, _failure_message(exc))
         raise
     finally:
         gateway.close()
@@ -321,6 +322,19 @@ def activate(ctx: JobContext, run_id: uuid.UUID) -> None:
             update(Workspace).where(Workspace.id == ws).values(current_analysis_run_id=run_id)
         )
     logger.info("analysis run succeeded", extra={"analysis_run_id": str(run_id)})
+
+
+def _failure_message(exc: Exception) -> str:
+    """What the person sees on the run; the exception itself stays in the worker log."""
+    if isinstance(exc, ModelUnavailableError):
+        return (
+            "The analysis stopped because the local AI runtime (Ollama) was not reachable. "
+            "Start it, then run the analysis again."
+        )
+    return (
+        "The analysis stopped because of an unexpected error. Run it again; if it stops "
+        "again, the worker log has the details."
+    )
 
 
 def _fail(ctx: JobContext, run_id: uuid.UUID, message: str) -> None:

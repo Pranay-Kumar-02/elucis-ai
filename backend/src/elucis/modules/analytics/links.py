@@ -352,8 +352,8 @@ def _top_quarter(items: list[PriorityOut], kind: str) -> set[uuid.UUID]:
 
 
 def _demand(item: PriorityOut, top: bool, identities: bool) -> str:
-    noun = "known customers" if identities else "records"
     n = item.known_customers if identities else item.record_count
+    noun = ("known customer" if identities else "record") + ("" if n == 1 else "s")
     parts = [f"{n:,} {noun}"]
     if item.trend == "up":
         parts.append("rising")
