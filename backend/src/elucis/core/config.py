@@ -172,6 +172,12 @@ class Settings(BaseSettings):
             ]
             if missing:
                 raise ValueError(f"Missing required production settings: {', '.join(missing)}")
+            secret = self.session_secret.get_secret_value() if self.session_secret else ""
+            if secret.strip().casefold() in PLACEHOLDER_SECRETS or len(secret) < MIN_SECRET_CHARS:
+                raise ValueError(
+                    f"SESSION_SECRET must be a random value of at least {MIN_SECRET_CHARS} "
+                    "characters in production, not the .env.example placeholder"
+                )
         return self
 
     # ---- derived values ----
@@ -214,6 +220,11 @@ FERNET_KEY_HELP = (
 
 
 _FERNET_KEY_SHAPE = re.compile(r"[A-Za-z0-9_-]{43}=")  # URL-safe alphabet only
+
+
+# Session signing in production: a random value, never the .env.example placeholder (QA, #100).
+MIN_SECRET_CHARS = 32
+PLACEHOLDER_SECRETS = frozenset({"change_me", "changeme", "change-me", "secret", "dev"})
 
 
 def is_fernet_key(value: str) -> bool:
