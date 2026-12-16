@@ -12,7 +12,7 @@ import {
   signedInMe,
   workspaceId,
 } from "@/test/utils";
-import type { PrioritiesOut, PriorityOut, ScoringOut } from "@/lib/api/types";
+import type { LinkedMetricOut, PrioritiesOut, PriorityOut, ScoringOut } from "@/lib/api/types";
 
 const WS = `/api/v1/workspaces/${workspaceId}`;
 
@@ -55,6 +55,7 @@ function item(over: Partial<PriorityOut>): PriorityOut {
     },
     ease: null,
     carried_over: false,
+    metrics: [],
     ...over,
   };
 }
@@ -76,6 +77,8 @@ const rice: ScoringOut = {
   name: "RICE",
   formula: "Reach × Impact × Confidence ÷ Effort",
   weights: null,
+  usage_reach_metric_id: null,
+  usage_reach_metric_name: null,
   version: 0,
   changed_at: null,
 };
@@ -213,6 +216,8 @@ describe("priorities page (IMP-50)", () => {
       name: "Weighted",
       formula: "Weighted average of Reach, Impact, Confidence and Ease, as a score out of 100",
       weights,
+      usage_reach_metric_id: null,
+      usage_reach_metric_name: null,
       version: 1,
       changed_at: "2026-12-14T10:00:00Z",
     };
@@ -250,6 +255,14 @@ describe("priorities page (IMP-50)", () => {
     }
     await userEvent.click(within(panel).getByRole("button", { name: "Save framework" }));
     expect(within(panel).getByText("At least one weight must be above 0.")).toBeVisible();
+    // One weight out of range marks only that field.
+    await userEvent.clear(within(panel).getByLabelText("Reach weight"));
+    await userEvent.type(within(panel).getByLabelText("Reach weight"), "11");
+    await userEvent.type(within(panel).getByLabelText("Impact weight"), "1");
+    await userEvent.click(within(panel).getByRole("button", { name: "Save framework" }));
+    expect(within(panel).getByText("Each weight is between 0 and 10.")).toBeVisible();
+    expect(within(panel).getByLabelText("Reach weight")).toHaveAttribute("aria-invalid", "true");
+    expect(within(panel).getByLabelText("Impact weight")).not.toHaveAttribute("aria-invalid");
 
     for (const [name, value] of [
       ["Reach weight", "1"],
@@ -266,7 +279,11 @@ describe("priorities page (IMP-50)", () => {
     ).toBeVisible();
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
     expect(requestPath(put?.[0] ?? "")).toBe(`${WS}/scoring`);
-    expect(jsonBody(put?.[1])).toEqual({ framework: "weighted", weights });
+    expect(jsonBody(put?.[1])).toEqual({
+      framework: "weighted",
+      weights,
+      usage_reach_metric_id: null,
+    });
     await waitFor(() => {
       expect(screen.getAllByText(/Moved (up|down)/)).toHaveLength(2);
     });
@@ -283,5 +300,112 @@ describe("priorities page (IMP-50)", () => {
     });
     await renderSignedIn("/priorities");
     expect(await screen.findByText("No analysis yet")).toBeVisible();
+  });
+});
+
+// Values from samples/product-analytics-sample.csv (Login active_users).
+const loginUsers: LinkedMetricOut = {
+  link_id: "link-1",
+  metric_id: "m-1",
+  metric_name: "active_users",
+  dimension: "Login",
+  expected_relation: "positive",
+  points: [
+    { date: "2026-11-01", value: 1200 },
+    { date: "2026-11-15", value: 1150 },
+    { date: "2026-12-01", value: 1080 },
+  ],
+  latest_on: "2026-12-01",
+  latest_value: 1080,
+  direction: "down",
+  change: -0.105,
+  share: 0.24,
+  conflict:
+    "Feedback is rising while active_users (Login) went from 1,200 on 1 Nov 2026 to 1,080 on 1 Dec 2026 (expected to move with demand).",
+};
+const metricList = {
+  items: [
+    {
+      id: "m-1",
+      name: "active_users",
+      unit: null,
+      observations: 11,
+      dimensions: ["Checkout", "Export", "Login", "Search"],
+      first_on: "2026-11-01",
+      last_on: "2026-12-01",
+    },
+  ],
+  next_cursor: null,
+};
+
+describe("usage metrics on Priorities and Insights (IMP-74)", () => {
+  it("shows a linked metric with its trend and conflict, and links and unlinks", async () => {
+    const linkedList = { ...list, items: [{ ...checkout, metrics: [loginUsers] }, darkMode] };
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/priorities`]: () => json(linkedList),
+      [`${WS}/themes/theme-1`]: () => json(themeDetail),
+      [`${WS}/metrics`]: () => json(metricList),
+      [`${WS}/metric-links`]: () => json({ id: "link-2" }, 201),
+      [`${WS}/metric-links/link-1`]: () => new Response(null, { status: 204 }),
+    });
+    await renderSignedIn("/priorities");
+    const usage = await screen.findByRole("region", { name: "Usage metrics" });
+    expect(within(usage).getByText("active_users · Login")).toBeVisible();
+    expect(within(usage).getByRole("img", { name: /2026-11-15 1,150/ })).toBeInTheDocument();
+    expect(within(usage).getByText(/Falling -10%/)).toBeVisible();
+    expect(within(usage).getByText(/went from 1,200 on 1 Nov 2026 to 1,080/)).toBeVisible();
+    expect(within(usage).getByText(/neither is chosen/)).toBeVisible();
+
+    await userEvent.click(within(usage).getByRole("button", { name: "Link a metric" }));
+    await userEvent.selectOptions(await within(usage).findByLabelText("Dimension"), "Export");
+    await userEvent.selectOptions(within(usage).getByLabelText("Expected relation"), "negative");
+    await userEvent.click(within(usage).getByRole("button", { name: "Link metric" }));
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(
+        ([u, init]) => requestPath(u) === `${WS}/metric-links` && init?.method === "POST",
+      );
+      expect(jsonBody(post?.[1])).toEqual({
+        kind: "theme",
+        item_id: "theme-1",
+        metric_id: "m-1",
+        dimension: "Export",
+        expected_relation: "negative",
+      });
+    });
+    await userEvent.click(
+      within(usage).getByRole("button", { name: "Unlink active_users · Login" }),
+    );
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(
+          ([u, init]) =>
+            requestPath(u) === `${WS}/metric-links/link-1` && init?.method === "DELETE",
+        ),
+      ).toBe(true);
+    });
+  });
+
+  it("offers usage reach in the framework form, off by default", async () => {
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/priorities`]: () => json(list),
+      [`${WS}/themes/theme-1`]: () => json(themeDetail),
+      [`${WS}/metrics`]: () => json(metricList),
+      [`${WS}/scoring`]: () =>
+        json({ ...rice, usage_reach_metric_id: "m-1", usage_reach_metric_name: "active_users" }),
+    });
+    await renderSignedIn("/priorities");
+    await userEvent.click(await screen.findByRole("button", { name: "Change framework" }));
+    const select = screen.getByLabelText("Usage reach (optional)");
+    expect(select).toHaveValue("");
+    await userEvent.selectOptions(select, "m-1");
+    await userEvent.click(screen.getByRole("button", { name: "Save framework" }));
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find(
+        ([u, init]) => requestPath(u) === `${WS}/scoring` && init?.method === "PUT",
+      );
+      expect(jsonBody(put?.[1])).toEqual({ framework: "rice", usage_reach_metric_id: "m-1" });
+    });
   });
 });

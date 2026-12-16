@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { formatDay } from "@/features/imports/labels";
+import { useMetrics } from "@/features/metrics/queries";
 import { useSetScoring } from "@/features/priorities/queries";
 import type { ScoringFramework, ScoringOut, ScoringWeights } from "@/lib/api/types";
 
@@ -28,6 +29,12 @@ const WEIGHT_LABELS: Record<(typeof WEIGHT_NAMES)[number], string> = {
   ease: "Ease weight",
 };
 
+/** Whether one weight on its own is not a number from 0 to 10 (only that field is marked). */
+function weightBad(text: string | undefined): boolean {
+  const v = Number(text);
+  return text?.trim() === "" || Number.isNaN(v) || v < 0 || v > 10;
+}
+
 function weightsProblem(texts: Record<string, string>): string | null {
   const values = WEIGHT_NAMES.map((k) => Number(texts[k]));
   if (WEIGHT_NAMES.some((k) => texts[k]?.trim() === "") || values.some((v) => Number.isNaN(v))) {
@@ -37,6 +44,9 @@ function weightsProblem(texts: Record<string, string>): string | null {
   if (values.every((v) => v === 0)) return "At least one weight must be above 0.";
   return null;
 }
+
+const allZero = (texts: Record<string, string>) =>
+  WEIGHT_NAMES.every((k) => Number(texts[k]) === 0);
 
 function ScoringForm({
   ws,
@@ -55,12 +65,15 @@ function ScoringForm({
     Object.fromEntries(WEIGHT_NAMES.map((k) => [k, String(start[k])])),
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const [usage, setUsage] = useState(scoring.usage_reach_metric_id ?? "");
+  const metrics = useMetrics(ws);
   const hint = FRAMEWORKS.find((f) => f.value === framework)?.hint;
+  const usageReach = { usage_reach_metric_id: usage || null };
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (framework !== "weighted") {
-      save.mutate({ framework }, { onSuccess: onDone });
+      save.mutate({ framework, ...usageReach }, { onSuccess: onDone });
       return;
     }
     const found = weightsProblem(texts);
@@ -69,7 +82,7 @@ function ScoringForm({
     const weights = Object.fromEntries(
       WEIGHT_NAMES.map((k) => [k, Number(texts[k])]),
     ) as unknown as ScoringWeights;
-    save.mutate({ framework, weights }, { onSuccess: onDone });
+    save.mutate({ framework, weights, ...usageReach }, { onSuccess: onDone });
   }
 
   return (
@@ -95,6 +108,28 @@ function ScoringForm({
           {hint}
         </p>
       </div>
+      <div className="max-w-sm space-y-1.5">
+        <Label htmlFor={`${id}-usage`}>Usage reach (optional)</Label>
+        <NativeSelect
+          id={`${id}-usage`}
+          value={usage}
+          aria-describedby={`${id}-usage-hint`}
+          onChange={(e) => {
+            setUsage(e.target.value);
+          }}
+        >
+          <option value="">Off: Reach counts records (default)</option>
+          {(metrics.data?.items ?? []).map((m) => (
+            <option key={m.id} value={m.id}>
+              Use linked {m.name}
+            </option>
+          ))}
+        </NativeSelect>
+        <p id={`${id}-usage-hint`} className="text-small text-ink-3">
+          When on, an item linked to this metric takes its latest value as Reach. Items without a
+          link keep counting records, a different unit, and say so.
+        </p>
+      </div>
       {framework === "weighted" && (
         <fieldset className="space-y-2">
           <legend className="text-small font-medium text-ink-2">
@@ -112,7 +147,9 @@ function ScoringForm({
                   min="0"
                   max="10"
                   value={texts[k]}
-                  aria-invalid={problem ? true : undefined}
+                  aria-invalid={
+                    problem && (weightBad(texts[k]) || allZero(texts)) ? true : undefined
+                  }
                   aria-describedby={problem ? `${id}-problem` : undefined}
                   onChange={(e) => {
                     setTexts((t) => ({ ...t, [k]: e.target.value }));
@@ -170,6 +207,12 @@ export function ScoringPanel({
             Scoring framework: {scoring.name}
           </h2>
           <p className="text-small text-ink-2">{scoring.formula}</p>
+          {scoring.usage_reach_metric_name && (
+            <p className="text-small font-medium text-ink-2">
+              Usage reach on: linked items take their latest {scoring.usage_reach_metric_name} as
+              Reach; the others count records.
+            </p>
+          )}
           {scoring.weights && (
             <p className="text-small text-ink-3">
               Weights: reach {scoring.weights.reach}, impact {scoring.weights.impact}, confidence{" "}

@@ -24,6 +24,7 @@ import {
   filteredLabels,
   formatDay,
   formatWhen,
+  metricStageLabels,
   piiLabels,
   stageLabels,
   statusLabels,
@@ -67,6 +68,7 @@ function Progress({ item }: { item: ImportOut }) {
 
 /** DR-40 identity, in the report's own terms (D06 §10.1). */
 function Reconciliation({ report }: { report: ImportReport }) {
+  if (report.kept_existing !== undefined) return <MetricReconciliation report={report} />;
   const filtered = Object.entries(report.filtered).filter(([, n]) => n > 0);
   const filteredTotal = Object.values(report.filtered).reduce((a, b) => a + b, 0);
   const pii = Object.entries(report.pii_masked).filter(([, n]) => n > 0);
@@ -156,6 +158,69 @@ function Reconciliation({ report }: { report: ImportReport }) {
   );
 }
 
+/** A metric import (IMP-73): rows are observations, and a row that repeated a stored value
+ * the person chose to keep is counted as kept, not imported. */
+function MetricReconciliation({ report }: { report: ImportReport }) {
+  const kept = report.kept_existing ?? 0;
+  const replaced = report.replaced ?? 0;
+  const dated = Boolean(report.date_range.from ?? report.date_range.to);
+  return (
+    <Panel aria-labelledby="report-heading">
+      <PanelHeader
+        id="report-heading"
+        title="Import report"
+        actions={
+          report.reconciled ? (
+            <span className="flex items-center gap-1.5 text-small font-medium text-success">
+              <CheckCircle2 className="size-4" aria-hidden /> Every row is accounted for
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-small font-medium text-destructive">
+              <XCircle className="size-4" aria-hidden /> Counts do not add up
+            </span>
+          )
+        }
+      />
+      <div className="space-y-4 px-6 py-5">
+        <StatRow>
+          <Stat label="Received" value={report.received.toLocaleString()} />
+          <Stat
+            label="Imported"
+            value={report.imported.toLocaleString()}
+            tone={report.imported > 0 ? "success" : "default"}
+          />
+          <Stat
+            label="Rejected"
+            value={report.rejected.toLocaleString()}
+            tone={report.rejected > 0 ? "destructive" : "default"}
+          />
+          <Stat label="Kept stored value" value={kept.toLocaleString()} />
+          <Stat label="Metrics" value={(report.metrics ?? 0).toLocaleString()} />
+        </StatRow>
+        <p className="tabular text-small text-muted-foreground">
+          {report.received.toLocaleString()} received = {report.imported.toLocaleString()} imported
+          + {report.rejected.toLocaleString()} rejected + {kept.toLocaleString()} kept stored value
+          {replaced > 0 && (
+            <>. {replaced.toLocaleString()} of the imported rows replaced a stored value.</>
+          )}
+        </p>
+        {dated && (
+          <p className="border-t pt-4 text-small text-muted-foreground">
+            Values dated {report.date_range.from ? formatDay(report.date_range.from) : "?"} to{" "}
+            {report.date_range.to ? formatDay(report.date_range.to) : "?"}.{" "}
+            <Link
+              to="/metrics"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Open Metrics
+            </Link>
+          </p>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 function FactList({ title, empty, items }: { title: string; empty: string; items: string[] }) {
   return (
     <div>
@@ -173,7 +238,16 @@ function FactList({ title, empty, items }: { title: string; empty: string; items
   );
 }
 
-function RowErrors({ ws, id }: { ws: string; id: string }) {
+function RowErrors({ ws, id, report }: { ws: string; id: string; report: ImportReport | null }) {
+  const isMetrics = report?.kept_existing !== undefined;
+  // Duplicates and filtered rows are not errors, but they did not make it through either.
+  const setAside = report
+    ? report.duplicates + Object.values(report.filtered).reduce((a, b) => a + b, 0)
+    : 0;
+  const allClear =
+    setAside === 0
+      ? "Every row made it through."
+      : `${setAside.toLocaleString()} ${setAside === 1 ? "row was" : "rows were"} set aside as duplicates or filtered; the report above counts them.`;
   const [kind, setKind] = useState("");
   const [stage, setStage] = useState("");
   const errors = useImportErrors(ws, id, { kind, stage }, true);
@@ -216,7 +290,7 @@ function RowErrors({ ws, id }: { ws: string; id: string }) {
               }}
             >
               <option value="">All</option>
-              {Object.entries(stageLabels).map(([value, label]) => (
+              {Object.entries(isMetrics ? metricStageLabels : stageLabels).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -233,9 +307,7 @@ function RowErrors({ ws, id }: { ws: string; id: string }) {
             compact
             icon={CheckCircle2}
             title="No rejected or failed rows"
-            description={
-              kind || stage ? "Nothing matches these filters." : "Every row made it through."
-            }
+            description={kind || stage ? "Nothing matches these filters." : allClear}
           />
         )}
         {errors.isSuccess && errors.data.items.length > 0 && (
@@ -302,6 +374,7 @@ export function ImportDetailPage() {
     );
   }
   const data = item.data;
+  const isMetrics = data.source_type === "metrics";
   const done = data.status === "completed" || data.status === "completed_with_errors";
   return (
     <>
@@ -318,8 +391,8 @@ export function ImportDetailPage() {
             {back}
             {done && (
               <Button asChild>
-                <Link to="/">
-                  Analyse on the dashboard
+                <Link to={isMetrics ? "/metrics" : "/"}>
+                  {isMetrics ? "Open Metrics" : "Analyse on the dashboard"}
                   <ArrowRight aria-hidden />
                 </Link>
               </Button>
@@ -339,7 +412,9 @@ export function ImportDetailPage() {
           </Alert>
         )}
         {data.report && "received" in data.report && <Reconciliation report={data.report} />}
-        {isFinal(data.status) && ws && importId && <RowErrors ws={ws} id={importId} />}
+        {isFinal(data.status) && ws && importId && (
+          <RowErrors ws={ws} id={importId} report={data.report} />
+        )}
       </div>
     </>
   );

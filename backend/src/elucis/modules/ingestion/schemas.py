@@ -106,6 +106,11 @@ class ValidationReportOut(BaseModel):
     sample_records: list[NormalizedRecordOut]
     sample_metrics: list[MetricObservationOut]
     warnings: list[str]
+    existing_overlap: int | None = Field(
+        default=None,
+        description="Metric files on a stored file only: valid rows whose metric, date and "
+        "dimension already hold a value in the workspace (IMP-73)",
+    )
 
 
 class FetchPageOut(BaseModel):

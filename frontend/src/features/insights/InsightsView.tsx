@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDay, formatWhen } from "@/features/imports/labels";
+import { FeedbackUsagePanel } from "@/features/metrics/FeedbackUsagePanel";
 import { percent } from "@/features/insights/format";
 import { buildHeadline } from "@/features/insights/headline";
 import { OpenRecordContext } from "@/features/insights/openRecord";
@@ -311,6 +312,8 @@ export function InsightsView({ ws, rerunning }: { ws: string; rerunning: boolean
               filters={filters}
               empty={`No feature requests in ${data.records_analysed === 0 ? "these filters" : "this analysis"}.`}
             />
+
+            <FeedbackUsagePanel ws={ws} />
           </div>
         )}
       </div>

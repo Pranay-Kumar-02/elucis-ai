@@ -114,7 +114,12 @@ export interface ValidationReportOut {
   file: FileInfoOut;
   source_type: SourceType;
   column_mapping: ColumnMapping;
-  date_order: { order: "dmy" | "mdy"; assumed: boolean } | null;
+  date_order: {
+    order: "dmy" | "mdy";
+    assumed: boolean;
+  } | null;
+  /** Metric files: valid rows whose metric, date and dimension already hold a value. */
+  existing_overlap?: number | null;
   summary: {
     received: number;
     valid: number;
@@ -234,6 +239,51 @@ export interface ImportReport {
   date_range: { from: string | null; to: string | null };
   not_checked: string[];
   error?: string;
+  /** Metric imports only (IMP-73). */
+  metrics?: number;
+  kept_existing?: number;
+  replaced?: number;
+}
+
+export type MetricOverlap = "replace" | "keep";
+
+// ---- Product analytics (IMP-73)
+export interface MetricOut {
+  id: string;
+  name: string;
+  unit: string | null;
+  observations: number;
+  /** An empty string means the rows had no dimension. */
+  dimensions: string[];
+  first_on: string | null;
+  last_on: string | null;
+}
+
+export interface ReleaseOut {
+  id: string;
+  version: string;
+  released_on: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface ReleaseIn {
+  version: string;
+  released_on: string;
+  notes?: string | null;
+}
+
+export interface SeriesOut {
+  metric: MetricOut;
+  dates: string[];
+  /** A null value is a gap: no value on a date another dimension has. Never filled in. */
+  series: {
+    dimension: string;
+    points: { date: string; value: number | null }[];
+    missing: number;
+  }[];
+  releases: ReleaseOut[];
+  missing_points: number;
 }
 
 export interface ImportOut {
@@ -463,8 +513,9 @@ export type PriorityKind = "theme" | "request";
 export interface ScoreInputOut {
   value: number;
   label: string;
-  /** Computed from data, entered by a person, or the stated default (FR-PRI-04). */
-  origin: "data" | "person" | "default";
+  /** Computed from data, entered by a person, the stated default (FR-PRI-04), or read from a
+   * linked usage metric (Reach only, IMP-74). */
+  origin: "data" | "person" | "default" | "usage";
   reasons: string[];
 }
 
@@ -487,6 +538,8 @@ export interface PriorityOut {
   ease: ScoreInputOut | null;
   /** Took over the previous run's matching group: effort, history, roadmap place (IMP-54). */
   carried_over: boolean;
+  /** Linked product metrics (IMP-74). */
+  metrics: LinkedMetricOut[];
 }
 
 export type ScoringFramework = "rice" | "ice" | "value_effort" | "weighted";
@@ -504,6 +557,9 @@ export interface ScoringOut {
   name: string;
   formula: string;
   weights: ScoringWeights | null;
+  /** Optional usage reach (IMP-74): the metric whose linked values count users; null = records. */
+  usage_reach_metric_id: string | null;
+  usage_reach_metric_name: string | null;
   /** 0 while the workspace uses the default (RICE). */
   version: number;
   changed_at: string | null;
@@ -512,6 +568,7 @@ export interface ScoringOut {
 export interface ScoringIn {
   framework: ScoringFramework;
   weights?: ScoringWeights;
+  usage_reach_metric_id?: string | null;
 }
 
 export interface PrioritiesOut {
@@ -631,6 +688,62 @@ export interface RoadmapOut {
   created_at: string;
   lanes: Record<RoadmapLane, RoadmapItemOut[]>;
   lane_weeks: Record<RoadmapLane, number>;
+}
+
+// ---- Milestones (IMP-75, proposed)
+export type MilestoneStatus = "suggested" | "accepted" | "dismissed";
+
+export interface MilestoneOut {
+  id: string;
+  status: MilestoneStatus;
+  lane: "now" | "next" | "later";
+  position: number;
+  title: string;
+  /** Markdown lines with [E3] markers; empty when the model's text failed the checks. */
+  goal: string;
+  rationale: string;
+  /** The model wrote the title, goal and rationale. */
+  written: boolean;
+  edited: boolean;
+  /** Why the items were grouped, computed by the product. */
+  reasons: {
+    kind: "shared_records" | "dependency" | "shared_metric" | "priority" | "risk";
+    text: string;
+  }[];
+  facts: string[];
+  items: {
+    item_id: string;
+    title: string;
+    kind: PriorityKind;
+    source_id: string;
+    /** The item's lane now; it may have moved since the suggestion. */
+    lane: RoadmapLane;
+    rank: number | null;
+    score: number | null;
+    effort_weeks: number;
+  }[];
+  effort_weeks: number;
+  evidence: DocEvidence[];
+  issues: { section: string; kind: string; detail: string }[];
+  model: string | null;
+  prompt_version: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface MilestonesOut {
+  roadmap_id: string;
+  generating: boolean;
+  last_run: "succeeded" | "succeeded_with_errors" | "failed" | null;
+  milestones: MilestoneOut[];
+}
+
+export interface MilestoneIn {
+  status?: MilestoneStatus;
+  title?: string;
+  goal?: string;
+  rationale?: string;
+  item_ids?: string[];
 }
 
 export interface RoadmapSummaryOut {
@@ -853,3 +966,118 @@ export type ChatEvent =
   | { event: "statement"; data: ChatStatement }
   | { event: "answer"; data: ChatAnswer & { message_id: string } }
   | { event: "error"; data: { code: string; message: string; message_id?: string } };
+
+// ---- metric links and conflicts (IMP-74)
+export type MetricRelation = "positive" | "negative";
+
+export interface LinkedMetricOut {
+  link_id: string;
+  metric_id: string;
+  metric_name: string;
+  dimension: string;
+  expected_relation: MetricRelation;
+  /** The metric's last dates (at most 8); null where this dimension has no value. */
+  points: { date: string; value: number | null }[];
+  latest_on: string | null;
+  latest_value: number | null;
+  /** too_few: under 3 stored values. */
+  direction: "up" | "down" | "flat" | "too_few";
+  change: number | null;
+  share: number | null;
+  /** Why feedback and this metric disagree (FR-ANA-05); both values named. */
+  conflict: string | null;
+}
+
+export interface MetricLinkIn {
+  kind: PriorityKind;
+  item_id: string;
+  metric_id: string;
+  dimension: string;
+  expected_relation: MetricRelation;
+}
+
+export interface MetricLinkOut extends MetricLinkIn {
+  id: string;
+  item_title: string | null;
+  metric_name: string;
+  origin: "person" | "system_suggestion";
+  accepted: boolean;
+  created_at: string;
+}
+
+export interface ConflictOut {
+  kind: PriorityKind;
+  item_id: string;
+  title: string;
+  rank: number;
+  demand: string;
+  metric: LinkedMetricOut;
+}
+
+export interface ConflictsOut {
+  behaviour_data: boolean;
+  message: string | null;
+  items: ConflictOut[];
+}
+
+// ---- reports (IMP-76)
+/** The planned lanes a report lists (unscheduled items are left out). */
+export type ReportLane = Exclude<RoadmapLane, "unscheduled">;
+
+export type ReportStatus = "generating" | "draft" | "generation_failed";
+
+export interface ReportOut {
+  id: string;
+  title: string;
+  status: ReportStatus;
+  issues: number;
+  created_at: string;
+}
+
+/** The figures read from the database when the report was written (never from the model). */
+export interface ReportSnapshot {
+  generated_at: string;
+  run_finished_at: string | null;
+  framework: string;
+  item_count: number;
+  pain_points: { rank: number; title: string; records: number; trend: string }[];
+  requests: { rank: number; title: string; records: number }[];
+  priorities: {
+    rank: number;
+    kind: PriorityKind;
+    title: string;
+    score: number;
+    effort: number;
+    records: number;
+  }[];
+  usage: {
+    behaviour_data: boolean;
+    message: string | null;
+    linked: {
+      title: string;
+      rank: number;
+      metric: string;
+      direction: string;
+      change: number | null;
+      conflict: string | null;
+    }[];
+    conflicts: { title: string; rank: number; demand: string; conflict: string | null }[];
+  };
+  roadmap: {
+    name: string;
+    capacity: number;
+    lanes: Record<ReportLane, string[]>;
+    lane_weeks: Record<ReportLane, number>;
+    milestones: { title: string; lane: ReportLane; items: string[]; effort: number }[];
+  } | null;
+}
+
+export interface ReportDetailOut extends ReportOut {
+  snapshot: ReportSnapshot;
+  sections: { key: string; title: string; markdown: string }[];
+  facts: string[];
+  evidence: DocEvidence[];
+  issues_list: { section: string; kind: string; detail: string }[];
+  model: string | null;
+  prompt_version: string | null;
+}

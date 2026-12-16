@@ -504,6 +504,22 @@ describe("insights page (UI-11, UI-06)", () => {
               error: null,
               report,
             },
+            {
+              // A usage-metrics import is not feedback: the pipeline leaves it out.
+              id: "import-2",
+              source_type: "metrics",
+              status: "completed",
+              original_filename: "metrics.csv",
+              source_file_id: "file-2",
+              submitted_by: "u",
+              created_at: "2026-11-28T08:00:00Z",
+              started_at: "2026-11-28T08:00:01Z",
+              finished_at: "2026-11-28T08:00:03Z",
+              job_id: "job-1",
+              progress: null,
+              error: null,
+              report: { ...report, received: 20, imported: 20 },
+            },
           ],
           next_cursor: null,
         }),
@@ -558,5 +574,28 @@ describe("insights page (UI-11, UI-06)", () => {
     expect(await screen.findByText("Get started")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Welcome to/ })).toBeInTheDocument();
     expect(screen.queryByText("Feedback analysed")).toBeNull();
+  });
+});
+
+describe("feedback and usage on Insights (IMP-74, FR-DSH-08)", () => {
+  it("says when no behaviour data exists", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/insights/conflicts`]: () =>
+        json({
+          behaviour_data: false,
+          message: "No behaviour data exists in this workspace: import product metrics first.",
+          items: [],
+        }),
+    });
+    await renderSignedIn("/insights");
+    const panel = await screen.findByRole("region", { name: "Feedback and usage" });
+    expect(await within(panel).findByText(/No behaviour data exists/)).toBeVisible();
+    expect(within(panel).getByRole("link", { name: "Import metrics" })).toHaveAttribute(
+      "href",
+      "/imports",
+    );
   });
 });

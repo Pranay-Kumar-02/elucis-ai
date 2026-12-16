@@ -35,7 +35,7 @@ customer text does not leave the laptop unless an owner turns on the optional cl
 
 ## Contents
 
-[The problem](#the-problem) · [What Elucis does](#what-elucis-does) · [Features](#features) · [What makes it different](#what-makes-it-different) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Accuracy and evaluation](#accuracy-and-evaluation) · [Getting started](#getting-started-windows) · [Using Elucis](#using-elucis) · [Project structure](#project-structure) · [Development](#development) · [Security and privacy](#security-and-privacy) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Acknowledgements](#acknowledgements) · [License](#license)
+[The problem](#the-problem) · [What Elucis does](#what-elucis-does) · [Features](#features) · [What makes it different](#what-makes-it-different) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Accuracy and evaluation](#accuracy-and-evaluation) · [Getting started](#getting-started-windows) · [Docker Compose](#run-with-docker-compose) · [Using Elucis](#using-elucis) · [Project structure](#project-structure) · [Development](#development) · [Security and privacy](#security-and-privacy) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## The problem
 
@@ -114,17 +114,21 @@ flowchart LR
 | | User stories ("As a …, I want to …, so that I can …") with Given/When/Then acceptance criteria, from a PRD or with a new PRD for a request group; each story cites real records | ✅ Available |
 | Roadmap | Now, Next and Later lanes proposed from the priorities by score, effort and lane capacity | ✅ Available |
 | | Drag (or use arrows and a lane menu) to reorder; placements kept and marked; each item links to its score, evidence and PRD | ✅ Available |
+| | Milestone suggestions: releases grouped by shared records, dependencies, linked metrics and priority, each with a cited goal, its items, total effort and reasons; accept, edit or dismiss | ✅ Available |
+| | Executive summary reports: pain points and trends, feedback and usage, priorities with their framework, roadmap and milestones, risks and open questions; figures from the database, every statement cited; Markdown and PDF export | ✅ Available |
 | Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
 | | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
+| Metrics | Product metric imports with a replace-or-keep choice for repeated values; charts by dimension with release markers, gaps shown as gaps | ✅ Available |
+| | Metrics linked to priorities: usage trends, feedback-versus-usage conflicts (both shown, Confidence lowered), optional usage reach | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |
 | | Audit log of sign-ins, membership, workspace, import, analysis, effort, label and allow-list changes (no screen yet) | ✅ Available |
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
-| Planned | ICE scoring, AI-suggested impact and effort, decisions | 🗺️ Planned |
-| | User stories, acceptance criteria, approvals and executive summaries | 🗺️ Planned |
+| Planned | AI-suggested impact and effort, decisions | 🗺️ Planned |
+| | Approvals; editing and approval of executive summaries | 🗺️ Planned |
 | | Roadmap dependencies, approval and export; theme merge and split | 🗺️ Planned |
 | | A model for borderline spam (rules only today), language detection and non-English feedback | 🗺️ Planned |
-| | Product metric imports and live connectors (app stores, help desks) | 🗺️ Planned |
+| | Live connectors (app stores, help desks); suggested metric links | 🗺️ Planned |
 
 ## What makes it different
 
@@ -268,7 +272,7 @@ of the evidence cut-off are thin and are rechecked on each new workspace.
 **PRDs.** 3 of 3 drafts written in 13-17 s, with all 42 citation markers valid.
 
 **User stories.** Written for 4 of 4 PRDs in 10-25 s (14 stories, 16 acceptance criteria):
-every story cites a record of its PRD's evidence, all 42 markers valid, no number outside the
+every story cites a record of its PRD's evidence, all 39 markers valid, no number outside the
 PRD's facts and requirements.
 
 **Speed** (RTX 4060 laptop, 4 model calls at once):
@@ -282,7 +286,8 @@ The same 10,000 records took 154.8 min one call at a time. The fast classifier i
 default: on real reviews it only answers bug or request, and its sentiment has seen only
 generated text.
 
-Reports: [accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
+Reports: [QA of v0.2.0](docs/evaluation/QA_REPORT.md) ·
+[accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
 [model benchmark](docs/evaluation/MODEL_BENCHMARK.md) ·
 [tuning method](docs/evaluation/TUNING_REPORT.md) ·
 [synthetic accuracy](docs/evaluation/SYNTHETIC_ACCURACY.md) ·
@@ -342,6 +347,40 @@ uv run python scripts/generate_synthetic_feedback.py --n 10000 --subset 600
 performance*). If jobs stop after the laptop sleeps, WSL may have hung: restart it and the
 services. Both, and more, in [WINDOWS_SETUP › Troubleshooting](docs/setup/WINDOWS_SETUP.md#6-troubleshooting).
 
+## Run with Docker Compose
+
+PostgreSQL with pgvector, the migrations, the API, the worker and the web app run in containers
+with one command. Ollama stays on the host, because it needs the GPU, and the containers reach
+it at `host.docker.internal`.
+
+**Prerequisites.** Docker with Compose v2, and Ollama on the host with the two models pulled
+(`ollama pull qwen3:4b` and `ollama pull qwen3-embedding:0.6b`). On Linux, start Ollama with
+`OLLAMA_HOST=0.0.0.0` so the containers can reach it.
+
+```sh
+git clone https://github.com/Pranay-Kumar-02/elucis-ai.git && cd elucis-ai
+sh scripts/docker/new-env.sh        # .env from .env.example, every CHANGE_ME a new random value
+docker compose up --build           # then open http://localhost:8080
+```
+
+- **Settings** come from `.env`. Compose passes the containers only what they need and builds
+  the database URLs itself; the images hold no secrets. A `.env` made by `setup.ps1` before
+  this change needs the "Docker Compose only" lines from `.env.example` added, with values.
+- **Data** is kept in two volumes: `pgdata` (the database) and `uploads` (imported files).
+  `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **First start.** The database roles are created with the passwords in `.env` the first time
+  the `pgdata` volume starts. Changing those passwords later needs a new volume.
+- **Check it.** `python scripts/docker/smoke.py` checks the web app, the database and the
+  worker, then signs up a throwaway account and creates a workspace. CI runs the same check on
+  every pull request, from a clean checkout, without Ollama.
+- Only the web app is published, on `127.0.0.1:8080` (`WEB_PORT` in `.env`). The database
+  stays on the Compose network, and the API accepts connections from nginx only.
+- **Client addresses.** nginx replaces `X-Forwarded-For` and `X-Real-IP` with the address it
+  sees, and the API trusts that header from nginx's fixed address only. So each client keeps
+  its own sign-in limit, and a forged header changes nothing. The `edge` network uses
+  `10.231.98.0/29`. If that clashes with a local network, change it together with the
+  addresses in `compose.yaml`.
+
 ## Using Elucis
 
 1. **Create a workspace** for one product, and add teammates (who have an account) as Owner,
@@ -383,6 +422,10 @@ services. Both, and more, in [WINDOWS_SETUP › Troubleshooting](docs/setup/WIND
 
 8. **Plan the roadmap.** **Propose roadmap** places the top priorities in Now, Next and Later
    by score and lane capacity; drag cards (or use the arrows and lane menu) to reorder.
+   **Suggest milestones** groups the lanes into releases, each with a goal that cites
+   customer records; accept, edit or dismiss each one. On Reports, **Generate executive
+   summary** writes a report for leadership: the figures come from the database and every
+   statement cites customer records. Export it as Markdown, or as PDF from the print dialog.
 
    ![Roadmap: Now, Next and Later lanes with capacity, each card linked to its score and PRD](docs/images/roadmap.png)
 
@@ -421,6 +464,8 @@ frontend/               React web app (pnpm)
 database/               role and database bootstrap SQL, WSL installer
 scripts/windows/        setup, daily-run and verification scripts
 .github/                CI workflow and pull-request template
+compose.yaml            Docker Compose: database, migrations, API, worker, web app
+scripts/docker/         .env generator and smoke test for the Compose stack
 docs/                   requirements, design, decisions, evaluation, setup, walkthrough
 ```
 
@@ -493,13 +538,15 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [x] Roadmap proposals from scores and effort, reordered by hand (dependencies and approval planned)
 - [x] Assistant answering from workspace data, with checked citations and refusals
 - [x] Review: human labels kept apart from the model's, versioned, exported as JSON Lines
-- [ ] Product metric imports and release tracking
+- [x] Product metric imports and release tracking
+- [x] Metrics linked to themes and requests, conflicts and usage in scoring
 
 ## Documentation
 
 | Document | What it covers |
 |---|---|
 | [Docs index](docs/README.md) | Where every document lives |
+| [Technical report](docs/TECHNICAL_REPORT.md) | The project in one formal report: problem, objectives, architecture, the ten modules, AI design, privacy, evaluation, testing, limitations and future work |
 | [User guide](docs/USER_GUIDE.md) | What each page of the app does and how to use it |
 | [Glossary](docs/GLOSSARY.md) and [FAQ](docs/FAQ.md) | Terms used in the app and the docs; common questions |
 | [Changelog](CHANGELOG.md) | What changed in each release |
@@ -507,7 +554,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
 | [Technical design](docs/architecture/TECHNICAL_DESIGN.md) | How each core part works and why: pipeline, PII masking, classification, clustering, RLS and vector search, job queue, prioritisation frameworks, PRDs, roadmap, Assistant, measurement |
-| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD, user story and Assistant quality |
+| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD, user story, milestone, report, Assistant and cross-output quality |
 | [Windows setup](docs/setup/WINDOWS_SETUP.md) | Setup, daily commands, troubleshooting |
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |
 | [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | Every module step by step: function calls, common errors, and how to debug with SQL and logs |

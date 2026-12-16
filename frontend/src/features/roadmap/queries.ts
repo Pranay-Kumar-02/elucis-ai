@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/endpoints";
-import type { ProposeRoadmapIn, RoadmapLane, RoadmapOut } from "@/lib/api/types";
+import type { MilestoneIn, ProposeRoadmapIn, RoadmapLane, RoadmapOut } from "@/lib/api/types";
 
 export const LANES: RoadmapLane[] = ["now", "next", "later", "unscheduled"];
 
@@ -77,5 +77,32 @@ export function useMoveItem(ws: string, id: string) {
     onSuccess: (roadmap) => {
       client.setQueryData(key, roadmap);
     },
+  });
+}
+
+const ACTIVE_MILESTONES = 2_000;
+
+export function useMilestones(ws: string, id: string) {
+  return useQuery({
+    queryKey: ["milestones", ws, id] as const,
+    queryFn: ({ signal }) => api.milestones(ws, id, signal),
+    refetchInterval: (q) => (q.state.data?.generating ? ACTIVE_MILESTONES : false),
+  });
+}
+
+export function useSuggestMilestones(ws: string, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.suggestMilestones(ws, id),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["milestones", ws, id] }),
+  });
+}
+
+export function useUpdateMilestone(ws: string, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ milestoneId, body }: { milestoneId: string; body: MilestoneIn }) =>
+      api.updateMilestone(ws, id, milestoneId, body),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["milestones", ws, id] }),
   });
 }

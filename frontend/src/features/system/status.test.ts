@@ -32,6 +32,9 @@ describe("worker health", () => {
 
   it("explains each worker state with what to do next", () => {
     expect(workerMessage({ ...ok, detail: "idle, no jobs waiting" })).toMatch(/^Ready/);
+    expect(
+      workerMessage({ status: "unavailable", latency_ms: 1, detail: "no worker is connected" }),
+    ).toMatch(/worker isn't running/);
     expect(workerMessage({ ...ok, detail: "processing jobs" })).toBe("Processing jobs now.");
     expect(
       workerMessage({

@@ -17,15 +17,27 @@ import type {
   ImportStatus,
   JobRef,
   MemberOut,
+  ConflictsOut,
   MeOut,
+  MetricLinkIn,
+  MetricLinkOut,
+  MetricOut,
+  MilestoneIn,
+  MilestoneOut,
+  MilestonesOut,
+  MetricOverlap,
   ModelRuntimeHealthOut,
   Page,
   PrioritiesOut,
   PriorityKind,
   PriorityOut,
   ProposeRoadmapIn,
+  ReportDetailOut,
+  ReportOut,
   RecordDetailOut,
   RecordOut,
+  ReleaseIn,
+  ReleaseOut,
   RequestDetailOut,
   RoadmapLane,
   RoadmapOut,
@@ -38,6 +50,7 @@ import type {
   Role,
   ScoringIn,
   ScoringOut,
+  SeriesOut,
   SourceFileOut,
   SourceInfoOut,
   SourceType,
@@ -148,7 +161,12 @@ export const api = {
     }),
   startImport: (
     ws: string,
-    body: { source_file_id: string; source_type: SourceType; column_mapping: ColumnMapping },
+    body: {
+      source_file_id: string;
+      source_type: SourceType;
+      column_mapping: ColumnMapping;
+      metric_overlap?: MetricOverlap;
+    },
     idempotencyKey: string,
   ) =>
     apiRequest<JobRef>(`/workspaces/${ws}/imports`, {
@@ -157,6 +175,22 @@ export const api = {
       headers: { "Idempotency-Key": idempotencyKey },
       timeoutMs: 120_000,
     }),
+  // ---- product analytics (IMP-73)
+  metrics: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<MetricOut>>(`/workspaces/${ws}/metrics`, { ...(signal && { signal }) }),
+  metricSeries: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<SeriesOut>(`/workspaces/${ws}/metrics/${id}/series`, { ...(signal && { signal }) }),
+  releases: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<ReleaseOut>>(`/workspaces/${ws}/releases`, { ...(signal && { signal }) }),
+  registerRelease: (ws: string, body: ReleaseIn) =>
+    apiRequest<ReleaseOut>(`/workspaces/${ws}/releases`, { method: "POST", body }),
+  // ---- metric links and conflicts (IMP-74)
+  createMetricLink: (ws: string, body: MetricLinkIn) =>
+    apiRequest<MetricLinkOut>(`/workspaces/${ws}/metric-links`, { method: "POST", body }),
+  removeMetricLink: (ws: string, id: string) =>
+    apiRequest<null>(`/workspaces/${ws}/metric-links/${id}`, { method: "DELETE" }),
+  conflicts: (ws: string, signal?: AbortSignal) =>
+    apiRequest<ConflictsOut>(`/workspaces/${ws}/insights/conflicts`, { ...(signal && { signal }) }),
   imports: (ws: string, signal?: AbortSignal, status?: ImportStatus) =>
     apiRequest<Page<ImportOut>>(
       `/workspaces/${ws}/imports?limit=50${status ? `&status=${status}` : ""}`,
@@ -295,6 +329,33 @@ export const api = {
       body,
       timeoutMs: 60_000,
     }),
+
+  milestones: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<MilestonesOut>(`/workspaces/${ws}/roadmaps/${id}/milestones`, {
+      ...(signal && { signal }),
+      timeoutMs: 60_000,
+    }),
+  suggestMilestones: (ws: string, id: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/roadmaps/${id}/milestones`, {
+      method: "POST",
+      timeoutMs: 30_000,
+    }),
+  updateMilestone: (ws: string, id: string, milestoneId: string, body: MilestoneIn) =>
+    apiRequest<MilestoneOut>(`/workspaces/${ws}/roadmaps/${id}/milestones/${milestoneId}`, {
+      method: "PATCH",
+      body,
+      timeoutMs: 60_000,
+    }),
+
+  // ---- reports (IMP-76)
+  reports: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<ReportOut>>(`/workspaces/${ws}/reports`, { ...(signal && { signal }) }),
+  report: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<ReportDetailOut>(`/workspaces/${ws}/reports/${id}`, { ...(signal && { signal }) }),
+  startReport: (ws: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/reports`, { method: "POST", timeoutMs: 30_000 }),
+  /** A plain link: the browser downloads the Markdown with the session cookie. */
+  reportExportUrl: (ws: string, id: string) => apiUrl(`/workspaces/${ws}/reports/${id}/export`),
 
   // ---- review queue (IMP-59)
   flagged: (ws: string, signal?: AbortSignal) =>
