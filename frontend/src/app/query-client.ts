@@ -28,7 +28,12 @@ export function createQueryClient(): QueryClient {
       },
     }),
     defaultOptions: {
+      // The API runs on this machine or the local network, so "no internet" must not pause
+      // requests: they run, and a failure shows as one.
+      mutations: { networkMode: "always" },
       queries: {
+        networkMode: "always",
+        refetchOnReconnect: true,
         staleTime: 15_000,
         refetchOnWindowFocus: false,
         // Retry network problems once; never retry 4xx responses (they will not change).

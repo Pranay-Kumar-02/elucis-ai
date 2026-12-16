@@ -26,7 +26,7 @@ export const filteredLabels: Record<string, string> = {
   noise: "Noise",
   pii_failed: "Personal data could not be masked",
   non_english: "Not English",
-  spam: "Spam",
+  spam: "Spam or AI instructions",
   spam_review: "Awaiting spam review",
 };
 
@@ -38,9 +38,14 @@ export const stageLabels: Record<string, string> = {
   pii: "Personal data masking",
   language: "Language",
   duplicate: "Duplicates",
-  spam: "Spam",
+  spam: "Spam or AI instructions",
   other: "Other",
 };
+
+/** Metric rows are only validated; the other stages are for feedback text. */
+export const metricStageLabels = Object.fromEntries(
+  Object.entries(stageLabels).filter(([stage]) => stage === "validation" || stage === "other"),
+);
 
 export const piiLabels: Record<string, string> = {
   EMAIL: "Email addresses",
