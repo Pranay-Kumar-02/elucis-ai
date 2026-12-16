@@ -72,6 +72,7 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
   - Tag `v0.2.0` on `main` (`e0ca162`), GitHub release notes from `CHANGELOG.md`.
   - Regression on `2d8ce47` (tree equal to `develop` at `1718dfe`): 90-verify 13 of 13, 804 backend tests, 162 frontend tests. Smoke test (`tmp/smoke.py`, 12 pages, scoring, stories, milestones, reports and export, metrics on a metrics workspace, one Assistant answer): 0 failures (recorded in #84).
   - Migrations 0016-0018 shipped; each was owner-approved in its own PR.
+- **v0.2.1, 16 Dec 2026.** The QA fixes of v0.2.0; no migration. Regression and smoke results are in the `develop` → `staging` PR.
 - **Next release:** same steps (CONTRIBUTING "Releases"). Before the PR to `staging`, move `[Unreleased]` under the new version.
 
 ## Stack
@@ -101,9 +102,9 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 
 **Production-readiness QA of v0.2.0 done (15-16 Dec): `docs/evaluation/QA_REPORT.md`.** 6 major problems, none critical.
 - **Merged:** #91, #93, #95, #97, #98 (reports with a linked metric), #102 (cold-load test), #105 (contrast), #108, #115 (offline notice, import reports, failure messages).
-- **Waiting for the owner's review (`needs-owner-review`, CI green, do not self-merge):** #103 (masking of written phone formats and product words, IMP-77) and #106 (production refuses a placeholder or short `SESSION_SECRET`). Records imported before #103 keep their old masking.
-- **Open, minor:** #109 (contact line becomes a request group, needs a rule), #110 (Requests needs paging), #116 (an idle stopped worker shows as ready, needs a stored heartbeat).
-- Last verified run: 16 Dec, 90-verify 13 of 13, 807 backend tests; `pnpm verify` with 169 frontend tests.
+- **Approved by the owner on 16 Dec and merged:** #103 (masking, IMP-77) and #106 (production session secret). Then #119 (contact lines IMP-78, idle worker IMP-79, paged Requests) closed #109, #110 and #116.
+- **Open:** use by several people at once is untested; records imported before #103 keep their old masking.
+- Last verified run: 16 Dec, 90-verify 13 of 13, 819 backend tests and 170 frontend tests.
 - Web requests use `networkMode: "always"`: the API is local, so a browser without internet must not pause them.
 - The laptop's CPU was throttled on 16 Dec (full backend suite 35 min): don't record timings in that state.
 
@@ -188,7 +189,7 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 
 ## Next tasks, in order
 
-1. After the owner's review of #103 and #106: merge them and release v0.2.1. Same steps as before; move `[Unreleased]` under the new version first.
+1. Test with several people at once (untested in the QA). Next release: same steps; move `[Unreleased]` under the new version first.
 2. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
 3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
 4. Language detection (deferred); roadmap dependencies (API-71) if wanted.
