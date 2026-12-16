@@ -16,9 +16,9 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.pool import NullPool
 
-from elucis.db.engine import normalise_url
+from elucis.db.engine import build_engine, normalise_url
 from elucis.main import create_app
-from elucis.services.health import WorkerActivity, classify_worker
+from elucis.services.health import WORKER_CONNECTED_SQL, WorkerActivity, classify_worker
 from tests.conftest import (
     TEST_DATABASE_API_URL,
     TEST_DATABASE_WORKER_URL,
@@ -35,6 +35,7 @@ from tests.schema_seed import bind, new_user, new_workspace
     ("activity", "status", "detail"),
     [
         (WorkerActivity(0, 0, 0), "ok", "idle, no jobs waiting"),
+        (WorkerActivity(0, 0, 0, False), "unavailable", "no worker is connected"),
         (WorkerActivity(1, 0, 0), "ok", "processing jobs"),
         # A busy worker leaves other jobs waiting, and reclaims a crashed one when free.
         (WorkerActivity(1, 1, 3), "ok", "processing jobs"),
@@ -121,9 +122,28 @@ def test_idle_worker_with_no_jobs_is_ok(
     health_schema: str, owner: tuple[Engine, uuid.UUID]
 ) -> None:
     _add_job(owner, "succeeded", run_after="1 hour", finished_at="50 minutes")
-    check = _worker_check(health_schema)
+    if not TEST_DATABASE_WORKER_URL:
+        pytest.skip("TEST_DATABASE_WORKER_URL is not set (see .env.example)")
+    worker = build_engine(
+        TEST_DATABASE_WORKER_URL, make_settings(), application_name="elucis-worker"
+    )
+    with worker.connect():
+        check = _worker_check(health_schema)
+    worker.dispose()
     assert check["status"] == "ok"
     assert check["detail"] == "idle, no jobs waiting"
+
+
+@pytest.mark.db
+def test_no_connected_worker_is_reported_before_any_job_waits(
+    health_schema: str, owner: tuple[Engine, uuid.UUID], database_url: str
+) -> None:
+    probe = create_engine(normalise_url(database_url), poolclass=NullPool)
+    with probe.connect() as conn:
+        if conn.scalar(WORKER_CONNECTED_SQL):
+            pytest.skip("a worker is connected to the test database")
+    check = _worker_check(health_schema)
+    assert (check["status"], check["detail"]) == ("unavailable", "no worker is connected")
 
 
 @pytest.mark.db
@@ -143,7 +163,8 @@ def test_recently_queued_job_is_not_yet_a_problem(
     health_schema: str, owner: tuple[Engine, uuid.UUID]
 ) -> None:
     _add_job(owner, "queued", run_after="5 seconds")
-    assert _worker_check(health_schema)["status"] == "ok"
+    # Not overdue yet; here no worker is connected either, and that is what it says.
+    assert "jobs are waiting" not in _worker_check(health_schema)["detail"]
 
 
 @pytest.mark.db

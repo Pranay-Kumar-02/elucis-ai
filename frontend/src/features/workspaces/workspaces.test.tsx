@@ -107,6 +107,24 @@ describe("workspaces", () => {
     });
   });
 
+  it("confirms a role change once it is saved", async () => {
+    const arjun = "2d2e8f1a-1b2c-4d5e-8f90-a1b2c3d4e5f6";
+    let role = "viewer";
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`/api/v1/workspaces/${workspaceId}/members`]: () =>
+        json({ ...members, items: [members.items[0], { ...members.items[1], role }] }),
+      [`/api/v1/workspaces/${workspaceId}/members/${arjun}`]: (_path, init) => {
+        role = (jsonBody(init) as { role: string }).role;
+        return json({ ...members.items[1], role });
+      },
+    });
+    await renderSignedIn("/settings/members");
+    const select = await screen.findByLabelText("Role of arjun@example.test");
+    await userEvent.selectOptions(select, "editor");
+    expect(await screen.findByText("Saved: Editor")).toBeInTheDocument();
+  });
+
   it("shows other roles the member list without any controls", async () => {
     mockFetch({
       "/api/v1/auth/me": () => json(asRole("viewer")),

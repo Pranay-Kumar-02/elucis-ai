@@ -180,6 +180,10 @@ describe("Metrics (IMP-73)", () => {
       screen.getByText(/20 received = 2 imported \+ 0 rejected \+ 18 kept stored value/),
     ).toBeVisible();
     expect(screen.getByText(/1 of the imported rows replaced a stored value/)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Open Metrics" })).toHaveAttribute("href", "/metrics");
+    for (const link of screen.getAllByRole("link", { name: "Open Metrics" })) {
+      expect(link).toHaveAttribute("href", "/metrics");
+    }
+    expect(screen.queryByRole("link", { name: /Analyse on the dashboard/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Personal data masking" })).toBeNull();
   });
 });

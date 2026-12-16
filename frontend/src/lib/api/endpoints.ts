@@ -22,6 +22,9 @@ import type {
   MetricLinkIn,
   MetricLinkOut,
   MetricOut,
+  MilestoneIn,
+  MilestoneOut,
+  MilestonesOut,
   MetricOverlap,
   ModelRuntimeHealthOut,
   Page,
@@ -29,6 +32,8 @@ import type {
   PriorityKind,
   PriorityOut,
   ProposeRoadmapIn,
+  ReportDetailOut,
+  ReportOut,
   RecordDetailOut,
   RecordOut,
   ReleaseIn,
@@ -324,6 +329,33 @@ export const api = {
       body,
       timeoutMs: 60_000,
     }),
+
+  milestones: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<MilestonesOut>(`/workspaces/${ws}/roadmaps/${id}/milestones`, {
+      ...(signal && { signal }),
+      timeoutMs: 60_000,
+    }),
+  suggestMilestones: (ws: string, id: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/roadmaps/${id}/milestones`, {
+      method: "POST",
+      timeoutMs: 30_000,
+    }),
+  updateMilestone: (ws: string, id: string, milestoneId: string, body: MilestoneIn) =>
+    apiRequest<MilestoneOut>(`/workspaces/${ws}/roadmaps/${id}/milestones/${milestoneId}`, {
+      method: "PATCH",
+      body,
+      timeoutMs: 60_000,
+    }),
+
+  // ---- reports (IMP-76)
+  reports: (ws: string, signal?: AbortSignal) =>
+    apiRequest<Page<ReportOut>>(`/workspaces/${ws}/reports`, { ...(signal && { signal }) }),
+  report: (ws: string, id: string, signal?: AbortSignal) =>
+    apiRequest<ReportDetailOut>(`/workspaces/${ws}/reports/${id}`, { ...(signal && { signal }) }),
+  startReport: (ws: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/reports`, { method: "POST", timeoutMs: 30_000 }),
+  /** A plain link: the browser downloads the Markdown with the session cookie. */
+  reportExportUrl: (ws: string, id: string) => apiUrl(`/workspaces/${ws}/reports/${id}/export`),
 
   // ---- review queue (IMP-59)
   flagged: (ws: string, signal?: AbortSignal) =>

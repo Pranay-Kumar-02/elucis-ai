@@ -1,0 +1,51 @@
+"""API schemas for reports (IMP-76, proposed; adapts D09 API-59 to API-61 for summaries)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+ReportStatus = Literal["generating", "draft", "generation_failed"]
+
+
+class ReportOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    status: ReportStatus
+    issues: int
+    created_at: datetime
+
+
+class ReportSectionOut(BaseModel):
+    key: str
+    title: str
+    markdown: str = Field(description="Statements with [E3] markers (open questions uncited)")
+
+
+class ReportEvidenceOut(BaseModel):
+    code: str
+    record_id: uuid.UUID
+    text: str = Field(description="Masked text, as the model saw it")
+    source_type: str
+    occurred_at: str | None
+
+
+class ReportIssueOut(BaseModel):
+    section: str
+    kind: str
+    detail: str
+
+
+class ReportDetailOut(ReportOut):
+    snapshot: dict[str, Any] = Field(
+        description="The figures read from the database when the report was generated"
+    )
+    sections: list[ReportSectionOut]
+    facts: list[str] = Field(description="The figures as the model was given them")
+    evidence: list[ReportEvidenceOut]
+    issues_list: list[ReportIssueOut]
+    model: str | None
+    prompt_version: str | None

@@ -5,6 +5,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-16
+
+Fixes from the production-readiness QA of v0.2.0 ([QA report](docs/evaluation/QA_REPORT.md)). No migration.
+
+### Security
+- Phone numbers written as `415-555-0142`, `020 7946 0958` or "call 555-0142" are masked, and product words such as "Dashboard" are no longer masked as names. Records imported earlier keep their old masking (#103).
+- In production the API refuses to start with a placeholder `SESSION_SECRET` or one shorter than 32 characters (#106).
+- Production builds no longer include source maps (#95).
+
+### Fixed
+- Reports are written when a linked metric moves against the feedback (#98).
+- The Dashboard counts feedback imports only (#91).
+- Text contrast and inline links meet WCAG AA (#105).
+- Contact details no longer become a ranked feature request (#119).
+- A stopped worker shows as stopped before a job waits for it (#119).
+- The page says when the server can't be reached, and stays open (#115).
+- Clearer import reports, import history, failure messages, role changes and scoring errors (#93, #97, #108, #115).
+
+### Changed
+- Requests shows 50 groups at a time, so the page is fast on phones (#119).
+
+## [0.2.0] - 2026-12-15
+
+From evidence to plans. PRDs now come with user stories, prioritisation follows the
+framework your team uses, product metrics sit next to the feedback, and the Roadmap and the
+new Reports page turn priorities into milestones and an executive summary. Every generated
+statement still cites customer records, and every number still comes from the database.
+
 ### Added
 - User stories for PRDs: "As a …, I want to …, so that I can …" with Given/When/Then
   acceptance criteria, written by the local model from the PRD's requirements and evidence.
@@ -33,12 +61,49 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Insights lists every linked item under "Feedback and usage". Links follow their item into
   the next analysis. Linking, unlinking and usage-reach changes are recorded in the audit
   log. Database migration 0017.
+- Milestone suggestions on the Roadmap. Items in the same lane that share customer records,
+  depend on each other or share a linked metric are grouped into one release, and the rest by
+  priority within the lane capacity. The local model names each milestone and writes its goal
+  and rationale. Every statement cites customer records, and numbers come only from the
+  database. Each milestone shows its items, total effort and why they were grouped. Editors
+  accept, edit or dismiss suggestions; edits are checked again and every decision is
+  audited. Database migration 0018.
+- Executive summary reports on a new Reports page. One click writes a report of the top pain
+  points and trends, feedback and usage signals, top priorities with their framework, the
+  roadmap and accepted milestones, risks and open questions. Every figure comes from the
+  database and is shown in tables; the local model writes the narrative, every statement
+  cites customer records and no number outside the data is allowed. Export as Markdown, or
+  as PDF through the browser's print dialog.
+- An output-quality evaluation across PRDs, user stories, the Assistant, milestone
+  suggestions and executive summaries (`docs/evaluation/OUTPUT_QUALITY.md`), with a script
+  that flags cited statements sharing no words with their cited records. The story and report
+  statements a word-overlap rule would flag were read against their records and found
+  supported, so that rule applies to milestones only.
+- A support tickets sample file (`samples/support-tickets-sample.jsonl`) for trying the
+  JSON Lines import.
+- A technical report (`docs/TECHNICAL_REPORT.md`): the problem, objectives, architecture, the
+  ten modules, the AI design, data and privacy, evaluation results, testing and CI,
+  limitations and future work, in one document.
 
 ### Security
 - Docker Compose: each client keeps its own sign-in limit behind nginx. Forwarded addresses
   are trusted from nginx only and cannot be forged, and only nginx can reach the API.
 
 ### Fixed
+- The Assistant again answers "How many records were analysed?" instead of refusing it:
+  repeated drafts of the same PRD in its list of workspace items no longer confuse the
+  planner (each PRD title is listed once).
+- The Assistant answers comparisons of two themes with each theme's record count again,
+  instead of "Not enough evidence": a plan that names two or more items now reads each
+  theme's details rather than only searching within it.
+- Milestone suggestions no longer state goals their cited records do not support. A goal
+  or rationale must share enough words with the records it cites; otherwise it is retried
+  and, if it still fails, the milestone keeps its grouping without generated text.
+- User stories no longer read "so that I can to …": a leading "to" in the benefit is
+  dropped when stories are saved.
+- Downgrading the database past migrations 0016 or 0017 now refuses while Value vs Effort
+  or Weighted scoring, metric dimensions or usage reach are in use, instead of dropping that
+  data: row-level security had hidden those rows from the check.
 - CSV imports skip blank lines before the header row, and say how many were skipped,
   instead of rejecting the file as having an empty header.
 
@@ -80,5 +145,7 @@ and local models through Ollama.
 - Continuous integration pins the pgvector database image to an exact version, after an
   unpinned image moved to a new major version and failed every build
 
-[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.2.1
+[0.2.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.1.0

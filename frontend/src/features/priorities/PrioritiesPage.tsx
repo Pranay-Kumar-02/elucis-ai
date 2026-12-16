@@ -65,7 +65,7 @@ function Row({
           <span className="block text-body font-semibold text-ink">{item.title}</span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-small text-ink-3">
             <KindBadge item={item} />
-            {item.record_count.toLocaleString()} records
+            {item.record_count.toLocaleString()} {item.record_count === 1 ? "record" : "records"}
             {item.carried_over && (
               <span className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3">
                 Carried over from previous run

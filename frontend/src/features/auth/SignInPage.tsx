@@ -55,7 +55,7 @@ export function SignInPage() {
             <ErrorAlert
               error={signIn.error}
               title="Too many attempts"
-              hint={`For your security, try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`}
+              hint={`Sign-in is paused for ${minutes} minute${minutes === 1 ? "" : "s"} to protect this account.`}
             />
           ) : (
             <ErrorAlert error={signIn.error} title="Sign-in failed" />
