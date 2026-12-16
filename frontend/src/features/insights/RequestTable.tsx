@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 
 /** Requests shown before "Show all": the head of the ranking, where decisions are made. */
 const TOP_REQUESTS = 10;
+/** Rows drawn at a time on the Requests page: hundreds at once block a phone (#110). */
+const PAGE = 50;
 
 const GRID = "grid grid-cols-[2.5rem_minmax(0,1fr)_6rem_10rem_6.5rem_8.5rem] items-start gap-x-4";
 
@@ -148,7 +150,7 @@ export function RequestTable({
   heading?: string;
   /** What the table is ordered by, when not by reach (the Requests page sorts). */
   rankedBy?: string;
-  /** Every group at once, without "Show all" (the Requests page). */
+  /** Every group, a page at a time, without "Show all" (the Requests page). */
   showAll?: boolean;
   /** A line under each group's title. */
   meta?: (request: RequestOut) => ReactNode;
@@ -158,7 +160,15 @@ export function RequestTable({
   openId?: string | undefined;
 }) {
   const [all, setAll] = useState(showAll);
-  const shown = all ? requests : requests.slice(0, TOP_REQUESTS);
+  const [limit, setLimit] = useState(PAGE);
+  // A linked group is always drawn, wherever it ranks.
+  const visible = showAll
+    ? Math.max(limit, requests.findIndex((r) => r.id === openId) + 1)
+    : all
+      ? requests.length
+      : TOP_REQUESTS;
+  const shown = requests.slice(0, visible);
+  const left = requests.length - shown.length;
   const maxShare = Math.max(0, ...requests.map((r) => r.share));
   return (
     <section aria-labelledby="requests-heading" className="space-y-4">
@@ -210,6 +220,23 @@ export function RequestTable({
               </ul>
             </div>
           </div>
+          {showAll && left > 0 && (
+            <div className="flex flex-wrap items-center gap-3 border-t px-5 py-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-2 font-medium text-lagoon"
+                onClick={() => {
+                  setLimit(visible + PAGE);
+                }}
+              >
+                Show {Math.min(PAGE, left)} more
+              </Button>
+              <span className="text-small text-ink-3">
+                {shown.length.toLocaleString()} of {requests.length.toLocaleString()} shown
+              </span>
+            </div>
+          )}
           {!showAll && requests.length > TOP_REQUESTS && (
             <div className="border-t px-5 py-3">
               <Button

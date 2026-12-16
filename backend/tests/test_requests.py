@@ -14,7 +14,13 @@ from elucis.ai.ollama import InvalidModelOutputError
 from elucis.ai.prompts import Cp04Out
 from elucis.core.config import Settings
 from elucis.modules.analysis.embedding import embed_with_retries
-from elucis.modules.analysis.requests import ask_rules, cut_words, group_asks, is_candidate
+from elucis.modules.analysis.requests import (
+    ask_rules,
+    cut_words,
+    group_asks,
+    is_candidate,
+    without_contact_lines,
+)
 from elucis.modules.analysis.tasks import OutputRuleError
 from tests.fakes import FakeGateway, fake_vector
 from tests.test_themes import _rows, _run, _work, analysed  # noqa: F401 - shared fixture
@@ -36,6 +42,22 @@ def test_candidates_are_requests_or_records_with_a_request_cue(
     category: str, text: str, expected: bool
 ) -> None:
     assert is_candidate(category, text) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "left"),
+    [
+        ("Contact me at [EMAIL] or call [PHONE].", ""),
+        ("My number is 555-0142", ""),
+        ("Reset email never arrives. Contact me at [EMAIL].", "Reset email never arrives."),
+        ("Call me on [PHONE] when you add dark mode", "when you add dark mode"),
+        # Asks about contact features are still asks.
+        ("Please email me the weekly report", "Please email me the weekly report"),
+        ("Let customers contact us by phone", "Let customers contact us by phone"),
+    ],
+)
+def test_contact_details_are_not_an_ask(text: str, left: str) -> None:
+    assert without_contact_lines(text) == left
 
 
 def test_ask_rules_need_every_key_and_short_asks() -> None:
