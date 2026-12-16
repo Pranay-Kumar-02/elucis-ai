@@ -24,7 +24,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/sign-in?next=${next}`} replace />;
   }
-  if (me.isError) {
+  // A failed refresh keeps the page: the shell says the server is not reachable.
+  if (me.isError && !me.data) {
     return (
       <div className="mx-auto max-w-md space-y-4 px-6 py-24">
         <ErrorAlert
