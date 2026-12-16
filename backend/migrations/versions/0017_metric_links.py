@@ -46,6 +46,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Row-level security is forced on both tables, so the owner's check would see no rows
+    # without a workspace setting (F-19). Lifting it inside this transaction lets the check
+    # see every workspace; a refusal rolls the whole downgrade back, so it is restored
+    # either way.
+    op.execute("ALTER TABLE theme_metric_links NO FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE scoring_configs NO FORCE ROW LEVEL SECURITY")
     op.execute("""
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM theme_metric_links WHERE dimension <> '')
@@ -53,6 +59,8 @@ DO $$ BEGIN
         RAISE EXCEPTION 'metric links use dimensions or usage reach (0017); remove them first';
     END IF;
 END $$""")
+    op.execute("ALTER TABLE theme_metric_links FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE scoring_configs FORCE ROW LEVEL SECURITY")
     op.execute(
         "ALTER TABLE scoring_configs"
         " DROP CONSTRAINT IF EXISTS fk_scoring_configs_usage_reach_metric_id"

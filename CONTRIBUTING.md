@@ -14,17 +14,20 @@ flowchart LR
   M -.->|"back-merge PR"| D
 ```
 
+Ask questions in [Discussions](https://github.com/Pranay-Kumar-02/elucis-ai/discussions/categories/q-a) (**Q&A**); keep issues for work to be done.
+
 ## Everyday changes
 
-1. Start from an up-to-date `develop`: `git switch develop && git pull --ff-only`.
-2. Branch as `type/area-short-description`, for example `feat/ai-spam-filter`, `fix/ui-roadmap-capacity`, `perf/backend-classify-batch`, `docs/readme-assistant`.
-3. Commit small, real changes with conventional messages: `feat(ai): …`, `fix(ui): …`, `docs(eval): …`, `test(backend): …`, `chore(infra): …`. Stage named files only, never a whole folder.
-4. Before opening the pull request, run the relevant checks locally, and `.\scripts\windows\90-verify.ps1` for anything that touches the backend:
+1. Every feature, bug or docs task has an issue, with its labels and milestone; the pull request closes it with `Closes #N`.
+2. Start from an up-to-date `develop`: `git switch develop && git pull --ff-only`.
+3. Branch as `type/area-short-description`, for example `feat/ai-spam-filter`, `fix/ui-roadmap-capacity`, `perf/backend-classify-batch`, `docs/readme-assistant`.
+4. Commit small, real changes with conventional messages: `feat(ai): …`, `fix(ui): …`, `docs(eval): …`, `test(backend): …`, `chore(infra): …`. Stage named files only, never a whole folder. Credit a teammate with a `Co-authored-by:` trailer (their GitHub noreply email) only when they genuinely worked on that change; never list an AI tool as a co-author.
+5. Before opening the pull request, run the relevant checks locally, and `.\scripts\windows\90-verify.ps1` for anything that touches the backend:
    - backend (in `backend/`): `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy`, `uv run pytest`
    - frontend (in `frontend/`): `pnpm verify`
-5. Open it with `gh pr create` (it targets `develop`, the default branch), fill in the template, and add one or more `area:` labels and one `type:` label.
-6. Wait for CI. If it fails, fix it on the branch with new commits; never force-push. To bring the branch up to date, merge `develop` into it; never rebase pushed commits.
-7. Merge with a merge commit (squash and rebase merges are switched off), then delete the branch.
+6. Open it with `gh pr create` (it targets `develop`, the default branch), fill in the template, and add one or more `area:` labels and one `type:` label.
+7. Wait for CI. If it fails, fix it on the branch with new commits; never force-push. To bring the branch up to date, merge `develop` into it; never rebase pushed commits.
+8. Merge with a merge commit (squash and rebase merges are switched off), then delete the branch.
 
 ## Releases
 

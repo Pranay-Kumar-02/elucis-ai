@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from elucis.modules.prioritisation.schemas import Kind
 from elucis.modules.prioritisation.scoring import MAX_EFFORT_WEEKS
@@ -79,3 +79,79 @@ class RoadmapSummaryOut(BaseModel):
     name: str
     created_at: datetime
     item_count: int
+
+
+# ---------------------------------------------------------------- milestones, IMP-75
+MilestoneStatus = Literal["suggested", "accepted", "dismissed"]
+MilestoneLane = Literal["now", "next", "later"]
+
+
+class MilestoneReasonOut(BaseModel):
+    kind: Literal["shared_records", "dependency", "shared_metric", "priority", "risk"]
+    text: str = Field(description="The reason in plain words, computed by the product")
+
+
+class MilestoneItemOut(BaseModel):
+    item_id: uuid.UUID
+    title: str
+    kind: Kind
+    source_id: uuid.UUID
+    lane: Lane = Field(description="The item's lane now; it may have moved since the suggestion")
+    rank: int | None
+    score: float | None
+    effort_weeks: float
+
+
+class MilestoneEvidenceOut(BaseModel):
+    code: str
+    record_id: uuid.UUID
+    text: str = Field(description="Masked text, as the model saw it")
+    source_type: str
+    occurred_at: str | None
+
+
+class MilestoneIssueOut(BaseModel):
+    section: str
+    kind: str
+    detail: str
+
+
+class MilestoneOut(BaseModel):
+    id: uuid.UUID
+    status: MilestoneStatus
+    lane: MilestoneLane
+    position: int
+    title: str
+    goal: str = Field(description="Markdown lines with [E3] markers; empty if not written")
+    rationale: str = Field(description="Markdown lines with [E3] markers; empty if not written")
+    written: bool = Field(description="The model wrote the title, goal and rationale")
+    edited: bool
+    reasons: list[MilestoneReasonOut]
+    facts: list[str] = Field(description="The figures the model was given, from the database")
+    items: list[MilestoneItemOut]
+    effort_weeks: float = Field(description="Total effort of the items, read live")
+    evidence: list[MilestoneEvidenceOut]
+    issues: list[MilestoneIssueOut]
+    model: str | None
+    prompt_version: str | None
+    created_at: datetime
+    decided_at: datetime | None
+
+
+class MilestonesOut(BaseModel):
+    roadmap_id: uuid.UUID
+    generating: bool = Field(description="A suggestion run is queued or running")
+    last_run: Literal["succeeded", "succeeded_with_errors", "failed"] | None = Field(
+        description="How the latest finished suggestion run ended"
+    )
+    milestones: list[MilestoneOut]
+
+
+class MilestoneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: MilestoneStatus | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    goal: str | None = Field(default=None, max_length=2000)
+    rationale: str | None = Field(default=None, max_length=2000)
+    item_ids: list[uuid.UUID] | None = Field(default=None, min_length=1, max_length=50)

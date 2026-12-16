@@ -114,6 +114,8 @@ flowchart LR
 | | User stories ("As a …, I want to …, so that I can …") with Given/When/Then acceptance criteria, from a PRD or with a new PRD for a request group; each story cites real records | ✅ Available |
 | Roadmap | Now, Next and Later lanes proposed from the priorities by score, effort and lane capacity | ✅ Available |
 | | Drag (or use arrows and a lane menu) to reorder; placements kept and marked; each item links to its score, evidence and PRD | ✅ Available |
+| | Milestone suggestions: releases grouped by shared records, dependencies, linked metrics and priority, each with a cited goal, its items, total effort and reasons; accept, edit or dismiss | ✅ Available |
+| | Executive summary reports: pain points and trends, feedback and usage, priorities with their framework, roadmap and milestones, risks and open questions; figures from the database, every statement cited; Markdown and PDF export | ✅ Available |
 | Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
 | | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
 | Metrics | Product metric imports with a replace-or-keep choice for repeated values; charts by dimension with release markers, gaps shown as gaps | ✅ Available |
@@ -123,7 +125,7 @@ flowchart LR
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
 | Planned | AI-suggested impact and effort, decisions | 🗺️ Planned |
-| | Approvals and executive summaries | 🗺️ Planned |
+| | Approvals; editing and approval of executive summaries | 🗺️ Planned |
 | | Roadmap dependencies, approval and export; theme merge and split | 🗺️ Planned |
 | | A model for borderline spam (rules only today), language detection and non-English feedback | 🗺️ Planned |
 | | Live connectors (app stores, help desks); suggested metric links | 🗺️ Planned |
@@ -270,7 +272,7 @@ of the evidence cut-off are thin and are rechecked on each new workspace.
 **PRDs.** 3 of 3 drafts written in 13-17 s, with all 42 citation markers valid.
 
 **User stories.** Written for 4 of 4 PRDs in 10-25 s (14 stories, 16 acceptance criteria):
-every story cites a record of its PRD's evidence, all 42 markers valid, no number outside the
+every story cites a record of its PRD's evidence, all 39 markers valid, no number outside the
 PRD's facts and requirements.
 
 **Speed** (RTX 4060 laptop, 4 model calls at once):
@@ -284,7 +286,8 @@ The same 10,000 records took 154.8 min one call at a time. The fast classifier i
 default: on real reviews it only answers bug or request, and its sentiment has seen only
 generated text.
 
-Reports: [accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
+Reports: [QA of v0.2.0](docs/evaluation/QA_REPORT.md) ·
+[accuracy](docs/evaluation/ACCURACY_REPORT.md) ·
 [model benchmark](docs/evaluation/MODEL_BENCHMARK.md) ·
 [tuning method](docs/evaluation/TUNING_REPORT.md) ·
 [synthetic accuracy](docs/evaluation/SYNTHETIC_ACCURACY.md) ·
@@ -419,6 +422,10 @@ docker compose up --build           # then open http://localhost:8080
 
 8. **Plan the roadmap.** **Propose roadmap** places the top priorities in Now, Next and Later
    by score and lane capacity; drag cards (or use the arrows and lane menu) to reorder.
+   **Suggest milestones** groups the lanes into releases, each with a goal that cites
+   customer records; accept, edit or dismiss each one. On Reports, **Generate executive
+   summary** writes a report for leadership: the figures come from the database and every
+   statement cites customer records. Export it as Markdown, or as PDF from the print dialog.
 
    ![Roadmap: Now, Next and Later lanes with capacity, each card linked to its score and PRD](docs/images/roadmap.png)
 
@@ -539,6 +546,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | Document | What it covers |
 |---|---|
 | [Docs index](docs/README.md) | Where every document lives |
+| [Technical report](docs/TECHNICAL_REPORT.md) | The project in one formal report: problem, objectives, architecture, the ten modules, AI design, privacy, evaluation, testing, limitations and future work |
 | [User guide](docs/USER_GUIDE.md) | What each page of the app does and how to use it |
 | [Glossary](docs/GLOSSARY.md) and [FAQ](docs/FAQ.md) | Terms used in the app and the docs; common questions |
 | [Changelog](CHANGELOG.md) | What changed in each release |
@@ -546,7 +554,7 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 | [Design package D00–D12](docs/design/README.md) | Architecture, workflow, services, AI orchestration, evidence, pipeline, schema, ER diagram, APIs, security and testing, decisions, UI |
 | [Foundation notes](docs/architecture/FOUNDATION_NOTES.md) | Implementation decisions (IMP) and open findings (F) |
 | [Technical design](docs/architecture/TECHNICAL_DESIGN.md) | How each core part works and why: pipeline, PII masking, classification, clustering, RLS and vector search, job queue, prioritisation frameworks, PRDs, roadmap, Assistant, measurement |
-| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD, user story and Assistant quality |
+| [Evaluation](docs/evaluation/) | Dataset proposal, accuracy, synthetic dataset, performance, model benchmark, tuning, PRD, user story, milestone, report, Assistant and cross-output quality |
 | [Windows setup](docs/setup/WINDOWS_SETUP.md) | Setup, daily commands, troubleshooting |
 | [Versions](docs/VERSIONS.md) | Pinned and measured versions |
 | [Code walkthrough](docs/learning/CODE_WALKTHROUGH.md) | Every module step by step: function calls, common errors, and how to debug with SQL and logs |

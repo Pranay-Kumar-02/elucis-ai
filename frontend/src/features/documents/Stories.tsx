@@ -64,8 +64,8 @@ export function StoriesSection({
             role="alert"
           >
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-ember" aria-hidden />
-            The last attempt saved no user stories: the model kept citing records it was not given
-            or numbers that are not in the data. Try again.
+            The last attempt saved no user stories: none of the model's drafts passed the checks
+            against your data. Try again.
           </p>
         )
       )}

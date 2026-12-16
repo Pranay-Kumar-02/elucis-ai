@@ -101,6 +101,25 @@ def test_assembled_stories_drop_repeated_prefixes_and_duplicate_citations() -> N
     assert prd.check_stories(prd.assemble_stories(_out()), CODES) == []
 
 
+@pytest.mark.parametrize(
+    "so_that",
+    [
+        "to authenticate after app updates",
+        "To authenticate after app updates.",
+        "so that I can to authenticate after app updates",
+        "I can to authenticate after app updates",
+        "so that I can authenticate after app updates",
+    ],
+)
+def test_a_leading_to_is_dropped_so_the_story_reads_as_a_sentence(so_that: str) -> None:
+    """#70: 4 of 13 stories on Evaluation read "so that I can to authenticate"."""
+    story = prd.assemble_stories(_out(so_that=so_that))[0]
+    assert story["so_that"] == "authenticate after app updates"
+    assert "so that I can authenticate after app updates." in prd.story_sentence(story)
+    kept = prd.assemble_stories(_out(so_that="today's orders arrive on time"))[0]
+    assert kept["so_that"] == "today's orders arrive on time"
+
+
 def test_edited_stories_with_unknown_or_no_citations_are_flagged() -> None:
     stories = prd.assemble_stories(_out())
     stories[0]["evidence"] = ["E42"]

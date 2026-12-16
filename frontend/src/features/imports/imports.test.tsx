@@ -118,6 +118,26 @@ describe("import report (UI-04)", () => {
     expect(screen.getByText(/Reconciliation error/)).toBeInTheDocument();
     expect(screen.getByText("Counts do not add up")).toBeInTheDocument();
     expect(await screen.findByText("No rejected or failed rows")).toBeInTheDocument();
+    // The duplicate is not an error, but it did not make it through.
+    expect(
+      screen.getByText(
+        "1 row was set aside as duplicates or filtered; the report above counts them.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Every row made it through.")).toBeNull();
+  });
+});
+
+describe("records flagged as spam or AI instructions", () => {
+  it("uses the same name as the Review page", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () =>
+        json({ ...finished, report: { ...finished.report, filtered: { spam: 1 } } }),
+      [`${IMPORTS}/import-1/errors`]: () => json({ items: [], next_cursor: null }),
+    });
+    await renderSignedIn("/imports/import-1");
+    expect(await screen.findByText("Spam or AI instructions: 1")).toBeInTheDocument();
   });
 });
 
@@ -141,6 +161,7 @@ describe("imports page roles and history", () => {
     const link = await screen.findByRole("link", { name: "reviews.csv" });
     expect(link).toHaveAttribute("href", "/imports/import-1");
     expect(screen.getByText("Completed with errors")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Duplicates" })).toBeInTheDocument();
   });
 
   it("warns when the same file was imported before (DR-10)", async () => {

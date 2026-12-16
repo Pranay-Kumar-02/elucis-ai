@@ -690,6 +690,62 @@ export interface RoadmapOut {
   lane_weeks: Record<RoadmapLane, number>;
 }
 
+// ---- Milestones (IMP-75, proposed)
+export type MilestoneStatus = "suggested" | "accepted" | "dismissed";
+
+export interface MilestoneOut {
+  id: string;
+  status: MilestoneStatus;
+  lane: "now" | "next" | "later";
+  position: number;
+  title: string;
+  /** Markdown lines with [E3] markers; empty when the model's text failed the checks. */
+  goal: string;
+  rationale: string;
+  /** The model wrote the title, goal and rationale. */
+  written: boolean;
+  edited: boolean;
+  /** Why the items were grouped, computed by the product. */
+  reasons: {
+    kind: "shared_records" | "dependency" | "shared_metric" | "priority" | "risk";
+    text: string;
+  }[];
+  facts: string[];
+  items: {
+    item_id: string;
+    title: string;
+    kind: PriorityKind;
+    source_id: string;
+    /** The item's lane now; it may have moved since the suggestion. */
+    lane: RoadmapLane;
+    rank: number | null;
+    score: number | null;
+    effort_weeks: number;
+  }[];
+  effort_weeks: number;
+  evidence: DocEvidence[];
+  issues: { section: string; kind: string; detail: string }[];
+  model: string | null;
+  prompt_version: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface MilestonesOut {
+  roadmap_id: string;
+  generating: boolean;
+  last_run: "succeeded" | "succeeded_with_errors" | "failed" | null;
+  milestones: MilestoneOut[];
+}
+
+export interface MilestoneIn {
+  status?: MilestoneStatus;
+  title?: string;
+  goal?: string;
+  rationale?: string;
+  item_ids?: string[];
+}
+
 export interface RoadmapSummaryOut {
   id: string;
   name: string;
@@ -962,4 +1018,66 @@ export interface ConflictsOut {
   behaviour_data: boolean;
   message: string | null;
   items: ConflictOut[];
+}
+
+// ---- reports (IMP-76)
+/** The planned lanes a report lists (unscheduled items are left out). */
+export type ReportLane = Exclude<RoadmapLane, "unscheduled">;
+
+export type ReportStatus = "generating" | "draft" | "generation_failed";
+
+export interface ReportOut {
+  id: string;
+  title: string;
+  status: ReportStatus;
+  issues: number;
+  created_at: string;
+}
+
+/** The figures read from the database when the report was written (never from the model). */
+export interface ReportSnapshot {
+  generated_at: string;
+  run_finished_at: string | null;
+  framework: string;
+  item_count: number;
+  pain_points: { rank: number; title: string; records: number; trend: string }[];
+  requests: { rank: number; title: string; records: number }[];
+  priorities: {
+    rank: number;
+    kind: PriorityKind;
+    title: string;
+    score: number;
+    effort: number;
+    records: number;
+  }[];
+  usage: {
+    behaviour_data: boolean;
+    message: string | null;
+    linked: {
+      title: string;
+      rank: number;
+      metric: string;
+      direction: string;
+      change: number | null;
+      conflict: string | null;
+    }[];
+    conflicts: { title: string; rank: number; demand: string; conflict: string | null }[];
+  };
+  roadmap: {
+    name: string;
+    capacity: number;
+    lanes: Record<ReportLane, string[]>;
+    lane_weeks: Record<ReportLane, number>;
+    milestones: { title: string; lane: ReportLane; items: string[]; effort: number }[];
+  } | null;
+}
+
+export interface ReportDetailOut extends ReportOut {
+  snapshot: ReportSnapshot;
+  sections: { key: string; title: string; markdown: string }[];
+  facts: string[];
+  evidence: DocEvidence[];
+  issues_list: { section: string; kind: string; detail: string }[];
+  model: string | null;
+  prompt_version: string | null;
 }
