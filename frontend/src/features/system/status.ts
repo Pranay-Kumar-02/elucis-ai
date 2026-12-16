@@ -41,6 +41,8 @@ export function workerMessage(check: CheckOut | undefined): string {
     return "Starts working once the database is connected and its tables are created.";
   if (check.detail?.startsWith("a running job"))
     return "A running job stopped responding. Restart the worker; it picks the job up again from its last checkpoint.";
+  if (check.detail?.startsWith("no worker"))
+    return "The background worker isn't running. Start it to run imports, analyses and document generation.";
   if (check.detail?.startsWith("jobs are waiting"))
     return "Imports or analysis runs are waiting, but no worker is picking them up. Start the worker to continue.";
   return "Background processing can't be checked because the database isn't reachable.";

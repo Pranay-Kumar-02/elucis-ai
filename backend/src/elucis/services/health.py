@@ -6,8 +6,9 @@ Version details are returned only when diagnostics are enabled (never by default
 
 The worker check reads job heartbeats through ``worker_health()`` (migration 0005, IMP-41):
 counts and ages only, never job rows. A stopped worker is reported when runnable jobs wait or
-a running job's heartbeat goes stale with no live worker beside it; it only degrades the
-product, because reading and browsing keep working.
+a running job's heartbeat goes stale with no live worker beside it. With no job at all, the
+worker's open database connection shows that it runs (IMP-79). It only degrades the product,
+because reading and browsing keep working.
 """
 
 from __future__ import annotations
@@ -41,6 +42,11 @@ MODEL_PROBE_TIMEOUT_S = 2.0
 WORKER_WAIT_AFTER_S = 60.0
 WORKER_HEALTH_SQL = text(
     "SELECT running_fresh, running_stale, waiting_overdue FROM worker_health(:stale, :wait)"
+)
+# The worker keeps its pooled connection open between polls; every role may read this column.
+WORKER_CONNECTED_SQL = text(
+    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity"
+    " WHERE datname = current_database() AND application_name = 'elucis-worker')"
 )
 
 
@@ -119,6 +125,7 @@ class WorkerActivity:
     running_fresh: int
     running_stale: int
     waiting_overdue: int
+    connected: bool = True
 
 
 def classify_worker(activity: WorkerActivity, latency_ms: float | None = None) -> CheckOut:
@@ -130,6 +137,8 @@ def classify_worker(activity: WorkerActivity, latency_ms: float | None = None) -
         status, detail = "unavailable", "jobs are waiting and no worker has picked them up"
     elif activity.running_stale:
         status, detail = "unavailable", "a running job stopped sending heartbeats"
+    elif not activity.connected:
+        status, detail = "unavailable", "no worker is connected"
     else:
         status, detail = "ok", "idle, no jobs waiting"
     return CheckOut(status=status, latency_ms=latency_ms, detail=detail)
@@ -142,6 +151,7 @@ def worker_health(settings: Settings) -> CheckOut:
             row = conn.execute(
                 WORKER_HEALTH_SQL, {"stale": STALE_AFTER_S, "wait": WORKER_WAIT_AFTER_S}
             ).one()
+            connected = bool(conn.scalar(WORKER_CONNECTED_SQL))
     except AppError:  # database not configured
         return CheckOut(status="not_configured", detail="needs the database")
     except Exception as exc:
@@ -150,7 +160,7 @@ def worker_health(settings: Settings) -> CheckOut:
             return CheckOut(status="not_configured", detail="database migrations not applied")
         logger.warning("worker probe failed", extra={"error": type(exc).__name__})
         return CheckOut(status="unavailable", detail="database not reachable")
-    activity = WorkerActivity(row.running_fresh, row.running_stale, row.waiting_overdue)
+    activity = WorkerActivity(row.running_fresh, row.running_stale, row.waiting_overdue, connected)
     return classify_worker(activity, _elapsed(started))
 
 
