@@ -166,18 +166,22 @@ def _weeks(n: float) -> str:
     return f"{n:g} person-week{'s' if n != 1 else ''}"
 
 
+def _records(n: int) -> str:
+    return f"{n:,} record{'s' if n != 1 else ''}"
+
+
 def fact_lines(snap: dict[str, Any]) -> list[str]:
     """The figures worded once; the model may write no other number (AIR-16, AC-DSH-02)."""
     lines = [f"Priority items ranked: {snap['item_count']} by {snap['framework']}"]
     for p in snap["pain_points"]:
         trend = "" if p["trend"] == "undated" else f", trend {TREND[p['trend']]}"
         lines.append(
-            f"Pain point “{p['title']}”: rank {p['rank']}, {p['records']:,} records{trend}"
+            f"Pain point “{p['title']}”: rank {p['rank']}, {_records(p['records'])}{trend}"
         )
     if any(p["trend"] == "undated" for p in snap["pain_points"]):
         lines.append("Pain points without dated records have no trend")
     for r in snap["requests"]:
-        lines.append(f"Feature request “{r['title']}”: rank {r['rank']}, {r['records']:,} records")
+        lines.append(f"Feature request “{r['title']}”: rank {r['rank']}, {_records(r['records'])}")
     for p in snap["priorities"]:
         lines.append(
             f"Priority rank {p['rank']}: “{p['title']}”, {snap['framework']} score "

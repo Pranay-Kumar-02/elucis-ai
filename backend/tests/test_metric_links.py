@@ -97,6 +97,12 @@ def test_conflict_needs_high_demand_and_a_metric_against_the_relation() -> None:
     assert links.conflict_for(rising, _metric("too_few"), top=False) is None
 
 
+def test_demand_text_counts_one_record_as_one_record() -> None:
+    assert links._demand(_item("theme", records=1), top=False, identities=False) == "1 record"
+    assert links._demand(_item("theme", "up"), False, False) == "10 records, rising"
+    assert links._demand(_item("theme"), False, True) == "0 known customers"
+
+
 def test_a_top_request_group_on_a_little_used_area_is_a_conflict() -> None:
     low = _metric("flat", share=0.04)
     assert links.conflict_for(_item("request"), low, top=True) == (
