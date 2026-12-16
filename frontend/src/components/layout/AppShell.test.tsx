@@ -1,6 +1,7 @@
+import { onlineManager } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { healthyResponse, json, mockFetch, renderSignedIn } from "@/test/utils";
 
@@ -17,10 +18,6 @@ describe("app shell keyboard access", () => {
 });
 
 describe("lost connection", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("says the server is not reachable and keeps the page", async () => {
     mockFetch({
       "/api/v1/health": () => {
@@ -34,15 +31,33 @@ describe("lost connection", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
   });
 
-  it("still asks the local API when the browser has no internet connection", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  it("notices at once when the browser goes offline", async () => {
+    let down = false;
+    mockFetch({
+      "/api/v1/health": () => {
+        if (down) throw new TypeError("Failed to fetch");
+        return json(healthyResponse);
+      },
+    });
+    await renderSignedIn("/workspaces");
+    expect(await screen.findByText("AI features paused")).toBeInTheDocument();
+    down = true;
     window.dispatchEvent(new Event("offline"));
+    try {
+      expect(await screen.findByText("The server can’t be reached.")).toBeInTheDocument();
+    } finally {
+      window.dispatchEvent(new Event("online"));
+    }
+  });
+
+  it("still asks the local API when the browser has no internet connection", async () => {
+    onlineManager.setOnline(false);
     try {
       mockFetch({ "/api/v1/health": () => json(healthyResponse) });
       await renderSignedIn("/workspaces");
       expect(await screen.findByText("AI features paused")).toBeInTheDocument();
     } finally {
-      window.dispatchEvent(new Event("online"));
+      onlineManager.setOnline(true);
     }
   });
 });

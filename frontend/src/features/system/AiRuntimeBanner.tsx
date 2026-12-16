@@ -1,4 +1,5 @@
 import { Sparkles, WifiOff } from "lucide-react";
+import { useEffect } from "react";
 import { Link } from "react-router";
 
 import { useHealth } from "@/features/system/queries";
@@ -22,7 +23,15 @@ function ConnectionBanner() {
 
 /** D12 §2: when the AI runtime is unavailable, say so once and keep the rest usable. */
 export function AiRuntimeBanner() {
-  const { data, isError } = useHealth();
+  const { data, isError, refetch } = useHealth();
+  // Check at once when the browser loses its connection, not at the next 30 s poll.
+  useEffect(() => {
+    const check = () => void refetch();
+    window.addEventListener("offline", check);
+    return () => {
+      window.removeEventListener("offline", check);
+    };
+  }, [refetch]);
   if (isError) return <ConnectionBanner />;
   const reason = aiPausedReason(data?.checks["model_runtime"]);
   if (!reason) return null;
