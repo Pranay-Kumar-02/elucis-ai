@@ -46,6 +46,22 @@ def test_production_requires_secrets() -> None:
         )
 
 
+@pytest.mark.parametrize("secret", ["CHANGE_ME", "change_me" + " " * 30, "x" * 31])
+def test_production_refuses_a_placeholder_or_short_session_secret(secret: str) -> None:
+    with pytest.raises(ValidationError, match="SESSION_SECRET must be a random value"):
+        make_settings(
+            app_env="production",
+            enable_dev_endpoints=False,
+            database_url="postgresql://u:p@localhost/db",
+            session_secret=secret,
+            app_encryption_key=FERNET_KEY,
+        )
+
+
+def test_development_accepts_any_session_secret() -> None:
+    assert make_settings(session_secret="CHANGE_ME").session_secret is not None
+
+
 def test_production_hides_diagnostics_by_default() -> None:
     s = make_settings(
         app_env="production",

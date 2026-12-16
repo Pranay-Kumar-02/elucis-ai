@@ -147,6 +147,26 @@ describe("Requests (IMP-62)", () => {
     expect(within(records).getByText("Please add an Excel export")).toBeVisible();
   });
 
+  it("draws a long list a page at a time, and always the linked group", async () => {
+    const many = Array.from({ length: 120 }, (_, i) =>
+      group(`m${String(i)}`, `Ask ${String(i + 1)}`, { record_count: 200 - i }),
+    );
+    mockFetch(handlers({ [`${WS}/requests`]: () => json({ items: many, next_cursor: null }) }));
+    const view = await renderSignedIn("/requests");
+    expect(await screen.findByText("50 of 120 shown")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Ask 51" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show 50 more" }));
+    expect(screen.getByRole("heading", { name: "Ask 100" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show 20 more" }));
+    expect(screen.getByRole("heading", { name: "Ask 120" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
+    view.unmount();
+
+    await renderSignedIn("/requests?group=m79");
+    expect(await screen.findByRole("heading", { name: "Ask 80" })).toBeInTheDocument();
+    expect(screen.getByText("80 of 120 shown")).toBeInTheDocument();
+  });
+
   it("opens the group a link names (?group=, from the Assistant)", async () => {
     mockFetch(handlers());
     await renderSignedIn("/requests?group=g2");

@@ -77,8 +77,14 @@ export function ValidationReport({
           </div>
         ) : (
           <p className="flex items-center gap-2 text-small">
-            <CheckCircle2 className="size-4 text-success" aria-hidden />
-            No problems found.
+            {summary.valid > 0 ? (
+              <>
+                <CheckCircle2 className="size-4 text-success" aria-hidden />
+                No problems found.
+              </>
+            ) : (
+              `The file has no ${unit} to import.`
+            )}
           </p>
         )}
 

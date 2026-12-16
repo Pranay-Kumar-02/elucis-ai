@@ -106,7 +106,8 @@ function GeneralForm({ workspace }: { workspace: WorkspaceOut }) {
           <fieldset className="space-y-2" disabled={!canEdit}>
             <legend className="text-small font-medium">Glossary</legend>
             <p className="text-small text-muted-foreground">
-              Saved for the assistant, which is coming next; analysis and PRDs do not use it yet.
+              Saved with the workspace for reference. Analysis, PRDs and the Assistant do not use it
+              yet.
             </p>
             {glossary.length === 0 && (
               <p className="text-small text-muted-foreground">No terms yet.</p>

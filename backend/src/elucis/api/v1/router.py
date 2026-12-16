@@ -19,6 +19,7 @@ from elucis.modules.imports import router as imports
 from elucis.modules.ingestion import router as ingestion_dev
 from elucis.modules.insights import router as insights
 from elucis.modules.prioritisation import router as prioritisation
+from elucis.modules.reports import router as reports
 from elucis.modules.review import router as review
 from elucis.modules.roadmap import router as roadmap
 
@@ -37,6 +38,7 @@ def build_router(settings: Settings) -> APIRouter:
     router.include_router(prioritisation.router)
     router.include_router(documents.router)
     router.include_router(roadmap.router)
+    router.include_router(reports.router)
     router.include_router(review.router)
     router.include_router(feedback.router)
     router.include_router(assistant.router)

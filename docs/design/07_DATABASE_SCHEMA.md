@@ -479,6 +479,8 @@ CHECK (exactly one of document_id, chat_message_id, score_input_id is not null).
 
 **roadmap_dependencies**: workspace_id; roadmap_id; item_id → roadmap_items; depends_on_item_id → roadmap_items; PK (item_id, depends_on_item_id); CHECK (item_id <> depends_on_item_id). Cycles rejected by the service.
 
+**roadmap_milestones** (STD) (**proposed**, IMP-75, migration 0018): roadmap_id → roadmaps ON DELETE CASCADE; job_id → jobs NULL; position integer; lane text CHECK in ('now','next','later'); status text CHECK in ('suggested','accepted','dismissed','superseded') default 'suggested'; item_ids uuid[] CHECK (cardinality ≥ 1), the roadmap items grouped; title text; content jsonb (goal and rationale as cited Markdown lines, grouping reasons, facts, citation issues, whether the model wrote the text); evidence_pack jsonb (E-code → record ID, masked text); prompt_versions jsonb; model text NULL; edited boolean default false; updated_at timestamptz; decided_by → users NULL; decided_at timestamptz NULL. INDEX (workspace_id, roadmap_id, status). Grants SELECT, INSERT, UPDATE (no DELETE: a new suggestion run marks open suggestions superseded). `jobs.job_type` also accepts `suggest_milestones`.
+
 ### 3.9 Conversational assistant
 
 **chat_sessions** (STD): user_id → users; title text; last_active_at timestamptz.
