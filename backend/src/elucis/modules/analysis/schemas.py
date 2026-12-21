@@ -15,6 +15,21 @@ class RunIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+StageStatus = Literal["waiting", "running", "done", "retrying", "failed"]
+
+
+class StageOut(BaseModel):
+    """One pipeline stage of a run (IMP-80): status, times and what it stored."""
+
+    name: str
+    status: StageStatus
+    started_at: datetime | None = Field(description="First start; a retry keeps it")
+    finished_at: datetime | None
+    attempt: int | None = Field(description="The job attempt that last ran this stage")
+    counts: dict[str, int] = Field(description="Measured from the database when the stage finished")
+    error: str | None = Field(description="Why the last attempt of this stage stopped")
+
+
 class RunOut(BaseModel):
     id: uuid.UUID
     status: RunStatus
@@ -35,6 +50,12 @@ class RunOut(BaseModel):
     config: dict[str, Any]
     report: dict[str, Any] | None
     error: str | None
+    stages: list[StageOut] = Field(default_factory=list, description="Pipeline stages, in order")
+    attempt: int | None = Field(default=None, description="Attempts the job has started")
+    max_attempts: int | None = None
+    retry_at: datetime | None = Field(
+        default=None, description="When a failed attempt will be retried, while it waits"
+    )
 
 
 class AnalysisStatusOut(BaseModel):

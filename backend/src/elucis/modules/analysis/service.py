@@ -21,7 +21,8 @@ from elucis.db.models import AnalysisRun, FeedbackRecord, Job, RecordClassificat
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.config import config_hash, run_config
 from elucis.modules.analysis.progress import remaining_seconds
-from elucis.modules.analysis.schemas import AnalysisStatusOut, RunOut
+from elucis.modules.analysis.schemas import AnalysisStatusOut, RunOut, StageOut
+from elucis.modules.analysis.stages import ORDER
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.identity.repository import enqueue_job
@@ -128,7 +129,16 @@ def start_run(
 # ---------------------------------------------------------------- reading runs
 def _query(ws: uuid.UUID) -> Any:
     return (
-        select(AnalysisRun, Job.cursor, Job.progress, Job.error)
+        select(
+            AnalysisRun,
+            Job.cursor,
+            Job.progress,
+            Job.error,
+            Job.status,
+            Job.attempts,
+            Job.max_attempts,
+            Job.run_after,
+        )
         .outerjoin(
             Job, and_(Job.workspace_id == AnalysisRun.workspace_id, Job.id == AnalysisRun.job_id)
         )
@@ -143,8 +153,9 @@ def _current_id(db: Session, ws: uuid.UUID) -> uuid.UUID | None:
 
 
 def _out(row: Any, current: uuid.UUID | None) -> RunOut:
-    run, cursor, progress, error = row
+    run, cursor, progress, error, job_status, attempts, max_attempts, run_after = row
     active = run.status in ACTIVE
+    retrying = active and job_status == "retry_wait"
     failure = (run.report or {}).get("error") if run.status == "failed" else None
     return RunOut(
         id=run.id,
@@ -160,7 +171,30 @@ def _out(row: Any, current: uuid.UUID | None) -> RunOut:
         config=run.config,
         report=run.report,
         error=failure or (error if run.status == "failed" else None),
+        stages=stage_list(run.stages or {}),
+        attempt=attempts if run.job_id else None,
+        max_attempts=max_attempts if run.job_id else None,
+        retry_at=run_after if retrying else None,
     )
+
+
+def stage_list(stored: dict[str, Any]) -> list[StageOut]:
+    """The run's stages in pipeline order; stages not reached yet are ``waiting``."""
+    out = []
+    for name in ORDER:
+        entry = stored.get(name) or {}
+        out.append(
+            StageOut(
+                name=name,
+                status=entry.get("status", "waiting"),
+                started_at=entry.get("started_at"),
+                finished_at=entry.get("finished_at"),
+                attempt=entry.get("attempt"),
+                counts=entry.get("counts") or {},
+                error=entry.get("error"),
+            )
+        )
+    return out
 
 
 def list_runs(db: Session, ctx: WorkspaceContext, *, limit: int) -> list[RunOut]:

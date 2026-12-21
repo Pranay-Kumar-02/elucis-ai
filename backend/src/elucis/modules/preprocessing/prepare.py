@@ -15,8 +15,11 @@ Called inside the ingest job's batch transaction::
 from __future__ import annotations
 
 import logging
+import time
 import uuid
-from collections.abc import Callable
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -50,6 +53,10 @@ class BatchContext:
     customer_secret: bytes
     rating_scale: float | None
     mask: Callable[[str], Masked] = default_mask
+    # Per batch, read and reset by the ingest job (IMP-80): seconds spent in each stage, and
+    # how many records cleaning changed and masking changed.
+    seconds: defaultdict[str, float] = field(default_factory=lambda: defaultdict(float))
+    changed: Counter[str] = field(default_factory=Counter)
 
 
 @dataclass(slots=True)
@@ -80,14 +87,39 @@ def prepare_batch(
     work = [_Work(r) for r in records]
     for w in work:
         _per_record(ctx, w)
-    _resolve_customers(db, ctx, [w for w in work if w.failure is None])
-    _mark_duplicates(db, ctx, work)
-    _mark_spam(work)
+    with _timed(ctx, "clean"):  # standardisation: customer keys
+        _resolve_customers(db, ctx, [w for w in work if w.failure is None])
+    with _timed(ctx, "deduplicate"):
+        _mark_duplicates(db, ctx, work)
+    with _timed(ctx, "filter"):
+        _mark_spam(work)
     return [_row(ctx, w) for w in work], [_failure_row(ctx, w) for w in work if w.failure]
 
 
 # ---------------------------------------------------------------- stages per record
+@contextmanager
+def _timed(ctx: BatchContext, stage: str) -> Iterator[None]:
+    """Adds the time spent in the block to ``ctx.seconds[stage]``."""
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        ctx.seconds[stage] += time.perf_counter() - start
+
+
 def _per_record(ctx: BatchContext, w: _Work) -> None:
+    with _timed(ctx, "clean"):
+        cleaned = _clean(ctx, w)
+    if cleaned is None:
+        return
+    with _timed(ctx, "mask"):
+        _mask(ctx, w, cleaned)
+    if w.reason is None and w.processed is not None:
+        w.content_hash = duplicates.content_hash(w.processed)
+
+
+def _clean(ctx: BatchContext, w: _Work) -> str | None:
+    """Clean, noise and standardise; None when the record failed."""
     rec = w.rec
     try:
         text = rec.raw_text[:MAX_TEXT_CHARS]  # longer text is analysed in part (SVC-04)
@@ -95,7 +127,9 @@ def _per_record(ctx: BatchContext, w: _Work) -> None:
         w.stage = "cleaned"
     except Exception as exc:  # deterministic code: a failure is permanent, no retry
         w.failure = ("cleaning", f"Cleaning failed ({type(exc).__name__}).")
-        return
+        return None
+    if cleaned != text:
+        ctx.changed["cleaned"] += 1
     if is_noise(cleaned):
         w.reason = "noise"
     try:
@@ -105,19 +139,23 @@ def _per_record(ctx: BatchContext, w: _Work) -> None:
         w.stage = "standardised"
     except Exception as exc:
         w.failure = ("standardisation", f"Standardisation failed ({type(exc).__name__}).")
-        return
+        return None
+    return cleaned
+
+
+def _mask(ctx: BatchContext, w: _Work, cleaned: str) -> None:
     try:
         masked = ctx.mask(cleaned)
         w.processed, w.pii = masked.text, masked.counts
-        w.speaker = _speaker(ctx, rec.speaker)
+        w.speaker = _speaker(ctx, w.rec.speaker)
         w.stage = "masked"
     except Exception:
         logger.exception("PII masking failed; record excluded (fail closed)")
         w.processed, w.pii, w.speaker = None, {}, None
         w.reason = w.reason or "pii_failed"
         return
-    if w.reason is None:
-        w.content_hash = duplicates.content_hash(w.processed)
+    if any(masked.counts.values()):
+        ctx.changed["masked"] += 1
 
 
 def _speaker(ctx: BatchContext, label: str | None) -> str | None:
