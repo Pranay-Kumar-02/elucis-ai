@@ -72,7 +72,7 @@ def test_upgrade_head_is_idempotent_and_creates_the_d07_tables(
     schema, engine = scratch_schema
     upgrade_schema(database_url, schema)
     upgrade_schema(database_url, schema)  # second run is a no-op
-    assert _version(engine, schema) == "0018"
+    assert _version(engine, schema) == "0019"
     assert _tables(engine, schema) == d07_table_names()
     with engine.connect() as conn:
         ext = conn.execute(text("SELECT extversion FROM pg_extension WHERE extname='vector'"))
@@ -145,7 +145,7 @@ def test_the_milestones_downgrade_refuses_while_milestone_work_exists(
             command.downgrade(Config(str(BACKEND_ROOT / "alembic.ini")), "0017")
     finally:
         get_settings.cache_clear()
-    assert _version(engine, schema) == "0018"
+    assert _version(engine, schema) == "0018"  # 0019 went down first; 0018 refused
 
 
 def _workspace(conn: Connection, schema: str) -> uuid.UUID:

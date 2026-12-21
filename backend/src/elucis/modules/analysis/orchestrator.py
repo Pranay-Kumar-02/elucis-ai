@@ -44,6 +44,7 @@ from elucis.db.models import (
     Workspace,
 )
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
+from elucis.modules.analysis import stages
 from elucis.modules.analysis.classify import classify_step
 from elucis.modules.analysis.context import RunContext
 from elucis.modules.analysis.embedding import embed_step
@@ -92,10 +93,13 @@ def run_analysis(
     run_id = uuid.UUID(str(ctx.job.payload["analysis_run_id"]))
     gateway = gateway_factory(settings)
     fallback: ChatGateway | None = None
+    stage = "screen"
     try:
         if not _begin(ctx, run_id):
             return "succeeded"  # already finished, or removed with its workspace
-        _screen(ctx, run_id)
+        timeline = stages.read(ctx, run_id)
+        stages.started(ctx, run_id, stage, timeline)
+        stages.finished(ctx, run_id, stage, _screen(ctx, run_id))
         product, wants_backup = _workspace_profile(ctx)
         config = _snapshot(ctx, run_id)
         # The backup exists only if an Owner switched it on AND a key is configured (IMP-38).
@@ -116,16 +120,27 @@ def run_analysis(
         resume_at = (
             names.index(ctx.job.cursor["step"]) if ctx.job.cursor.get("step") in names else 0
         )
+        if ctx.job.cursor.get("step") == "activate":
+            resume_at = len(names)
         for index, (name, step) in enumerate(STEPS[resume_at:], start=resume_at):
+            stage = name
             logger.info("analysis step", extra={"step": name, "analysis_run_id": str(run_id)})
+            stages.started(ctx, run_id, name, timeline)
             step(ctx, run)
             following = names[index + 1] if index + 1 < len(names) else "activate"
-            with ctx.step() as (_db, queue):  # where a retry resumes
+            with ctx.step() as (db, queue):  # where a retry resumes
                 queue.checkpoint(ctx.job, {"step": following}, StepClock(following).at())
-        activate(ctx, run_id)
+                found = stages.counts(db, ctx.job.workspace_id, run_id, name)
+            stages.finished(ctx, run_id, name, found)
+        stage = "activate"
+        stages.started(ctx, run_id, stage, timeline)
+        carried = activate(ctx, run_id)
+        stages.finished(ctx, run_id, stage, carried)
         return "succeeded"
     except Exception as exc:
-        if ctx.job.attempts >= ctx.job.max_attempts:
+        last = ctx.job.attempts >= ctx.job.max_attempts
+        stages.failed(ctx, run_id, stage, _failure_message(exc), retrying=not last)
+        if last:
             _fail(ctx, run_id, _failure_message(exc))
         raise
     finally:
@@ -134,7 +149,7 @@ def run_analysis(
             fallback.close()
 
 
-def _screen(ctx: JobContext, run_id: uuid.UUID) -> None:
+def _screen(ctx: JobContext, run_id: uuid.UUID) -> dict[str, int]:
     """Re-check every record with the current spam rules before anything reads them, so a
     flagged record is in no step of this run. Idempotent: a retried job repeats it cheaply."""
     with ctx.step() as (db, _queue):
@@ -150,6 +165,12 @@ def _screen(ctx: JobContext, run_id: uuid.UUID) -> None:
             "cleared": found.cleared,
         },
     )
+    return {
+        "checked": found.checked,
+        "excluded": found.spam,
+        "newly_flagged": found.flagged,
+        "cleared": found.cleared,
+    }
 
 
 def _workspace_profile(ctx: JobContext) -> tuple[str, bool]:
@@ -301,7 +322,7 @@ def run_report(db: Any, ws: uuid.UUID, run_id: uuid.UUID) -> dict[str, Any]:
     }
 
 
-def activate(ctx: JobContext, run_id: uuid.UUID) -> None:
+def activate(ctx: JobContext, run_id: uuid.UUID) -> dict[str, int]:
     """One transaction: people's work carried over from the previous run (IMP-54), report,
     status and the workspace's current run (SVC-10 step 12)."""
     ws = ctx.job.workspace_id
@@ -322,6 +343,7 @@ def activate(ctx: JobContext, run_id: uuid.UUID) -> None:
             update(Workspace).where(Workspace.id == ws).values(current_analysis_run_id=run_id)
         )
     logger.info("analysis run succeeded", extra={"analysis_run_id": str(run_id)})
+    return {"carried_over": carried}
 
 
 def _failure_message(exc: Exception) -> str:

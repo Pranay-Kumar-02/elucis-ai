@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Pipeline stages on the Dashboard and the import page: each stage of an import (validate, clean, mask, duplicates, spam filter, store) and of an analysis run (spam filter, embed, classify, group, name, requests, done) with its status, the counts it stored, the time it took, and clear failure and retry states (#125). Migration 0019.
+
 ## [0.2.1] - 2026-12-16
 
 Fixes from the production-readiness QA of v0.2.0 ([QA report](docs/evaluation/QA_REPORT.md)). No migration.

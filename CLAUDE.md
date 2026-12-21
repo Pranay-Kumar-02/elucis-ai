@@ -98,6 +98,13 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `roadmap` (/roadmap), `review` (/review), `themes` (/themes), `requests` (/requests), `assistant` (/assistant), `dashboard`, `reports` (/reports), `system`.
 - `docs/evaluation/` (benchmark, accuracy, tuning), `docs/learning/CODE_WALKTHROUGH.md`. `database/`, `scripts/windows/`.
 
+## Status (21 Dec 2026)
+
+**v0.3.0 post-demo brief (owner, 17 Dec):** ten features, each an issue in milestone v0.3.0 (#125 to #134), in the order 1, 2, 6, 3, 4, 5, then 7 to 10: pipeline visibility #125, floating Assistant #126, token usage #127, per-import views #128, members and access #129, observability #130, incremental analysis #131, run comparison #132, global search #133, deletion and retention #134. Then a QA pass (QA_REPORT.md) and release v0.3.0.
+- **#125 done, PR #135** (IMP-80, migration 0019 `analysis_runs.stages`, `needs-owner-review`): CI green; 90-verify 13 of 13, 823 backend and 178 frontend tests. `elucis_dev` is at 0019. Waiting for the owner's approval.
+- **Next: #126** (floating Assistant with typo tolerance; 10 messy questions added to the eval set). Then #127: `llm_call_records` already has `prompt_tokens` and `output_tokens`, so check whether the Ollama client fills them before adding anything.
+- One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
+
 ## Status (16 Dec 2026)
 
 **Production-readiness QA of v0.2.0 done (15-16 Dec): `docs/evaluation/QA_REPORT.md`.** 6 major problems, none critical.

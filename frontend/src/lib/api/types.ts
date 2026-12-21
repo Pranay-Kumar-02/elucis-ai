@@ -243,6 +243,8 @@ export interface ImportReport {
   metrics?: number;
   kept_existing?: number;
   replaced?: number;
+  /** Measured by the import job (IMP-80); imports before it have none. */
+  stages?: { seconds: Record<string, number>; cleaned: number; masked_records: number };
 }
 
 export type MetricOverlap = "replace" | "keep";
@@ -297,9 +299,12 @@ export interface ImportOut {
   started_at: string | null;
   finished_at: string | null;
   job_id: string | null;
-  progress: { processed: number; total: number } | null;
+  progress: { processed: number; total: number; seconds?: Record<string, number> } | null;
   error: string | null;
   report: ImportReport | null;
+  attempt?: number | null;
+  max_attempts?: number | null;
+  retry_at?: string | null;
 }
 
 export interface StoredRowErrorOut {
@@ -346,6 +351,25 @@ export interface RunOut {
   remaining_seconds?: number | null;
   config: Record<string, unknown>;
   report: RunReport | null;
+  error: string | null;
+  /** Pipeline stages in order (IMP-80); runs before it show every stage waiting. */
+  stages?: StageOut[];
+  attempt?: number | null;
+  max_attempts?: number | null;
+  /** When a failed attempt will be retried, while the job waits. */
+  retry_at?: string | null;
+}
+
+export type StageStatus = "waiting" | "running" | "done" | "retrying" | "failed";
+
+/** One stage of an analysis run; counts are read from the database when it finished. */
+export interface StageOut {
+  name: string;
+  status: StageStatus;
+  started_at: string | null;
+  finished_at: string | null;
+  attempt: number | null;
+  counts: Record<string, number>;
   error: string | null;
 }
 

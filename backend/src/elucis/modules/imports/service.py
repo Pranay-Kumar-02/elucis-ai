@@ -236,7 +236,16 @@ def start_import(
 # ---------------------------------------------------------------- API-16, API-17
 def _import_query(workspace_id: uuid.UUID) -> Any:
     return (
-        select(ImportJob, SourceFile.original_filename, Job.progress, Job.error)
+        select(
+            ImportJob,
+            SourceFile.original_filename,
+            Job.progress,
+            Job.error,
+            Job.status,
+            Job.attempts,
+            Job.max_attempts,
+            Job.run_after,
+        )
         .outerjoin(
             SourceFile,
             and_(
@@ -251,17 +260,22 @@ def _import_query(workspace_id: uuid.UUID) -> Any:
     )
 
 
-def _import_out(
-    imp: ImportJob, filename: str | None, progress: Any, error: str | None
-) -> ImportOut:
+def _import_out(row: Any) -> ImportOut:
+    """One row of ``_import_query``: the import, its file name and its job's state."""
+    imp, filename, progress, error, job_status, attempts, max_attempts, run_after = row
     prog = None
     if isinstance(progress, dict) and "total" in progress:
-        prog = ImportProgressOut(processed=int(progress["processed"]), total=int(progress["total"]))
+        prog = ImportProgressOut(
+            processed=int(progress["processed"]),
+            total=int(progress["total"]),
+            seconds={str(k): float(v) for k, v in (progress.get("seconds") or {}).items()},
+        )
+    waiting = imp.status in {"queued", "processing"} and job_status == "retry_wait"
     failure = (imp.report or {}).get("error") if imp.status == "failed" else None
     return ImportOut(
         id=imp.id,
         source_type=SourceType(imp.source_type),
-        status=imp.status,  # type: ignore[arg-type]
+        status=imp.status,
         original_filename=filename,
         source_file_id=imp.source_file_id,
         submitted_by=imp.submitted_by,
@@ -272,6 +286,9 @@ def _import_out(
         progress=prog,
         error=failure or (error if imp.status == "failed" else None),
         report=imp.report,
+        attempt=attempts,
+        max_attempts=max_attempts,
+        retry_at=run_after if waiting else None,
     )
 
 
@@ -294,7 +311,7 @@ def list_imports(
     ).all()
     page, more = rows[:limit], len(rows) > limit
     return Page(
-        items=[_import_out(*r) for r in page],
+        items=[_import_out(r) for r in page],
         next_cursor=encode_cursor(page[-1][0].created_at, page[-1][0].id) if more else None,
     )
 
@@ -303,7 +320,7 @@ def get_import(db: Session, ctx: WorkspaceContext, import_id: uuid.UUID) -> Impo
     row = db.execute(_import_query(ctx.workspace_id).where(ImportJob.id == import_id)).one_or_none()
     if row is None:
         raise NotFoundError("The import was not found.")
-    return _import_out(*row)
+    return _import_out(row)
 
 
 # ---------------------------------------------------------------- API-18
