@@ -960,6 +960,8 @@ export interface ChatAnswer {
   tools: ChatToolCall[];
   model_calls: { call_id: string; outcome: string; ms: number | null }[];
   timings: { total_ms: number; first_statement_ms: number | null };
+  /** Misspelt words of the question read as the workspace names they are close to (IMP-81). */
+  read_as?: { typed: string; read: string }[];
   model: string;
   message_id?: string;
 }

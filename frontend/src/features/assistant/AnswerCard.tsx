@@ -211,6 +211,17 @@ function HowBuilt({ answer }: { answer: ChatAnswer }) {
         How this answer was built
       </summary>
       <div className="mt-3 space-y-3">
+        {answer.read_as && answer.read_as.length > 0 && (
+          <p>
+            Read the question with{" "}
+            {answer.read_as.map((r, i) => (
+              <span key={r.typed}>
+                {i > 0 && ", "}“{r.typed}” as “{r.read}”
+              </span>
+            ))}
+            , the closest names in this workspace. The question is kept as you typed it.
+          </p>
+        )}
         {answer.tools.length > 0 ? (
           <ol className="space-y-1.5">
             {answer.tools.map((t, i) => (
@@ -338,7 +349,7 @@ export function AnswerCard({
       <Links links={answer.links} />
       {answer.kind !== "out_of_scope" && (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-64">
             <HowBuilt answer={answer} />
           </div>
           {onFeedback && answer.kind !== "error" && (

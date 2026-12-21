@@ -537,3 +537,56 @@ def test_a_workspace_without_an_analysis_is_refused_before_any_model_call(
     with pytest.raises(NoAnalysisError):
         next(events)
     assert gateway.seen == []
+
+
+def test_a_misspelt_name_is_offered_to_the_planner_and_shown_as_read(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """IMP-81: the planner is told which item a misspelt word may name; the question itself
+    is stored and answered as typed, and the reply says how it was read."""
+    themes = ready["owner"].call("GET", f"/workspaces/{ready['ws']}/themes").json()["items"]
+    word = next(w for t in themes for w in t["name"].split() if len(w) >= 6 and w.isalpha())
+    typo = word[0] + word[2:]  # drop the second letter, keep the first
+    question = f"What do customers say about {typo.lower()}?"
+    gateway = ScriptedGateway(plans=[LIST_THEMES], answer=lambda _c: {"status": "insufficient"})
+    answer = _final(_ask(api_engine, ready, gateway, question=question))
+    plan_message = gateway.seen[0][1]
+    assert plan_message.endswith(f"Question: {question}")  # asked as typed
+    assert f'read "{typo.lower()}" as "{word.lower()}"' in plan_message
+    assert answer["read_as"] == [{"typed": typo.lower(), "read": word.lower()}]
+
+    plain = ScriptedGateway(plans=[LIST_THEMES], answer=lambda _c: {"status": "insufficient"})
+    answer = _final(_ask(api_engine, ready, plain, question=f"What about {word}?"))
+    assert "misspelt" not in plain.seen[0][1] and answer["read_as"] == []
+
+
+def test_a_search_phrase_copied_with_the_typo_is_searched_as_read(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """IMP-81: the planner often copies a misspelt word into its search phrase; the search
+    runs with the word as read, and the reply records the search it really ran."""
+    themes = ready["owner"].call("GET", f"/workspaces/{ready['ws']}/themes").json()["items"]
+    word = next(w for t in themes for w in t["name"].split() if len(w) >= 6 and w.isalpha())
+    typo = word[0] + word[2:]
+    plan = {
+        "question_type": "about_this_feedback",
+        "calls": [{"tool": "search_records", "query": f"{typo.lower()} problems", "code": ""}],
+    }
+    gateway = ScriptedGateway(plans=[plan], answer=lambda _c: {"status": "insufficient"})
+    answer = _final(_ask(api_engine, ready, gateway, question=f"Any {typo.lower()} problems?"))
+    assert answer["tools"][0]["arguments"]["query"] == f"{word.lower()} problems"
+
+
+def test_a_count_of_one_named_theme_reads_that_theme_so_its_size_is_bound(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """IMP-81: "how many" about one theme reads the theme's detail, whose facts carry its own
+    record count, instead of an unbound "N matching records"."""
+    plan = {
+        "question_type": "about_this_feedback",
+        "calls": [{"tool": "count_records", "query": "", "code": "T1"}],
+    }
+    gateway = ScriptedGateway(plans=[plan], answer=lambda _c: {"status": "insufficient"})
+    answer = _final(_ask(api_engine, ready, gateway, question="How many records in T1?"))
+    assert [t["tool_name"] for t in answer["tools"]] == ["get_theme"]
+    assert answer["tools"][0]["arguments"] == {"theme": "T1"}

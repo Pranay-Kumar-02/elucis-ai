@@ -12,6 +12,7 @@ import { UserMenu } from "@/features/auth/UserMenu";
 import { AiRuntimeBanner } from "@/features/system/AiRuntimeBanner";
 import { ModelPill } from "@/features/system/ModelPill";
 import { StatusIndicator } from "@/features/system/StatusIndicator";
+import { AssistantDock } from "@/features/assistant/AssistantDock";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import { cn } from "@/lib/utils";
@@ -195,6 +196,7 @@ export function AppShell() {
           </Suspense>
         </main>
       </div>
+      <AssistantDock />
     </div>
   );
 }

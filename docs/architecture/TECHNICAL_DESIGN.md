@@ -884,10 +884,19 @@ IMP-68):
   event under 2 s;
 - on a second workspace of public reviews, 9 of 10.
 
+**On every page, and typos (IMP-81).** A button at the bottom right opens the same Assistant
+in a side panel. Before the plan call, close misspellings of the workspace's own names are
+found in code (`fuzzy.py`, `difflib` ratio 0.8, same first letter); the planner is told how
+to read them, the question gate is tried with the corrected question, and search phrases use
+the corrected word. The question is kept as typed. Measured on 21 Dec 2026 with 10 messy
+questions added: 35 of 35, median 5.6 s, slowest 9.2 s.
+
 **Limits.**
 
 - The evidence margins are thin and should be rechecked on each new workspace.
 - Searching questions cost about 2.5–3 s more because of the relevance call.
+- A typo the matcher misses ("drak", ratio 0.75) is left to the planner, which often reads it
+  right; a word that matches no name is never corrected.
 
 ---
 
