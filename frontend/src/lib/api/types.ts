@@ -337,6 +337,20 @@ export interface RunReport {
   error?: string;
 }
 
+/** Model tokens as the model server counted them (IMP-82). */
+export interface TokenTotals {
+  calls: number;
+  prompt_tokens: number;
+  output_tokens: number;
+  /** Calls recorded without counts (timeouts, errors); not in the totals. */
+  uncounted: number;
+}
+
+/** Totals plus each part: stages of a run, or prd/stories/report of a document. */
+export interface TokenUsage extends TokenTotals {
+  parts: Record<string, TokenTotals>;
+}
+
 export interface RunOut {
   id: string;
   status: RunStatus;
@@ -358,6 +372,7 @@ export interface RunOut {
   max_attempts?: number | null;
   /** When a failed attempt will be retried, while the job waits. */
   retry_at?: string | null;
+  tokens?: TokenUsage | null;
 }
 
 export type StageStatus = "waiting" | "running" | "done" | "retrying" | "failed";
@@ -670,6 +685,7 @@ export interface DocumentDetailOut extends DocumentOut {
   model: string | null;
   prompt_version: string | null;
   change_note: string | null;
+  tokens?: TokenUsage | null;
 }
 
 export interface DocumentEditIn {
@@ -958,7 +974,15 @@ export interface ChatAnswer {
   incomplete_reason: string | null;
   removed: number;
   tools: ChatToolCall[];
-  model_calls: { call_id: string; outcome: string; ms: number | null }[];
+  model_calls: {
+    call_id: string;
+    outcome: string;
+    ms: number | null;
+    model?: string;
+    prompt_tokens?: number | null;
+    output_tokens?: number | null;
+  }[];
+  tokens?: TokenUsage | null;
   timings: { total_ms: number; first_statement_ms: number | null };
   /** Misspelt words of the question read as the workspace names they are close to (IMP-81). */
   read_as?: { typed: string; read: string }[];
@@ -1106,4 +1130,5 @@ export interface ReportDetailOut extends ReportOut {
   issues_list: { section: string; kind: string; detail: string }[];
   model: string | null;
   prompt_version: string | null;
+  tokens?: TokenUsage | null;
 }

@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { tokensText } from "@/components/usage/format";
 import { formatDay, formatWhen } from "@/features/imports/labels";
 import { RecordDrawer } from "@/features/insights/RecordDrawer";
 import { useReport } from "@/features/reports/queries";
@@ -212,6 +213,7 @@ function Reader({ ws, report }: { ws: string; report: ReportDetailOut }) {
             {snap.run_finished_at && <>, using the analysis of {formatDay(snap.run_finished_at)}</>}
             . {num.format(snap.item_count)} priority items ranked by {snap.framework}. Figures come
             from the database; check each statement against the records it cites.
+            {report.tokens && ` Model tokens: ${tokensText(report.tokens)}.`}
           </p>
           <div className="flex flex-wrap gap-2 print:hidden">
             <Button

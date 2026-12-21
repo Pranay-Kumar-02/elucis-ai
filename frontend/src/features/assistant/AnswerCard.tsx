@@ -11,6 +11,7 @@ import { quoteNumbers } from "@/features/assistant/format";
 import { WeeklyChart } from "@/features/insights/WeeklyChart";
 import { sourceTypes } from "@/features/sources/fields";
 import type { ChatAnswer, ChatChart, ChatEvidence, ChatLink, ChatStatement } from "@/lib/api/types";
+import { tokensText } from "@/components/usage/format";
 import { cn } from "@/lib/utils";
 
 const sourceLabel = (v: string) => sourceTypes.find((t) => t.value === v)?.label ?? v;
@@ -34,13 +35,17 @@ const outcomeLabels: Record<string, string> = {
   error: "failed",
 };
 
+const num = new Intl.NumberFormat("en");
+
 const callLabels: Record<string, string> = {
+  EMBED: "Embedded a search phrase",
   "CP-09/plan": "Chose what to read",
   "CP-09/answer": "Wrote the answer",
   "CP-09/fix": "Fixed statements that failed the checks",
 };
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const seconds = (ms: number) =>
+  ms < 100 ? `${String(Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`;
 
 /** Statements as one paragraph, each followed by chips for the records it cites. */
 export function Statements({
@@ -242,9 +247,13 @@ function HowBuilt({ answer }: { answer: ChatAnswer }) {
         <ul className="space-y-1">
           {answer.model_calls.map((c, i) => (
             <li key={`${c.call_id}-${String(i)}`}>
-              {callLabels[c.call_id] ?? c.call_id} ({c.call_id}, {answer.model}):{" "}
+              {callLabels[c.call_id] ?? c.call_id} ({c.call_id}, {c.model ?? answer.model}):{" "}
               {c.outcome === "ok" ? "done" : c.outcome.replace("_", " ")}
               {c.ms !== null && `, ${seconds(c.ms)}`}
+              {typeof c.prompt_tokens === "number" &&
+                `, ${num.format(c.prompt_tokens)} tokens in${
+                  typeof c.output_tokens === "number" ? `, ${num.format(c.output_tokens)} out` : ""
+                }`}
             </li>
           ))}
         </ul>
@@ -253,6 +262,7 @@ function HowBuilt({ answer }: { answer: ChatAnswer }) {
           answer read, quotes them exactly, and uses only computed figures)
           {answer.removed > 0 && `; ${String(answer.removed)} removed because they failed them`}.
           Total time {seconds(answer.timings.total_ms)}.
+          {answer.tokens && ` Model tokens: ${tokensText(answer.tokens)}.`}
         </p>
       </div>
     </details>

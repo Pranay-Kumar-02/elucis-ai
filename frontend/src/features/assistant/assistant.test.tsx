@@ -117,9 +117,24 @@ const answer: ChatAnswer = {
     },
   ],
   model_calls: [
-    { call_id: "CP-09/plan", outcome: "ok", ms: 1400 },
-    { call_id: "CP-09/answer", outcome: "ok", ms: 5200 },
+    { call_id: "CP-09/plan", outcome: "ok", ms: 1400, prompt_tokens: 1200, output_tokens: 40 },
+    {
+      call_id: "EMBED",
+      outcome: "ok",
+      ms: 30,
+      model: "qwen3-embedding:0.6b",
+      prompt_tokens: 14,
+      output_tokens: null,
+    },
+    { call_id: "CP-09/answer", outcome: "ok", ms: 5200, prompt_tokens: 2400, output_tokens: 300 },
   ],
+  tokens: {
+    calls: 3,
+    prompt_tokens: 3614,
+    output_tokens: 340,
+    uncounted: 0,
+    parts: {},
+  },
   timings: { total_ms: 7100, first_statement_ms: 4000 },
   model: "qwen3:4b",
 };
@@ -247,7 +262,12 @@ describe("Assistant (IMP-64)", () => {
     );
     await userEvent.click(within(card).getByText("How this answer was built"));
     expect(within(card).getByText("Searched records")).toBeInTheDocument();
-    expect(within(card).getByText(/2 statements passed the checks/)).toBeInTheDocument();
+    expect(within(card).getByText(/2 statements passed the checks/)).toHaveTextContent(
+      "Model tokens: 3,614 in, 340 out over 3 calls.",
+    );
+    expect(within(card).getByText(/Embedded a search phrase/)).toHaveTextContent(
+      "Embedded a search phrase (EMBED, qwen3-embedding:0.6b): done, 30 ms, 14 tokens in",
+    );
     expect(screen.queryByText("Searching records…")).toBeNull();
     expect(screen.getByRole("button", { name: "Why does checkout freeze?" })).toHaveAttribute(
       "aria-current",
