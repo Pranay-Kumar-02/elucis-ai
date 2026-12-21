@@ -97,7 +97,7 @@ flowchart LR
 | | Theme coverage and request grouping tuning (EXP-06 dev tool; needs a labelled CSV with theme/request group names) | 🚧 In progress |
 | | Theme segmentation by label with majority-true naming (behind a switch, [IMP-44](docs/architecture/FOUNDATION_NOTES.md)) | 🚧 In progress |
 | | Spam and AI-instruction rules at import and before each analysis; flagged records kept, listed with the reason and left out of themes, priorities, PRDs and the Assistant | ✅ Available |
-| | Live progress: each step shows records done of the total and the time left | ✅ Available |
+| | Live progress: each stage of an import and an analysis run shows its status, stored counts, time taken, and failure or retry state | ✅ Available |
 | | Fast classifier before the model (calibrated on embeddings; off by default, [IMP-55](docs/architecture/FOUNDATION_NOTES.md)) | ✅ Available (opt-in) |
 | Insights | Dashboard: stats, filters by date and source, ranked themes and requests | ✅ Available |
 | | Themes and Requests pages: search, sort, linked records, and each item's rank, PRDs and roadmap lane | ✅ Available |
