@@ -106,6 +106,12 @@ is the fixed list `STEPS = [embed, classify, cluster, stats, name, requests]`.
 - **Failed runs:** a failed run never replaces the current one.
 - **Snapshot:** every run stores the settings it used (models, batch size, concurrency, fast
   classifier version) in `analysis_runs.config`.
+- **Stage timeline (IMP-80):** the worker writes each stage's status, first start, finish,
+  attempt and stored counts to `analysis_runs.stages`, in its own short transaction, so a
+  timeline write can never hold back a result. Counts are read from the database when the
+  stage finishes. A failed attempt shows its stage as `retrying` (with the reason a person
+  sees and the retry time) or `failed`. Imports time each preprocessing stage per batch and
+  keep the totals, plus the records cleaning and masking changed, in the import report.
 
 **Embeddings** ([`embedding.py`](../../backend/src/elucis/modules/analysis/embedding.py)):
 

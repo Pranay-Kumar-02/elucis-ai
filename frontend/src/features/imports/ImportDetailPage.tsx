@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { PipelineStages } from "@/components/pipeline/PipelineStages";
 import { Panel, PanelHeader } from "@/components/layout/Panel";
 import { Stat, StatRow } from "@/components/layout/Stat";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -31,6 +32,7 @@ import {
   statusVariant,
 } from "@/features/imports/labels";
 import { isFinal, useImport, useImportErrors } from "@/features/imports/queries";
+import { importStages } from "@/features/imports/stages";
 import { issueLabels } from "@/features/sources/fields";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { NoWorkspace } from "@/features/workspaces/NoWorkspace";
@@ -62,6 +64,21 @@ function Progress({ item }: { item: ImportOut }) {
       <p className="tabular mt-2 text-small text-muted-foreground">
         {total > 0 ? `${done.toLocaleString()} of ${total.toLocaleString()} rows` : "Starting"}
       </p>
+      {item.retry_at && (
+        <p className="mt-3 text-small" role="status">
+          Attempt {item.attempt ?? 1} of {item.max_attempts ?? 3} stopped. It will try again at{" "}
+          {formatWhen(item.retry_at)} and continue from the last stored batch.
+        </p>
+      )}
+      {importStages(item).length > 0 && (
+        <div className="mt-4">
+          <PipelineStages
+            stages={importStages(item)}
+            label="Import stages"
+            note="Rows go through every stage in batches of 500; times are the total so far."
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -412,6 +429,18 @@ export function ImportDetailPage() {
           </Alert>
         )}
         {data.report && "received" in data.report && <Reconciliation report={data.report} />}
+        {isFinal(data.status) && importStages(data).length > 0 && (
+          <Panel aria-labelledby="stages-heading">
+            <PanelHeader
+              id="stages-heading"
+              title="Stages"
+              description="What each stage did with this file and how long it took."
+            />
+            <div className="px-6 py-4">
+              <PipelineStages stages={importStages(data)} label="Import stages" />
+            </div>
+          </Panel>
+        )}
         {isFinal(data.status) && ws && importId && (
           <RowErrors ws={ws} id={importId} report={data.report} />
         )}

@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Pipeline stages on the Dashboard and the import page: each stage of an import (validate, clean, mask, duplicates, spam filter, store) and of an analysis run (spam filter, embed, classify, group, name, requests, done) with its status, the counts it stored, the time it took, and clear failure and retry states (#125). Migration 0019.
 - The Assistant on every page: a button at the bottom right opens it in a side panel that keeps its conversation across pages and reloads (#126).
 - The Assistant reads misspelt names of themes, request groups, PRDs and metric areas as the names they are close to, and says how it read the question (#126).
 

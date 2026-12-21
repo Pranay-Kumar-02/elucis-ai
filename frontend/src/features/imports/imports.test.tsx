@@ -57,6 +57,13 @@ const rowErrors = {
   next_cursor: null,
 };
 
+/** The i-th element, or a failed test when there is none. */
+function at(list: HTMLElement[], i: number): HTMLElement {
+  const el = list[i];
+  if (!el) throw new Error(`no item ${String(i)}`);
+  return el;
+}
+
 describe("import report (UI-04)", () => {
   it("shows the reconciliation, masked personal data and the rejected rows", async () => {
     const fetchMock = mockFetch({
@@ -99,6 +106,94 @@ describe("import report (UI-04)", () => {
     await renderSignedIn("/imports/import-1");
     expect(await screen.findByText("500 of 2,000 rows")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
+  });
+
+  it("shows the time spent in each stage while the import runs", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () =>
+        json({
+          ...finished,
+          status: "processing",
+          report: null,
+          progress: {
+            processed: 500,
+            total: 2000,
+            seconds: {
+              validate: 0.2,
+              clean: 0.3,
+              mask: 12.4,
+              deduplicate: 0.1,
+              filter: 0,
+              store: 0.5,
+            },
+          },
+          attempt: 2,
+          max_attempts: 3,
+          retry_at: null,
+        }),
+    });
+    await renderSignedIn("/imports/import-1");
+    const list = await screen.findByRole("list", { name: "Import stages" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(6);
+    expect(at(items, 2)).toHaveTextContent("Mask personal details");
+    expect(at(items, 2)).toHaveTextContent("12 s");
+  });
+
+  it("says when a stopped import will be retried", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () =>
+        json({
+          ...finished,
+          status: "processing",
+          report: null,
+          progress: { processed: 500, total: 2000 },
+          attempt: 1,
+          max_attempts: 3,
+          retry_at: "2026-11-27T09:05:00Z",
+        }),
+    });
+    await renderSignedIn("/imports/import-1");
+    expect(await screen.findByText(/Attempt 1 of 3 stopped/)).toBeInTheDocument();
+  });
+
+  it("shows what each stage did once the import finished", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () =>
+        json({
+          ...finished,
+          report: {
+            ...finished.report,
+            filtered: { noise: 1, pii_failed: 0, spam: 2 },
+            stages: {
+              seconds: {
+                validate: 0.1,
+                clean: 0.2,
+                mask: 3.2,
+                deduplicate: 0.1,
+                filter: 0,
+                store: 0.4,
+              },
+              cleaned: 3,
+              masked_records: 2,
+            },
+          },
+        }),
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+    });
+    await renderSignedIn("/imports/import-1");
+    const list = await screen.findByRole("list", { name: "Import stages" });
+    const items = within(list).getAllByRole("listitem");
+    expect(at(items, 0)).toHaveTextContent("4 rows read · 1 rejected");
+    expect(at(items, 1)).toHaveTextContent("3 cleaned · 1 filtered as noise");
+    expect(at(items, 2)).toHaveTextContent("2 records masked (2 details)");
+    expect(at(items, 2)).toHaveTextContent("3.2 s");
+    expect(at(items, 3)).toHaveTextContent("1 duplicates");
+    expect(at(items, 4)).toHaveTextContent("2 flagged");
+    expect(at(items, 5)).toHaveTextContent("2 records stored");
   });
 
   it("explains a failed import", async () => {
