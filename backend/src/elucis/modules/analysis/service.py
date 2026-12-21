@@ -27,6 +27,8 @@ from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.identity.repository import enqueue_job
 from elucis.modules.identity.schemas import JobRef
+from elucis.modules.usage import tokens
+from elucis.modules.usage.tokens import TokenUsage
 
 ACTIVE = ("queued", "running")
 
@@ -152,7 +154,7 @@ def _current_id(db: Session, ws: uuid.UUID) -> uuid.UUID | None:
     ).scalar_one_or_none()
 
 
-def _out(row: Any, current: uuid.UUID | None) -> RunOut:
+def _out(row: Any, current: uuid.UUID | None, used: TokenUsage | None = None) -> RunOut:
     run, cursor, progress, error, job_status, attempts, max_attempts, run_after = row
     active = run.status in ACTIVE
     retrying = active and job_status == "retry_wait"
@@ -175,6 +177,7 @@ def _out(row: Any, current: uuid.UUID | None) -> RunOut:
         attempt=attempts if run.job_id else None,
         max_attempts=max_attempts if run.job_id else None,
         retry_at=run_after if retrying else None,
+        tokens=used,
     )
 
 
@@ -202,14 +205,17 @@ def list_runs(db: Session, ctx: WorkspaceContext, *, limit: int) -> list[RunOut]
     rows = db.execute(
         _query(ctx.workspace_id).order_by(AnalysisRun.created_at.desc()).limit(limit)
     ).all()
-    return [_out(r, current) for r in rows]
+    used = tokens.for_runs(db, ctx.workspace_id, [r[0].job_id for r in rows])
+    return [_out(r, current, used.get(r[0].job_id) if r[0].job_id else None) for r in rows]
 
 
 def get_run(db: Session, ctx: WorkspaceContext, run_id: uuid.UUID) -> RunOut:
     row = db.execute(_query(ctx.workspace_id).where(AnalysisRun.id == run_id)).one_or_none()
     if row is None:
         raise NotFoundError("The analysis run was not found.")
-    return _out(row, _current_id(db, ctx.workspace_id))
+    job = row[0].job_id
+    used = tokens.for_runs(db, ctx.workspace_id, [job]).get(job) if job else None
+    return _out(row, _current_id(db, ctx.workspace_id), used)
 
 
 def analysis_status(db: Session, ctx: WorkspaceContext) -> AnalysisStatusOut:

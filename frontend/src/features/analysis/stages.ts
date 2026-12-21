@@ -17,6 +17,15 @@ export const runStageLabels: Record<string, string> = {
   activate: "Done: results published",
 };
 
+/** Stages that call a model, in order, for token totals (IMP-82). */
+export const tokenStageLabels: Record<string, string> = {
+  embed: "Embed",
+  classify: "Classify",
+  name: "Name themes",
+  requests: "Group requests",
+  other: "Other",
+};
+
 /** What each stage stored, in words; only counts the stage reported are shown. */
 type Counts = Partial<
   Record<

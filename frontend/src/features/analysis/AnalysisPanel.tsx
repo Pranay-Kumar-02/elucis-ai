@@ -16,7 +16,8 @@ import {
   useAnalysisStatus,
   useStartAnalysis,
 } from "@/features/analysis/queries";
-import { runSeconds, runStages } from "@/features/analysis/stages";
+import { TokenUsageList } from "@/components/usage/TokenUsageList";
+import { runSeconds, runStages, tokenStageLabels } from "@/features/analysis/stages";
 import { formatWhen } from "@/features/imports/labels";
 import type { MembershipOut, RunOut } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -269,6 +270,7 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
                 <PipelineStages stages={runStages(current)} label="Stages of this run" />
               </div>
             )}
+            {current.tokens && <TokenUsageList usage={current.tokens} labels={tokenStageLabels} />}
             {report.categories && Object.keys(report.categories).length > 0 && (
               <div>
                 <h3 className="text-caption font-medium text-muted-foreground">Feedback by type</h3>

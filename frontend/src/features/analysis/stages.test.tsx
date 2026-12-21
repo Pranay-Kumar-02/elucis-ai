@@ -152,6 +152,16 @@ describe("pipeline stages of an analysis run (IMP-80)", () => {
       report,
       error: null,
       stages: ORDER.map((n) => done(n, 10, n === "embed" ? { embedded: 1585, failed: 2 } : {})),
+      tokens: {
+        calls: 52,
+        prompt_tokens: 120345,
+        output_tokens: 20100,
+        uncounted: 2,
+        parts: {
+          classify: { calls: 40, prompt_tokens: 100000, output_tokens: 20000, uncounted: 2 },
+          embed: { calls: 12, prompt_tokens: 20345, output_tokens: 100, uncounted: 0 },
+        },
+      },
     };
     status(
       {
@@ -189,6 +199,21 @@ describe("pipeline stages of an analysis run (IMP-80)", () => {
       "1,585 embedded · 2 records could not be read",
     );
     expect(screen.getByText(/6 min 40 s in total/)).toBeInTheDocument();
+    // IMP-82: the model server's token counts, in total and per stage in pipeline order.
+    expect(
+      screen.getByText(
+        "Model tokens · 120,345 in, 20,100 out over 52 calls (2 without counts, not in the totals)",
+      ),
+    ).toBeInTheDocument();
+    const tokens = screen.getByRole("list", { name: "Model tokens" });
+    expect(
+      within(tokens)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Embed: 20,345 in, 100 out over 12 calls",
+      "Classify: 100,000 in, 20,000 out over 40 calls (2 without counts, not in the totals)",
+    ]);
   });
 
   it("shows no stage list for runs made before stages were recorded", async () => {

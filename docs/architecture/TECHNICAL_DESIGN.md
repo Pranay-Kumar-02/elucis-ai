@@ -248,7 +248,10 @@ Every analysis and PRD call goes through `run_task(context, PromptSpec, content,
 6. **An unreachable model** is retried 2 times. Then the exception is raised, and the job
    retries later.
 7. **Logging.** Every attempt is logged in `llm_call_records`: model, prompt version, input
-   hash, tokens, milliseconds and outcome. Prompt and reply texts are not stored.
+   hash, tokens, milliseconds and outcome. Prompt and reply texts are not stored. The token
+   counts are the model server's own, and they are totalled per analysis run and stage, per
+   PRD or report, and per Assistant answer (IMP-82, `modules/usage/tokens.py`). A call
+   without counts is reported as uncounted, never estimated.
 8. **Optional Gemini backup** (IMP-38, off by default). It is tried only after the local model
    failed that call, with masked text only, when an Owner has switched it on and a key is set.
 

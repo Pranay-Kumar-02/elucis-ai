@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { tokensText } from "@/components/usage/format";
 import { useDocument, useSaveDocument } from "@/features/documents/queries";
 import { fromDraft, toDraft } from "@/features/documents/storyDrafts";
 import { StoriesEditor, StoriesSection } from "@/features/documents/Stories";
@@ -130,6 +131,7 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             {doc.stories_prompt_version && `, stories ${doc.stories_prompt_version}`}) from masked
             customer feedback. Check every statement against its evidence: hover a marker, open its
             quotes, or show every quote.
+            {doc.tokens && ` Model tokens: ${tokensText(doc.tokens)}.`}
           </p>
           {!editing && (
             <div className="flex flex-wrap gap-2">

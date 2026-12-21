@@ -279,6 +279,38 @@ def test_a_run_records_every_stage_with_times_and_stored_counts(
 
 
 @pytest.mark.usefixtures("no_model_check")
+def test_a_run_totals_its_model_tokens_by_stage_from_the_call_records(
+    workspace: dict[str, Any], worker_engine: Engine, owner_engine: Engine, api_settings: Settings
+) -> None:
+    """IMP-82: the run's tokens are the provider's counts on its job's call records, each
+    call in exactly one stage."""
+    owner, ws = workspace["owner"], workspace["ws"]
+    run_id = _start(owner, ws).json()["resource_id"]
+    assert owner.call("GET", f"/workspaces/{ws}/analysis-runs/{run_id}").json()["tokens"] is None
+    _work(worker_engine, api_settings, FakeGateway())
+    run = owner.call("GET", f"/workspaces/{ws}/analysis-runs/{run_id}").json()
+    with owner_engine.begin() as conn:
+        bind(conn, uuid.UUID(ws))
+        calls, prompt, output = conn.execute(
+            text(
+                "SELECT count(*), coalesce(sum(prompt_tokens), 0), coalesce(sum(output_tokens), 0)"
+                " FROM llm_call_records WHERE job_id = :job"
+            ),
+            {"job": run["job_id"]},
+        ).one()
+    used = run["tokens"]
+    assert calls > 0
+    assert (used["calls"], used["prompt_tokens"], used["output_tokens"]) == (calls, prompt, output)
+    assert used["uncounted"] == 0
+    parts = used["parts"]
+    assert set(parts) <= {"embed", "classify", "name", "requests"} and "embed" in parts
+    assert sum(p["calls"] for p in parts.values()) == calls
+    assert sum(p["prompt_tokens"] for p in parts.values()) == prompt
+    listed = owner.call("GET", f"/workspaces/{ws}/analysis-runs").json()[0]
+    assert listed["tokens"] == used
+
+
+@pytest.mark.usefixtures("no_model_check")
 def test_a_failed_attempt_shows_the_stage_retrying_then_done_on_the_retry(
     workspace: dict[str, Any], worker_engine: Engine, owner_engine: Engine, api_settings: Settings
 ) -> None:

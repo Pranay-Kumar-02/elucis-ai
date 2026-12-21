@@ -208,6 +208,9 @@ def test_a_report_is_written_from_database_figures_with_checked_citations(
     assert report["status"] == "draft" and report["issues_list"] == []
     assert [s["key"] for s in report["sections"]] == [k for k, _ in summary.SECTIONS]
     assert report["prompt_version"] == CP08.version
+    tokens = report["tokens"]  # IMP-82: the fake model counts 3 and 4 tokens a call
+    assert set(tokens["parts"]) == {"report"} and tokens["calls"] >= 1
+    assert tokens["prompt_tokens"] == 3 * tokens["calls"]
     codes = {e["code"] for e in report["evidence"]}
     cited = {c for s in report["sections"] for c in prd.MARKER.findall(s["markdown"])}
     assert codes and cited <= codes

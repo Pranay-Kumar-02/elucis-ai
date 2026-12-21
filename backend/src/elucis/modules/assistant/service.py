@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 
 from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
 from elucis.ai.prompts import PromptSpec
+from elucis.core.config import get_settings
 from elucis.core.errors import ModelUnavailableError, NoAnalysisError
 from elucis.db.models import ChatMessage, ChatSession, FeedbackRecord, ToolCallRecord, Workspace
 from elucis.modules.analysis.gateway import log_call
@@ -63,6 +64,7 @@ from elucis.modules.assistant.tools import (
 )
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
+from elucis.modules.usage import tokens as usage
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -181,9 +183,7 @@ def ask(
         ).scalar_one_or_none()
         if run_id is None:
             raise NoAnalysisError
-        box = Toolbox(
-            ctx, run_id, embed=lambda q: gateway.embed([q]).vectors[0], question=run.question
-        )
+        box = Toolbox(ctx, run_id, embed=_embedder(run, gateway), question=run.question)
         index = box.index(db, INDEX_ITEMS) + _hints(run, box, db)
         history = _history(db, ctx, session_id)
         _add_message(db, ctx, session_id, role="user", content=run.question)
@@ -264,6 +264,28 @@ def _hints(run: _Run, box: Toolbox, db: Session) -> str:
 
 
 # ---------------------------------------------------------------- model turns
+def _embedder(run: _Run, gateway: AssistantGateway) -> Callable[[str], list[float]]:
+    """Embeds search phrases and the question, recording each call with its token count
+    (IMP-82), like every other model call."""
+    model = get_settings().ollama_embed_model
+
+    def embed(text: str) -> list[float]:
+        result = gateway.embed([text])
+        run.calls.append(
+            {
+                "call_id": "EMBED",
+                "outcome": "ok",
+                "stats": result.stats,
+                "inputs": [text],
+                "ms": round(result.stats.total_ms) if result.stats.total_ms else None,
+                "model": model,
+            }
+        )
+        return result.vectors[0]
+
+    return embed
+
+
 def _logged(
     run: _Run, spec: PromptSpec, outcome: str, stats: CallStats | None, inputs: list[str]
 ) -> None:
@@ -714,6 +736,18 @@ def _payload(run: _Run, box: Toolbox, kind: Kind) -> dict[str, Any]:
         "out_of_scope": OUT_OF_SCOPE,
         "error": UNAVAILABLE,
     }[kind]
+    calls = [
+        {
+            "call_id": c["call_id"],
+            "outcome": c["outcome"],
+            "ms": c["ms"],
+            "model": c.get("model", run.model),
+            "prompt_tokens": c["stats"].prompt_tokens if c["stats"] else None,
+            "output_tokens": c["stats"].output_tokens if c["stats"] else None,
+        }
+        for c in run.calls
+    ]
+    totals = usage.for_answer(calls)
     return {
         "kind": kind,
         "text": text,
@@ -743,9 +777,8 @@ def _payload(run: _Run, box: Toolbox, kind: Kind) -> dict[str, Any]:
             }
             for t in run.tools
         ],
-        "model_calls": [
-            {"call_id": c["call_id"], "outcome": c["outcome"], "ms": c["ms"]} for c in run.calls
-        ],
+        "model_calls": calls,
+        "tokens": totals.model_dump() if totals else None,
         "timings": {"total_ms": run.elapsed_ms(), "first_statement_ms": run.first_statement_ms},
         "read_as": [{"typed": t, "read": r} for t, r in run.read_as],
         "model": run.model,
@@ -855,7 +888,7 @@ def _store(
                 workspace_id=ws,
                 job_id=None,
                 call_id=c["call_id"],
-                model=run.model,
+                model=c.get("model", run.model),
                 inputs=c["inputs"],
                 outcome=c["outcome"],
                 stats=c["stats"],

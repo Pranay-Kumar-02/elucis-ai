@@ -47,6 +47,7 @@ from elucis.modules.identity.repository import enqueue_job
 from elucis.modules.identity.schemas import JobRef
 from elucis.modules.prioritisation import service as prioritisation
 from elucis.modules.prioritisation.schemas import Kind
+from elucis.modules.usage import tokens
 
 ACTIVE_JOB = ("queued", "running", "retry_wait")
 
@@ -243,6 +244,7 @@ def document_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> Do
         prompt_version=prompts.get("CP-06"),
         stories_prompt_version=prompts.get("CP-06/stories"),
         change_note=version.change_note if version else None,
+        tokens=tokens.for_document(db, ctx.workspace_id, doc_id),
     )
 
 

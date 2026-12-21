@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from elucis.modules.usage.tokens import TokenUsage
+
 ReportStatus = Literal["generating", "draft", "generation_failed"]
 
 
@@ -49,3 +51,6 @@ class ReportDetailOut(ReportOut):
     issues_list: list[ReportIssueOut]
     model: str | None
     prompt_version: str | None
+    tokens: TokenUsage | None = Field(
+        default=None, description="Model tokens of every job that wrote it (IMP-82)"
+    )
