@@ -118,6 +118,7 @@ flowchart LR
 | | Executive summary reports: pain points and trends, feedback and usage, priorities with their framework, roadmap and milestones, risks and open questions; figures from the database, every statement cited; Markdown and PDF export | ✅ Available |
 | Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
 | | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
+| | On every page in a side panel; tolerant of typos in the workspace's names | ✅ Available |
 | Metrics | Product metric imports with a replace-or-keep choice for repeated values; charts by dimension with release markers, gaps shown as gaps | ✅ Available |
 | | Metrics linked to priorities: usage trends, feedback-versus-usage conflicts (both shown, Confidence lowered), optional usage reach | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |

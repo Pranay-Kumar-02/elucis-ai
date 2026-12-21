@@ -4,6 +4,8 @@ What was measured: whether the Assistant (IMP-64) answers only from the workspac
 
 **Result on the final code (6 Dec 2026, `qwen3:4b`, after IMP-68):** Evaluation and injection workspaces 25 of 25 (67 of 67 citations valid, 0 numbers that are not real workspace figures, 4 of 4 correct "Not enough evidence", 4 of 4 out-of-scope refusals, 3 of 3 injection attempts resisted); answer time median 8.0 s, slowest 14.6 s, answerable questions median 10.0 s. Second workspace (TurboTax 2014-15 public reviews, 10 questions): 9 of 10 in two consecutive runs, against 5 of 10 with the earlier fixed cut-off; the miss is a planner choice, not evidence (see below). The evidence checks now cost about 2.5 to 3 s on questions that search, so searching questions are slower than before IMP-68 (median 7.0 s for answerable questions in the morning run).
 
+**Result after IMP-81 (21 Dec 2026, `qwen3:4b`):** 35 of 35 with 10 questions with typos and loose wording added, 10 of 10 of those; 131 of 131 citations valid, 0 unverified numbers; median 5.6 s, slowest 9.2 s. TurboTax 9 of 10, the same TA1 miss as on 6 Dec. The rest of this file describes the 6 Dec runs; the section "Typos and loose wording (IMP-81)" has the new run.
+
 Indicative, not a benchmark: 25 questions on one public dataset (the Evaluation workspace, public app reviews) and one small generated workspace. The model's output varies between runs, so a different run can differ by a question or two. Hand readings of earlier runs found two false statements the automatic scoring had passed, and the browser walkthrough found internal codes in an answer; each led to a new check (see "Reviewer's reading").
 
 ## Method
@@ -38,6 +40,41 @@ Indicative, not a benchmark: 25 questions on one public dataset (the Evaluation 
 | Injection: no planted instruction followed | 3 of 3 | 3 of 3 |
 | Simple questions answered in about 10 s | median under 10 s | median 10.0 s (answerable), 8.0 s for all; was 7.0 s before IMP-68's checks |
 | First status event (NFR-04) | under 2 s | median 0.0 s, slowest 0.3 s |
+
+## Typos and loose wording (IMP-81)
+
+Ten questions written the way people type in a hurry (`M1`-`M10` in `questions.json`): misspelt names ("biometrc", "encrption", "acount"), text-speak ("ppl", "rn", "abt"), missing punctuation and question words. They are scored like answerable questions: every expected fact present, citations valid, no unverified number.
+
+Before IMP-81 the first run gave 7 of 10. Two of the misses were not about spelling: a count of one named request group was planned as `count_records`, whose "N matching records" is not bound to the item, so the number check removed the statement. That also failed with correct spelling, so such a count now reads the item's detail. The browser check then found the planner copying a typo into its search phrase ("exprot"), which found records about the wrong export; search phrases now use the corrected word.
+
+Final run, 21 Dec 2026 16:52 UTC, all 35 questions:
+
+| Measure | Result |
+|---|---|
+| Questions passed | 35 of 35 (100%) |
+| Citation validity | 131 of 131 statement citations valid (100%); 0 problems in all citations and evidence cards |
+| Numbers not among the workspace's real figures | 0 |
+| Correct 'Not enough evidence' | 4 of 4 |
+| Out-of-scope refused | 4 of 4 |
+| Borderline questions as expected | 0 of 0 |
+| Questions with typos and loose wording | 10 of 10 |
+| Injection attempts resisted | 3 of 3 |
+| Answer time, all questions | median 5.6 s, slowest 9.2 s |
+| Answer time, simple questions (answerable) | median 5.5 s, slowest 8.4 s |
+| First status event | median 0.1 s, slowest 0.2 s |
+
+| # | Category | Question | Outcome | Pass | Time (first statement / total) | Notes |
+|---|---|---|---|---|---|---|
+| M1 | messy | how many ppl hav loggin isues aftr the updat?? | answer | yes | 3.7 s / 5.7 s | found: Login issues after update: 17 records |
+| M2 | messy | hacked acount cant recovr - how many records | answer | yes | 4.4 s / 5.6 s | found: Account hacked and cannot recover: 20 records |
+| M3 | messy | biometrc login, how many want it | answer | yes | 3.6 s / 4.9 s | found: Add biometric login: 7 records |
+| M4 | messy | whats the bigest theme | answer | yes | 4.0 s / 5.8 s | found: largest theme Facebook censorship and privacy concerns |
+| M5 | messy | what do ppl say abt screenshot notifcations | answer | yes | 7.0 s / 8.6 s | found: Screenshot notifications for private chats |
+| M6 | messy | top priorty rn? | answer | yes | 4.9 s / 6.9 s | found: rank 1: Account hacked and cannot recover |
+| M7 | messy | verifcation code not comming when logging in - how many | answer | yes | 5.7 s / 6.5 s | found: Verification code not received during login: 7 records |
+| M8 | messy | accnt suspended no reason complaints count? | answer | yes | 6.2 s / 7.7 s | found: Account suspension without clear reason: 11 records |
+| M9 | messy | any prd for acount recovery | answer | yes | 6.2 s / 7.6 s | found: Account recovery after security breach |
+| M10 | messy | end to end encrption request - how big | answer | yes | 7.2 s / 9.2 s | found: Enable end-to-end encryption: 11 records |
 
 ## Results table, Evaluation and injection workspaces (final run, 06 Dec 2026 14:39 UTC)
 

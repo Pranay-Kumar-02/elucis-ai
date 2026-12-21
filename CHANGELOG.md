@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- The Assistant on every page: a button at the bottom right opens it in a side panel that keeps its conversation across pages and reloads (#126).
+- The Assistant reads misspelt names of themes, request groups, PRDs and metric areas as the names they are close to, and says how it read the question (#126).
+
+### Fixed
+- "How many" about one theme or request group now answers with that item's own count (#126).
+
 ## [0.2.1] - 2026-12-16
 
 Fixes from the production-readiness QA of v0.2.0 ([QA report](docs/evaluation/QA_REPORT.md)). No migration.
