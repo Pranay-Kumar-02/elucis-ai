@@ -41,3 +41,8 @@ if (typeof HTMLDialogElement !== "undefined" && !("showModal" in HTMLDialogEleme
     },
   });
 }
+
+// jsdom does not lay out pages, so it has no scrolling into view.
+if (!("scrollIntoView" in Element.prototype)) {
+  Object.assign(Element.prototype, { scrollIntoView: () => undefined });
+}

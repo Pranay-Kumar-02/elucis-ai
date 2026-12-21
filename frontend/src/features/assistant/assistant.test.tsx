@@ -365,3 +365,106 @@ describe("Assistant (IMP-64)", () => {
     expect(recentFirst(items, null, true)).toHaveLength(12);
   });
 });
+
+describe("Assistant on every page (IMP-81)", () => {
+  it("opens from any page, answers there and keeps the conversation", async () => {
+    window.localStorage.removeItem(`elucis.assistantSession.${workspaceId}`);
+    const typed: ChatAnswer = { ...answer, read_as: [{ typed: "chekout", read: "checkout" }] };
+    let history: ChatMessageOut[] = [];
+    const fetch = mockFetch(
+      handlers({
+        [`${WS}/chat/sessions`]: (_p, init) =>
+          init?.method === "POST" ? json(chat, 201) : json({ items: history.length ? [chat] : [] }),
+        [`${WS}/chat/sessions/s1/messages`]: (_p, init) => {
+          if (init?.method !== "POST") return json({ items: history });
+          history = stored("Why does chekout freeze?", typed);
+          return new Response(sse("answer", { ...typed, message_id: "m2" }), {
+            headers: { "content-type": "text/event-stream" },
+          });
+        },
+      }),
+    );
+    const view = await renderSignedIn("/themes");
+    const open = await screen.findByRole("button", { name: "Open the Assistant" });
+    await userEvent.click(open);
+    const panel = await screen.findByRole("dialog", { name: "Assistant" });
+    expect(open).toHaveAttribute("aria-expanded", "true");
+    expect(
+      await within(panel).findByRole("list", { name: "Suggested questions" }),
+    ).toBeInTheDocument();
+
+    const box = within(panel).getByLabelText("Ask about this workspace");
+    await userEvent.type(box, "Why does chekout freeze?{Enter}");
+    expect(
+      await within(panel).findByText(/Checkout freezes after customers tap Pay\./),
+    ).toBeInTheDocument();
+    await userEvent.click(within(panel).getByText("How this answer was built"));
+    expect(within(panel).getByText(/the closest names in this workspace/)).toHaveTextContent(
+      "Read the question with “chekout” as “checkout”",
+    );
+    expect(window.localStorage.getItem(`elucis.assistantSession.${workspaceId}`)).toBe("s1");
+    expect(within(panel).getByRole("link", { name: /Full page/ })).toHaveAttribute(
+      "href",
+      "/assistant",
+    );
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Close the Assistant" }));
+    expect(open).toHaveAttribute("aria-expanded", "false");
+    view.unmount();
+
+    // After a reload the panel reopens the same conversation.
+    await renderSignedIn("/priorities");
+    await userEvent.click(await screen.findByRole("button", { name: "Open the Assistant" }));
+    const again = await screen.findByRole("dialog", { name: "Assistant" });
+    expect(
+      await within(again).findByText(/Checkout freezes after customers tap Pay\./),
+    ).toBeInTheDocument();
+    expect(within(again).getByLabelText("Conversation")).toHaveValue("s1");
+    expect(
+      fetch.mock.calls.filter(
+        ([url, init]) => urlOf(url).endsWith("/chat/sessions") && init?.method === "POST",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("is not offered on the Assistant page, and forgets a conversation that is gone", async () => {
+    mockFetch(handlers());
+    const view = await renderSignedIn("/assistant");
+    expect(await screen.findByLabelText("Ask about this workspace")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open the Assistant" })).toBeNull();
+    view.unmount();
+
+    window.localStorage.setItem(`elucis.assistantSession.${workspaceId}`, "gone");
+    mockFetch(handlers());
+    await renderSignedIn("/themes");
+    await userEvent.click(await screen.findByRole("button", { name: "Open the Assistant" }));
+    const panel = await screen.findByRole("dialog", { name: "Assistant" });
+    expect(
+      await within(panel).findByRole("list", { name: "Suggested questions" }),
+    ).toBeInTheDocument();
+    expect(within(panel).getByLabelText("Conversation")).toHaveValue("");
+  });
+
+  it("shows why it cannot answer: no analysis, or the data could not load", async () => {
+    mockFetch(
+      handlers({
+        [`${WS}/priorities`]: () =>
+          json({ run_id: null, run_finished_at: null, default_effort_weeks: 2, items: [] }),
+      }),
+    );
+    const view = await renderSignedIn("/themes");
+    await userEvent.click(await screen.findByRole("button", { name: "Open the Assistant" }));
+    const panel = await screen.findByRole("dialog", { name: "Assistant" });
+    expect(await within(panel).findByText(/run it first/)).toBeInTheDocument();
+    expect(within(panel).queryByLabelText("Ask about this workspace")).toBeNull();
+    view.unmount();
+
+    mockFetch(
+      handlers({ [`${WS}/chat/sessions`]: () => apiError(500, "internal", "Server error.") }),
+    );
+    await renderSignedIn("/themes");
+    await userEvent.click(await screen.findByRole("button", { name: "Open the Assistant" }));
+    const failed = await screen.findByRole("dialog", { name: "Assistant" });
+    expect(await within(failed).findByText("The assistant could not load")).toBeInTheDocument();
+  });
+});
