@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from elucis.modules.usage.tokens import TokenUsage
+
 DocStatus = Literal["generating", "draft", "approved", "generation_failed"]
 
 
@@ -77,6 +79,9 @@ class DocumentDetailOut(DocumentOut):
     prompt_version: str | None
     stories_prompt_version: str | None
     change_note: str | None
+    tokens: TokenUsage | None = Field(
+        default=None, description="Model tokens of every job that wrote it, by part (IMP-82)"
+    )
 
 
 class SectionIn(BaseModel):

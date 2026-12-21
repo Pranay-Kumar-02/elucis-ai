@@ -25,6 +25,7 @@ from elucis.modules.identity.schemas import JobRef
 from elucis.modules.prioritisation import service as prioritisation
 from elucis.modules.reports import summary
 from elucis.modules.reports.schemas import ReportDetailOut, ReportOut
+from elucis.modules.usage import tokens
 
 TYPE = "executive_summary"
 
@@ -132,6 +133,7 @@ def report_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> Repo
             "prompt_version": (version.prompt_versions or {}).get(CP08.call_id)
             if version
             else None,
+            "tokens": tokens.for_document(db, ctx.workspace_id, doc_id),
         }
     )
 

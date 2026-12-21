@@ -47,6 +47,11 @@ SEARCH = {
 }
 
 
+def _chat_calls(answer: dict[str, Any]) -> list[str]:
+    """The answer's chat model calls, without the embeddings of search phrases."""
+    return [c["call_id"] for c in answer["model_calls"] if c["call_id"] != "EMBED"]
+
+
 def KEEP(*kept: int) -> dict[str, Any]:  # noqa: N802 - reads like the constants above
     """A CP-09 relevance reply keeping the given records (numbered from 1)."""
     return {"subject": "checkout payment failures", "about": [n in kept for n in range(1, 5)]}
@@ -127,7 +132,7 @@ def test_a_grounded_answer_streams_checked_statements_and_is_stored_with_its_tra
         assert f'"{bar["record_count"]} records"' in gateway.seen[-1][1]
     assert {link["kind"] for link in answer["links"]} == {"theme"}
     assert answer["tools"][0]["tool_name"] == "list_themes"
-    assert [c["call_id"] for c in answer["model_calls"]] == ["CP-09/plan", "CP-09/answer"]
+    assert _chat_calls(answer) == ["CP-09/plan", "CP-09/answer"]
 
     ws = ready["ws"]
     stored = _rows(
@@ -374,11 +379,13 @@ def test_a_search_gives_only_the_records_the_relevance_check_keeps(
     results = results_of(gateway.seen[2][1])[0]["result"]["results"]
     assert [r["code"] for r in results] == ["E1", "E2"]  # records 2 and 4 of the check
     assert answer["kind"] == "answer" and answer["tools"][0]["records"] == 2
-    assert [c["call_id"] for c in answer["model_calls"]] == [
-        "CP-09/plan",
-        "CP-09/relevance",
-        "CP-09/answer",
-    ]
+    assert _chat_calls(answer) == ["CP-09/plan", "CP-09/relevance", "CP-09/answer"]
+    # IMP-82: the search's embeddings are recorded too, and every call's tokens are totalled.
+    embeds = [c for c in answer["model_calls"] if c["call_id"] == "EMBED"]
+    assert embeds and all(c["model"] != answer["model"] for c in embeds)
+    tokens = answer["tokens"]
+    assert tokens["calls"] == len(answer["model_calls"]) and tokens["uncounted"] == 0
+    assert tokens["prompt_tokens"] == sum(c["prompt_tokens"] for c in answer["model_calls"])
     assert any(e.name == "status" and e.data["label"] == "Checking the records fit" for e in events)
 
 
@@ -393,7 +400,7 @@ def test_a_search_with_no_relevant_record_is_not_enough_evidence(
     assert [call for call, _ in gateway.seen] == ["Cp09Plan", "Cp09Relevance"]
     assert answer["kind"] == "insufficient" and answer["text"] == service.INSUFFICIENT
     assert 1 <= len(answer["evidence"]) <= 3 and not any(e["cited"] for e in answer["evidence"])
-    outcome = answer["model_calls"][1]["outcome"]
+    outcome = [c for c in answer["model_calls"] if c["call_id"] != "EMBED"][1]["outcome"]
     assert outcome == ("ok" if reply else "invalid_output")
 
 

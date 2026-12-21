@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from elucis.modules.usage.tokens import TokenUsage
+
 RunStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 
 
@@ -55,6 +57,9 @@ class RunOut(BaseModel):
     max_attempts: int | None = None
     retry_at: datetime | None = Field(
         default=None, description="When a failed attempt will be retried, while it waits"
+    )
+    tokens: TokenUsage | None = Field(
+        default=None, description="Model tokens of this run, by stage (IMP-82)"
     )
 
 
