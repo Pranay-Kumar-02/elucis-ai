@@ -31,6 +31,7 @@ from elucis.ai.prompts import Category, Sentiment
 from elucis.core.errors import NotFoundError
 from elucis.db.models import (
     FeedbackRecord,
+    MetricObservation,
     RecordClassification,
     RecordEmbedding,
     RequestMembership,
@@ -215,6 +216,9 @@ class Toolbox:
     run_id: uuid.UUID
     embed: Callable[[str], list[float]]
     question: str = ""  # the person's question, for the search gate ("" in tool tests)
+    # The question with close misspellings of workspace names corrected (IMP-81): a second
+    # try at the search gate only; "" when nothing was corrected.
+    alternate: str = ""
     evidence: dict[str, Evidence] = field(default_factory=dict)
     items: dict[str, Item] = field(default_factory=dict)
     numbers: set[str] = field(default_factory=set)  # every number a fact or name carries
@@ -569,7 +573,7 @@ class Toolbox:
         ]
         if not scored or scored[0][1] < SIMILAR_FLOOR:
             return self._no_match([row for row, _ in scored])
-        if self.question and self._best(db, self.question) < self.gate(db):
+        if self.question and not self._clears_gate(db):
             return self._no_match([row for row, _ in scored])
         themes = self._themes_of(db, [row.record_id for row, sim in scored])
         rows = [
@@ -593,6 +597,38 @@ class Toolbox:
             )
         ).scalar_one_or_none()
         return 0.0 if nearest is None else round(1 - float(nearest), 3)
+
+    def _clears_gate(self, db: Session) -> bool:
+        gate = self.gate(db)
+        if self._best(db, self.question) >= gate:
+            return True
+        return bool(self.alternate) and self._best(db, self.alternate) >= gate
+
+    def workspace_names(
+        self, db: Session
+    ) -> list[tuple[Literal["theme", "request", "prd"] | None, Any, str]]:
+        """Every theme, request group and PRD of the current analysis, and the metric areas,
+        for matching a question's misspellings (IMP-81). Areas have no code (kind None)."""
+        ws, run = self.ctx.workspace_id, self.run_id
+        out: list[tuple[Literal["theme", "request", "prd"] | None, Any, str]] = [
+            ("theme", t.id, t.name) for t in insights.theme_list(db, ws, run, Filters(), evidence=0)
+        ]
+        out += [
+            ("request", g.id, g.title)
+            for g in insights.request_list(db, ws, run, Filters(), evidence=0)
+        ]
+        out += [
+            ("prd", d.id, d.title)
+            for d in distinct_titles(documents.list_documents(db, self.ctx), 50)
+        ]
+        areas = db.execute(
+            select(MetricObservation.dimension)
+            .where(MetricObservation.workspace_id == ws, MetricObservation.dimension != "")
+            .distinct()
+            .limit(200)
+        ).scalars()
+        out += [(None, None, str(a)) for a in areas]
+        return out
 
     def gate(self, db: Session) -> float:
         """This workspace's search gate for the current analysis (see CALIBRATION)."""
