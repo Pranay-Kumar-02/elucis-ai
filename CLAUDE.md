@@ -110,6 +110,7 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - **#132 run comparison** (IMP-87, no migration): branch `feat/ai-run-comparison`. Changes count only above 5 records and 2·√(before+after): request groups regroup between runs.
 - Next in order: #133 global search, #134 deletion and retention; then QA pass and v0.3.0.
 - One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
+- Frontend tests that timed out under load (#146): Vitest ran 23 workers on 24 threads, so a file's first test (which also loads its page) took up to 15 s. `maxWorkers: "50%"` in `vite.config.ts`: 5 runs under 90-verify load, 203 of 203 each, slowest test 10.3 s.
 
 ## Status (16 Dec 2026)
 

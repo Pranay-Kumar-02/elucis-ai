@@ -33,6 +33,12 @@ export default defineConfig(({ mode }) => {
       // userEvent types one key at a time; the sign-in and workspace tests take 4-5 s on
       // the development laptop, right at Vitest's 5 s default, so they failed whenever it was busy.
       testTimeout: 15_000,
+      // Half the cores, not all but one: every worker builds a jsdom environment and loads the
+      // app, and with all 23 at once on the 24-thread development laptop the first test of a
+      // file (which also loads its lazy page) took 7 s at the median and up to 15 s, so 2 to 14
+      // tests timed out per run (#146). With 12 workers the slowest test took 5.6 s, none
+      // failed, and the suite finished sooner (50 s against 60 s).
+      maxWorkers: "50%",
       coverage: { provider: "v8", include: ["src/**/*.{ts,tsx}"], exclude: ["src/test/**"] },
     },
   };
