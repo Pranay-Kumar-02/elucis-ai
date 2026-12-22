@@ -115,6 +115,7 @@ def run_analysis(
             segment_themes=bool(config.get("theme_segmentation", False)),
             concurrency=settings.analysis_concurrency,
             fast=_fast(config),
+            reuse_from=uuid.UUID(config["reuse_from"]) if config.get("reuse_from") else None,
         )
         names = [name for name, _ in STEPS]
         resume_at = (

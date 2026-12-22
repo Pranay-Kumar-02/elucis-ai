@@ -21,3 +21,4 @@ class RunContext:
     segment_themes: bool = False  # IMP-44 (proposed), from the run's config snapshot
     concurrency: int = 1  # model calls in flight at once (IMP-49, proposed)
     fast: FastClassifier | None = None  # SVC-09 Stage A (IMP-55), from the snapshot
+    reuse_from: uuid.UUID | None = None  # IMP-86: run whose labels and asks are reused

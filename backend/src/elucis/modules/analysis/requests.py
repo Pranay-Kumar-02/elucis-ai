@@ -121,6 +121,37 @@ def group_asks(
     return np.asarray(model.fit_predict(vectors))
 
 
+def reused_asks(
+    db: Any, ws: uuid.UUID, source: uuid.UUID, record_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """IMP-86: the asks CP-04 wrote in the source run for these records (not the fallbacks
+    cut from the text, which are asked again)."""
+    rm = RequestMembership
+    rows = db.execute(
+        select(rm.record_id, rm.canonical_ask).where(
+            rm.workspace_id == ws,
+            rm.analysis_run_id == source,
+            rm.low_confidence.is_(False),
+            rm.record_id.in_(record_ids),
+        )
+    ).all()
+    return {r.record_id: r.canonical_ask for r in rows}
+
+
+def _reuse(
+    ctx: JobContext, run: RunContext, candidates: list[tuple[uuid.UUID, str]]
+) -> tuple[list[int], list[str]]:
+    """The candidates still to ask CP-04 about, and the asks so far (reused ones filled in)."""
+    reused: dict[uuid.UUID, str] = {}
+    if run.reuse_from is not None and candidates:
+        with ctx.step() as (db, _queue):
+            reused = reused_asks(
+                db, ctx.job.workspace_id, run.reuse_from, [c[0] for c in candidates]
+            )
+    todo = [i for i, (record_id, _t) in enumerate(candidates) if record_id not in reused]
+    return todo, [reused.get(record_id, "") for record_id, _t in candidates]
+
+
 def requests_step(ctx: JobContext, run: RunContext) -> None:
     """Read the candidates (short transaction) -> CP-04 asks and their embeddings (no
     transaction open) -> write the groups, memberships and call records together."""
@@ -149,19 +180,17 @@ def requests_step(ctx: JobContext, run: RunContext) -> None:
         fallback=run.fallback,
         fallback_model=run.fallback_model,
     )
-    asks: list[str] = []
-    low: list[bool] = []
+    todo, asks = _reuse(ctx, run, candidates)
+    low: list[bool] = [False] * len(candidates)
     groups: list[tuple[str, list[int]]] = []
-    clock = StepClock("requests", len(candidates))
+    clock = StepClock("requests", len(candidates), len(candidates) - len(todo))
     with ctx.step() as (_db, queue):
         queue.checkpoint(ctx.job, {"step": "requests"}, clock.at())
     if candidates:
-        chunks = [
-            [t for _, t in candidates[start : start + BATCH]]
-            for start in range(0, len(candidates), BATCH)
-        ]
+        slots = [todo[start : start + BATCH] for start in range(0, len(todo), BATCH)]
+        chunks = [[candidates[i][1] for i in slot] for slot in slots]
         contexts = [replace(tc, pending=[]) for _ in chunks]
-        asked = 0
+        asked = clock.base
 
         def report(index: int) -> None:
             """Progress only; the step's results are still written together at the end."""
@@ -178,10 +207,10 @@ def requests_step(ctx: JobContext, run: RunContext) -> None:
         )
         for chunk_tc in contexts:
             tc.pending.extend(chunk_tc.pending)
-        for texts, chunk_asks in zip(chunks, results, strict=True):
-            for text, ask in zip(texts, chunk_asks, strict=True):
-                asks.append(cut_words(ask) if ask else cut_words(text))
-                low.append(ask is None)
+        for slot, texts, chunk_asks in zip(slots, chunks, results, strict=True):
+            for i, text, ask in zip(slot, texts, chunk_asks, strict=True):
+                asks[i] = cut_words(ask) if ask else cut_words(text)
+                low[i] = ask is None
 
         def log(inputs: list[str], outcome: str, attempt: int, stats: Any = None) -> None:
             tc.pending.append(

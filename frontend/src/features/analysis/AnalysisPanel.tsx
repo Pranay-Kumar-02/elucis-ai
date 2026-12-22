@@ -183,15 +183,29 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
           </Button>
         ) : (
           canRun && (
-            <Button
-              variant={current ? "outline" : "default"}
-              onClick={() => {
-                start.mutate();
-              }}
-              disabled={running || start.isPending}
-            >
-              {running ? "Analysis running…" : current ? "Run again" : "Run analysis"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {current && !running && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    start.mutate("full");
+                  }}
+                  disabled={start.isPending}
+                  title="Ask the model again about every record, instead of reusing the labels of records already analysed"
+                >
+                  Full re-analysis
+                </Button>
+              )}
+              <Button
+                variant={current ? "outline" : "default"}
+                onClick={() => {
+                  start.mutate("incremental");
+                }}
+                disabled={running || start.isPending}
+              >
+                {running ? "Analysis running…" : current ? "Run again" : "Run analysis"}
+              </Button>
+            </div>
           )
         )}
       </div>

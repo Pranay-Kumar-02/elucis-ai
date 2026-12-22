@@ -16,6 +16,13 @@ RunStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 class RunIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    mode: Literal["incremental", "full"] = Field(
+        default="incremental",
+        description="incremental reuses the current run's labels and asks for records it "
+        "already analysed, when the models and prompts are unchanged (IMP-86); full repeats "
+        "every model call",
+    )
+
 
 StageStatus = Literal["waiting", "running", "done", "retrying", "failed"]
 

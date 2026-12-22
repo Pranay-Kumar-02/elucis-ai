@@ -42,7 +42,8 @@ type Counts = Partial<
     | "grouped"
     | "request_groups"
     | "requests"
-    | "carried_over",
+    | "carried_over"
+    | "reused",
     number
   >
 >;
@@ -68,6 +69,7 @@ function facts(stage: StageOut): string[] {
     case "classify":
       return [
         `${n(c.labelled)} labelled`,
+        ...(c.reused ? [`${n(c.reused)} reused from the last run`] : []),
         ...(c.by_classifier ? [`${n(c.by_classifier)} by the fast classifier`] : []),
         ...(c.unlabelled ? [`${n(c.unlabelled)} not labelled`] : []),
       ];
@@ -79,6 +81,7 @@ function facts(stage: StageOut): string[] {
       return [
         plural(c.request_groups, "request group", "request groups"),
         `from ${plural(c.requests, "request", "requests")}`,
+        ...(c.reused ? [`${n(c.reused)} asks reused from the last run`] : []),
       ];
     case "activate":
       return c.carried_over

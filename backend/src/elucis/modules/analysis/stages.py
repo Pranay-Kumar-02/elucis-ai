@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import and_, func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from elucis.db.models import (
     AggregatedRequest,
@@ -44,6 +44,7 @@ from elucis.db.models import (
     ThemeMembership,
 )
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
+from elucis.modules.analysis.classify import reused_count
 from elucis.workers.runtime import JobContext
 
 logger = logging.getLogger(__name__)
@@ -116,6 +117,15 @@ def read(ctx: JobContext, run_id: uuid.UUID) -> dict[str, Any]:
     return dict(stages or {})
 
 
+def _source(db: Session, ws: uuid.UUID, run_id: uuid.UUID) -> uuid.UUID | None:
+    """The run an incremental run reused labels and asks from (IMP-86), if any."""
+    config = db.execute(
+        select(AnalysisRun.config).where(AnalysisRun.workspace_id == ws, AnalysisRun.id == run_id)
+    ).scalar_one_or_none()
+    source = (config or {}).get("reuse_from")
+    return uuid.UUID(source) if source else None
+
+
 def counts(db: Session, ws: uuid.UUID, run_id: uuid.UUID, name: str) -> dict[str, int]:
     """What a finished stage stored, measured from the database (the screen's own counts come
     from its result, see the orchestrator)."""
@@ -162,11 +172,15 @@ def counts(db: Session, ws: uuid.UUID, run_id: uuid.UUID, name: str) -> dict[str
                 rc.workspace_id == ws, rc.analysis_run_id == run_id, rc.method == "classifier"
             )
         )
-        return {
+        found = {
             "labelled": int(by_status.get("classified", 0)),
             "by_classifier": by_classifier,
             "unlabelled": int(by_status.get("unclassified", 0)),
         }
+        source = _source(db, ws, run_id)
+        if source is not None:  # IMP-86: labels copied from the source run
+            found["reused"] = reused_count(db, ws, run_id, source)
+        return found
     if name in {"cluster", "stats", "name"}:
         themes = n(
             select(func.count()).where(Theme.workspace_id == ws, Theme.first_run_id == run_id)
@@ -188,5 +202,24 @@ def counts(db: Session, ws: uuid.UUID, run_id: uuid.UUID, name: str) -> dict[str
                 RequestMembership.workspace_id == ws, RequestMembership.analysis_run_id == run_id
             )
         )
-        return {"request_groups": groups, "requests": records}
+        found = {"request_groups": groups, "requests": records}
+        source = _source(db, ws, run_id)
+        if source is not None:
+            prior = aliased(RequestMembership)
+            rm = RequestMembership
+            found["reused"] = n(
+                select(func.count())
+                .select_from(rm)
+                .join(
+                    prior,
+                    and_(prior.workspace_id == rm.workspace_id, prior.record_id == rm.record_id),
+                )
+                .where(
+                    rm.workspace_id == ws,
+                    rm.analysis_run_id == run_id,
+                    prior.analysis_run_id == source,
+                    prior.low_confidence.is_(False),
+                )
+            )
+        return found
     return {}

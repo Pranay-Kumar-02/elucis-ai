@@ -102,6 +102,7 @@ flowchart LR
 | | Insights, Requests and Priorities for one import, linked from each import's report | ✅ Available |
 | | Members: roles, deactivation, invitation links and a permission matrix enforced on every API route | ✅ Available |
 | | Observability for Owners: health, queue, runs and stage times, errors, model latency, workspace logs by request ID, record lineage | ✅ Available |
+| | Incremental analysis: only new records go to the model, with a full re-analysis on demand ([results](docs/evaluation/INCREMENTAL.md)) | ✅ Available |
 | | Fast classifier before the model (calibrated on embeddings; off by default, [IMP-55](docs/architecture/FOUNDATION_NOTES.md)) | ✅ Available (opt-in) |
 | Insights | Dashboard: stats, filters by date and source, ranked themes and requests | ✅ Available |
 | | Themes and Requests pages: search, sort, linked records, and each item's rank, PRDs and roadmap lane | ✅ Available |

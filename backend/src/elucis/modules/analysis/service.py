@@ -19,7 +19,7 @@ from elucis.core.errors import (
 )
 from elucis.db.models import AnalysisRun, FeedbackRecord, Job, RecordClassification, Workspace
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
-from elucis.modules.analysis.config import config_hash, run_config
+from elucis.modules.analysis.config import config_hash, labels_key, run_config
 from elucis.modules.analysis.progress import remaining_seconds
 from elucis.modules.analysis.schemas import AnalysisStatusOut, RunOut, StageOut
 from elucis.modules.analysis.stages import ORDER
@@ -51,8 +51,32 @@ def _analysable(db: Session, ws: uuid.UUID) -> Any:
     )
 
 
+def _reusable(
+    db: Session, ws: uuid.UUID, previous: uuid.UUID | None, config: dict[str, Any]
+) -> bool:
+    """The current run's labels and asks can be reused when it succeeded with the same
+    models, fast classifier, backup and prompt versions (IMP-86)."""
+    if previous is None:
+        return False
+    row = db.execute(
+        select(AnalysisRun.status, AnalysisRun.config).where(
+            AnalysisRun.workspace_id == ws, AnalysisRun.id == previous
+        )
+    ).one_or_none()
+    return (
+        row is not None
+        and row.status == "succeeded"
+        and (row.config or {}).get("labels_key") == config["labels_key"]
+    )
+
+
 def start_run(
-    db: Session, settings: Settings, ctx: WorkspaceContext, idempotency_key: str | None
+    db: Session,
+    settings: Settings,
+    ctx: WorkspaceContext,
+    idempotency_key: str | None,
+    *,
+    mode: str = "full",
 ) -> JobRef:
     key = None
     if idempotency_key is not None:
@@ -93,6 +117,13 @@ def start_run(
         )
     ).one()
     config = run_config(settings, backup=bool(backup))
+    config["labels_key"] = labels_key(config)
+    config["mode"] = mode
+    config["reuse_from"] = (
+        str(previous)
+        if mode == "incremental" and _reusable(db, ctx.workspace_id, previous, config)
+        else None
+    )
     run_id = uuid.uuid4()
     job_id = enqueue_job(
         db,
