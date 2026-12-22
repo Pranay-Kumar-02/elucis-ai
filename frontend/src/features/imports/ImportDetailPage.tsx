@@ -33,6 +33,7 @@ import {
 } from "@/features/imports/labels";
 import { isFinal, useImport, useImportErrors } from "@/features/imports/queries";
 import { importStages } from "@/features/imports/stages";
+import { useImportScopes } from "@/features/insights/queries";
 import { issueLabels } from "@/features/sources/fields";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { NoWorkspace } from "@/features/workspaces/NoWorkspace";
@@ -357,6 +358,44 @@ function RowErrors({ ws, id, report }: { ws: string; id: string; report: ImportR
   );
 }
 
+/** Where this import's records stand in the latest analysis, with links to its views (IMP-83). */
+function InAnalysis({ ws, id }: { ws: string; id: string }) {
+  const scopes = useImportScopes(ws);
+  if (scopes.isPending) return <Skeleton className="h-24 w-full" aria-label="Loading analysis" />;
+  if (scopes.isError) return null;
+  const records = scopes.data.find((s) => s.id === id)?.records ?? 0;
+  const views = [
+    { to: "/insights", label: "Insights" },
+    { to: "/requests", label: "Requests" },
+    { to: "/priorities", label: "Priorities" },
+  ];
+  return (
+    <Panel aria-labelledby="in-analysis-heading">
+      <PanelHeader
+        id="in-analysis-heading"
+        title="In the analysis"
+        description={
+          records > 0
+            ? `${records.toLocaleString()} record${records === 1 ? "" : "s"} of this import are in the latest analysis. Open a view limited to them.`
+            : "This import is not in the latest analysis yet. Run the analysis from the dashboard to include it."
+        }
+      />
+      {records > 0 && (
+        <div className="flex flex-wrap gap-2 px-6 py-4">
+          {views.map((v) => (
+            <Button key={v.to} variant="outline" size="sm" asChild>
+              <Link to={`${v.to}?import=${id}`}>
+                {v.label} for this import
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          ))}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 /** Import report and progress (UI-04): status while running, then the reconciliation. */
 export function ImportDetailPage() {
   const { importId } = useParams();
@@ -429,6 +468,7 @@ export function ImportDetailPage() {
           </Alert>
         )}
         {data.report && "received" in data.report && <Reconciliation report={data.report} />}
+        {done && !isMetrics && ws && importId && <InAnalysis ws={ws} id={importId} />}
         {isFinal(data.status) && importStages(data).length > 0 && (
           <Panel aria-labelledby="stages-heading">
             <PanelHeader

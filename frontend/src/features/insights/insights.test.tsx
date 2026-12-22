@@ -599,3 +599,65 @@ describe("feedback and usage on Insights (IMP-74, FR-DSH-08)", () => {
     );
   });
 });
+
+describe("one import's view (IMP-83)", () => {
+  const scopes = [
+    {
+      id: "imp-2",
+      original_filename: "march.csv",
+      source_type: "review",
+      created_at: "2026-12-01T10:00:00Z",
+      records: 6,
+    },
+    {
+      id: "imp-1",
+      original_filename: "reviews.csv",
+      source_type: "review",
+      created_at: "2026-11-01T10:00:00Z",
+      records: 34,
+    },
+  ];
+
+  it("limits every figure to the chosen import and keeps it in the address", async () => {
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/insights/imports`]: () => json(scopes),
+    });
+    await renderSignedIn("/insights");
+    const select = await screen.findByLabelText("Import");
+    expect(
+      within(select).getByRole("option", { name: /march\.csv · .* · 6 records/ }),
+    ).toBeTruthy();
+    await userEvent.selectOptions(select, "imp-2");
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls
+        .map(([u]) => (typeof u === "string" ? u : ""))
+        .filter((u) => u.includes("/insights?"));
+      expect(urls.at(-1)).toContain("import_id=imp-2");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Import")).toHaveValue("");
+    });
+  });
+
+  it("opens on the import a link names (?import=)", async () => {
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/insights/imports`]: () => json(scopes),
+    });
+    await renderSignedIn("/insights?import=imp-1");
+    await waitFor(() => {
+      expect(screen.getByLabelText("Import")).toHaveValue("imp-1");
+    });
+    const urls = fetchMock.mock.calls
+      .map(([u]) => (typeof u === "string" ? u : ""))
+      .filter((u) => u.includes("/insights?"));
+    // The page's own unfiltered check stays; the view itself asks for the import.
+    expect(urls.some((u) => u.includes("import_id=imp-1"))).toBe(true);
+  });
+});

@@ -12,6 +12,7 @@ import type {
   FlaggedOut,
   HealthOut,
   ImportOut,
+  ImportScopeOut,
   InsightsFilters,
   InsightsOut,
   ImportStatus,
@@ -230,13 +231,17 @@ export const api = {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
+  importScopes: (ws: string, signal?: AbortSignal) =>
+    apiRequest<ImportScopeOut[]>(`/workspaces/${ws}/insights/imports`, {
+      ...(signal && { signal }),
+    }),
   themes: (ws: string, signal?: AbortSignal) =>
     apiRequest<Page<ThemeOut>>(`/workspaces/${ws}/themes`, {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
-  requests: (ws: string, signal?: AbortSignal) =>
-    apiRequest<Page<RequestOut>>(`/workspaces/${ws}/requests`, {
+  requests: (ws: string, importId?: string, signal?: AbortSignal) =>
+    apiRequest<Page<RequestOut>>(`/workspaces/${ws}/requests${scoped(importId)}`, {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
@@ -262,8 +267,8 @@ export const api = {
     }),
 
   // ---- priorities (IMP-50)
-  priorities: (ws: string, signal?: AbortSignal) =>
-    apiRequest<PrioritiesOut>(`/workspaces/${ws}/priorities`, {
+  priorities: (ws: string, importId?: string, signal?: AbortSignal) =>
+    apiRequest<PrioritiesOut>(`/workspaces/${ws}/priorities${scoped(importId)}`, {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
@@ -427,11 +432,17 @@ export function reviewQuery(filters: ReviewFilters, offset: number): string {
   return params.toString();
 }
 
+/** The query string that limits a list to one import (IMP-83), or nothing. */
+function scoped(importId: string | undefined): string {
+  return importId ? `?import_id=${encodeURIComponent(importId)}` : "";
+}
+
 export function insightsQuery(filters: InsightsFilters): string {
   const query = new URLSearchParams();
   if (filters.from) query.set("from", filters.from);
   if (filters.to) query.set("to", filters.to);
   if (filters.source_type) query.set("source_type", filters.source_type);
+  if (filters.import_id) query.set("import_id", filters.import_id);
   if (filters.pain_points_only) query.set("pain_points_only", "true");
   return query.toString();
 }

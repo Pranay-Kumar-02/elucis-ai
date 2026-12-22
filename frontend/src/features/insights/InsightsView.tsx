@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDay, formatWhen } from "@/features/imports/labels";
 import { FeedbackUsagePanel } from "@/features/metrics/FeedbackUsagePanel";
 import { percent } from "@/features/insights/format";
+import { ImportScopeSelect } from "@/features/insights/ImportScope";
+import { useImportParam } from "@/features/insights/importParam";
 import { buildHeadline } from "@/features/insights/headline";
 import { OpenRecordContext } from "@/features/insights/openRecord";
 import { useInsights } from "@/features/insights/queries";
@@ -24,17 +26,23 @@ import { cn } from "@/lib/utils";
 const sourceLabel = (v: string) => sourceTypes.find((t) => t.value === v)?.label ?? v;
 
 function FilterBar({
+  ws,
   filters,
   data,
   onChange,
 }: {
+  ws: string;
   filters: InsightsFilters;
   data: InsightsOut | undefined;
   onChange: (next: InsightsFilters) => void;
 }) {
   const id = useId();
   const active = Boolean(
-    filters.from ?? filters.to ?? filters.source_type ?? filters.pain_points_only,
+    filters.from ??
+    filters.to ??
+    filters.source_type ??
+    filters.import_id ??
+    filters.pain_points_only,
   );
   const set = (patch: InsightsFilters) => {
     const merged = { ...filters, ...patch };
@@ -103,6 +111,13 @@ function FilterBar({
           ))}
         </NativeSelect>
       </div>
+      <ImportScopeSelect
+        ws={ws}
+        value={filters.import_id}
+        onChange={(importId) => {
+          set({ import_id: importId ?? "" });
+        }}
+      />
       <label className="flex items-center gap-2 text-small text-ink-2">
         <input
           type="checkbox"
@@ -226,7 +241,14 @@ function LoadingInsights() {
  * quotes are masked customer text.
  */
 export function InsightsView({ ws, rerunning }: { ws: string; rerunning: boolean }) {
-  const [filters, setFilters] = useState<InsightsFilters>({});
+  const [own, setOwn] = useState<InsightsFilters>({});
+  // The import is kept in the URL (IMP-83) so an import's report page can link to its view.
+  const [importId, setImportId] = useImportParam();
+  const filters: InsightsFilters = importId ? { ...own, import_id: importId } : own;
+  const setFilters = ({ import_id, ...rest }: InsightsFilters) => {
+    setOwn(rest);
+    if (import_id !== importId) setImportId(import_id);
+  };
   const [openRecord, setOpenRecord] = useState<string | null>(null);
   const insights = useInsights(ws, filters);
   const data = insights.data;
@@ -254,7 +276,7 @@ export function InsightsView({ ws, rerunning }: { ws: string; rerunning: boolean
         )}
         {insights.isPending && <LoadingHeadline />}
         {data && <Headline data={data} themes={themes} />}
-        <FilterBar filters={filters} data={data} onChange={setFilters} />
+        <FilterBar ws={ws} filters={filters} data={data} onChange={setFilters} />
         {insights.isPending && <LoadingInsights />}
         {data && (
           <div
@@ -275,7 +297,11 @@ export function InsightsView({ ws, rerunning }: { ws: string; rerunning: boolean
                 <EmptyState
                   compact
                   title="No feedback matches these filters."
-                  description="Widen the dates or choose all sources."
+                  description={
+                    filters.import_id && !filters.from && !filters.to && !filters.source_type
+                      ? "This import has no records in the latest analysis. Run the analysis again to include it."
+                      : "Widen the dates or choose all sources and imports."
+                  }
                 />
               </div>
             ) : themes.length === 0 ? (

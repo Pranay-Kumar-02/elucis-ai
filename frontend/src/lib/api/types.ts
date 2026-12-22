@@ -490,7 +490,19 @@ export interface InsightsFilters {
   from?: string;
   to?: string;
   source_type?: string;
+  /** One import's records only (IMP-83). */
+  import_id?: string;
   pain_points_only?: boolean;
+}
+
+/** A finished feedback import that can scope Insights, Requests and Priorities (IMP-83). */
+export interface ImportScopeOut {
+  id: string;
+  original_filename: string | null;
+  source_type: string;
+  created_at: string;
+  /** Classified records of this import in the current analysis; 0 = not in it yet. */
+  records: number;
 }
 
 export interface InsightsOut {
@@ -613,6 +625,8 @@ export interface ScoringIn {
 export interface PrioritiesOut {
   run_id: string | null;
   run_finished_at: string | null;
+  /** Set when the ranking uses one import's records only (IMP-83). */
+  import_id?: string | null;
   default_effort_weeks: number;
   /** The framework that ranked these items (IMP-72). */
   scoring: ScoringOut;

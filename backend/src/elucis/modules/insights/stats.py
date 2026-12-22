@@ -53,6 +53,7 @@ class Filters:
     date_from: date | None = None
     date_to: date | None = None
     source_type: str | None = None
+    import_job_id: uuid.UUID | None = None  # IMP-83: one import's records only
 
 
 @dataclass(slots=True)
@@ -142,6 +143,8 @@ def _filtered(query: Any, filters: Filters) -> Any:
     fr = FeedbackRecord
     if filters.source_type:
         query = query.where(fr.source_type == filters.source_type)
+    if filters.import_job_id:
+        query = query.where(fr.import_job_id == filters.import_job_id)
     if filters.date_from:
         query = query.where(
             fr.occurred_at >= datetime.combine(filters.date_from, datetime.min.time(), UTC)

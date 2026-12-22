@@ -425,8 +425,14 @@ fixed number of groups, lets the data decide how many requests there are.
 Code: [`elucis/modules/insights/stats.py`](../../backend/src/elucis/modules/insights/stats.py), [`service.py`](../../backend/src/elucis/modules/insights/service.py).
 
 All figures come from **one SQL path** (IMP-35). The analysis job stores an unfiltered
-snapshot, and the API computes filtered figures (by date or source) with the same functions,
-so the two can never disagree. **No model is used to count.**
+snapshot, and the API computes filtered figures (by date, source or import) with the same
+functions, so the two can never disagree. **No model is used to count.**
+
+One import's view (IMP-83) is the same filter with `import_id`: Insights, Requests and
+Priorities then count, quote and rank only that import's records in the current run. Effort
+stays the item's own estimate, and the PRD job, roadmap and Assistant always use the full
+ranking. The import must be a finished feedback import of the session's workspace (404
+otherwise).
 
 | Figure | Rule |
 |---|---|
