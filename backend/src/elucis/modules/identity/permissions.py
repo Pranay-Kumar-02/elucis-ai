@@ -22,6 +22,7 @@ from elucis.modules.identity.context import ROLE_RANK
 # (area, minimum role) -> what members with that role or above may do.
 LABELS: dict[tuple[str, str], str] = {
     ("insights", "viewer"): "See Insights, themes and feature requests",
+    ("search", "viewer"): "Search records, themes, request groups and PRDs",
     ("feedback", "viewer"): "Read feedback records, with personal data masked",
     ("priorities", "viewer"): "See priorities and the scoring framework",
     ("priorities", "editor"): "Estimate effort",
@@ -50,6 +51,7 @@ LABELS: dict[tuple[str, str], str] = {
 }
 AREA_ORDER = (
     "insights",
+    "search",
     "feedback",
     "priorities",
     "documents",

@@ -107,8 +107,10 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - **#129 members and access** merged (PR #141, IMP-84, migration 0020; `elucis_dev` at 0020). QA test accounts created by the invitation check: `invitee.*@example.test` in QA Fresh.
 - **#130 observability** merged (PR #142, IMP-85, no migration). `record_classifications.llm_call_id` is never set, so lineage shows the run's CP-02 model and prompt, not the single call.
 - **#131 incremental analysis** merged (PR #143, IMP-86, no migration): incremental is the default; whole CP-02 batches only (a label depends on its batch neighbours). INCREMENTAL.md: 2.1 vs 6.3 min, agreement with a full run equal to full-vs-full noise. Measurement workspace "Incremental check 2 (Zenodo validation)" under the QA owner.
-- **#132 run comparison** (IMP-87, no migration): branch `feat/ai-run-comparison`. Changes count only above 5 records and 2·√(before+after): request groups regroup between runs.
-- Next in order: #133 global search, #134 deletion and retention; then QA pass and v0.3.0.
+- **#132 run comparison** merged (PR #144, IMP-87, no migration). Changes count only above 5 records and 2·√(before+after): request groups regroup between runs.
+- **#133 global search** (IMP-88, no migration): branch `feat/ui-global-search`. Model-free; masked text only; F-06 measured (43 ms at 10,000 records), no SECURITY DEFINER needed.
+- Next in order: #134 deletion and retention; then QA pass and v0.3.0.
+- After the batch (owner, 22 Dec): issue for the sign-in and workspaces frontend tests that time out under load; fix the cause (not the timeout) and prove it with 5 frontend suite runs under 90-verify load, 0 failures.
 - One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
 - Frontend tests that timed out under load (#146): Vitest ran 23 workers on 24 threads, so a file's first test (which also loads its page) took up to 15 s. `maxWorkers: "50%"` in `vite.config.ts`: 5 runs under 90-verify load, 203 of 203 each, slowest test 10.3 s.
 
@@ -195,7 +197,7 @@ Open findings:
 - F-16 (superseded by IMP-63) an HNSW scan under RLS could return fewer rows than its LIMIT; the `hnsw.iterative_scan` setting is gone with the index.
 - F-17 (resolved by IMP-63) vectors pointing away from all other data could be unreachable in the shared HNSW graph (a search returned 0 of 5; no scan setting helped).
 - F-18 (resolved, PR #11) the unpinned CI image `pgvector/pgvector:pg18` moved to pgvector 1.0.0 and failed every build; CI uses `0.8.7-pg18`. Rule: pin every container image to an exact tag.
-- Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
+- Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine). F-06 measured 22 Dec: 43 ms at 10,000 records, no change needed.
 
 Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07 and CP-10 and their screens (CP-08 summaries built in IMP-76, without editing or approval); roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Module 3 is merged (#47, #48).
 
@@ -208,7 +210,7 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
 4. Language detection (deferred); roadmap dependencies (API-71) if wanted.
 
-Decided follow-ups: when building SVC-14, measure keyword-search latency on realistic volume; if it misses the NFR target, add a SECURITY DEFINER search function with leak tests (F-06). Before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
+Decided follow-ups: before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
 
 ## Housekeeping
 
