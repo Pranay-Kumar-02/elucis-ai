@@ -461,6 +461,25 @@ Evidence quotes for a theme show its cited records first, then the records neare
 centroid. Request evidence is the most recent records, read for every group in one window
 query.
 
+**What changed since the last run (IMP-87).** `GET /insights/changes` compares the current run
+with the run it replaced (or any two runs).
+
+- Themes and request groups are rebuilt by every run, so they are paired by shared records:
+  - first the carry-over pairs (Jaccard ≥ 0.5, IMP-54);
+  - then, among what is left, the pairs where the new group holds at least half of the old
+    group's records.
+- Unpaired groups are new or gone.
+- Counts come from the same statistics path as Insights.
+- A change counts only when it is at least 5 records and at least `2·√(before + after)`, about
+  two standard deviations of a difference of counts. A paired group is growing or shrinking only
+  when it also changed by 1.2 times.
+- The rule is set by measurement. Two full runs of the same 1,587 records:
+  - moved small request groups by 2-4 records and made or lost groups of up to 4;
+  - with the rule, 1 of 334 request groups and 0 of 3 themes are reported as changed;
+  - adding 395 records reports the new theme (9 records) and a new request group (6).
+- The Dashboard lists the changes ("Since the last analysis") and counts the smaller ones as
+  run-to-run variation.
+
 ---
 
 ## 10. Workspace isolation and exact vector search
