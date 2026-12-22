@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 
-import { CitationChip } from "@/components/evidence/Chips";
+import { CitationChip, DeletedChip } from "@/components/evidence/Chips";
+import { DeletedQuote } from "@/components/evidence/DeletedQuote";
 import { PullQuote } from "@/components/evidence/PullQuote";
 import { formatDay } from "@/features/imports/labels";
 import { MARKER, sourceNoun } from "@/components/evidence/citations";
@@ -24,14 +25,18 @@ export function Inline({
         const code = /^\[(E\d{1,3})\]$/.exec(part)?.[1];
         if (!code) return <Fragment key={i}>{part}</Fragment>;
         const item = evidence.get(code);
-        return item ? (
+        if (item && (item.deleted || item.record_id === null)) {
+          return <DeletedChip key={i} code={code} className="mx-0.5 px-2 py-0 text-caption" />;
+        }
+        const recordId = item?.record_id;
+        return item && recordId ? (
           <CitationChip
             key={i}
             className="mx-0.5 px-2 py-0 align-baseline text-caption"
             aria-label={`Open evidence ${code}`}
             title={`${code}: “${item.text.length > 280 ? `${item.text.slice(0, 280)}…` : item.text}”`}
             onClick={() => {
-              onOpen(item.record_id);
+              onOpen(recordId);
             }}
           >
             {code}
@@ -87,20 +92,24 @@ export function Statement({
       )}
       {shown && (
         <div className="mt-2 mb-1 space-y-2" role="group" aria-label="Cited quotes">
-          {cited.map((e) => (
-            <PullQuote
-              key={e.code}
-              compact
-              text={e.text}
-              caption={
-                <>
-                  <span className="font-semibold text-ink-2">{e.code}</span> ·{" "}
-                  {sourceNoun[e.source_type] ?? "Customer feedback"}
-                  {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
-                </>
-              }
-            />
-          ))}
+          {cited.map((e) =>
+            e.deleted || e.record_id === null ? (
+              <DeletedQuote key={e.code} label={e.code} />
+            ) : (
+              <PullQuote
+                key={e.code}
+                compact
+                text={e.text}
+                caption={
+                  <>
+                    <span className="font-semibold text-ink-2">{e.code}</span> ·{" "}
+                    {sourceNoun[e.source_type] ?? "Customer feedback"}
+                    {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
+                  </>
+                }
+              />
+            ),
+          )}
         </div>
       )}
     </>

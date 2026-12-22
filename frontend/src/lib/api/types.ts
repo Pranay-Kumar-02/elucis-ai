@@ -340,6 +340,8 @@ export interface ImportOut {
   attempt?: number | null;
   max_attempts?: number | null;
   retry_at?: string | null;
+  /** An Owner asked to remove this import and it is in progress (IMP-89). */
+  removing?: boolean;
 }
 
 export interface StoredRowErrorOut {
@@ -370,6 +372,8 @@ export interface RunReport {
   categories?: Record<string, number>;
   steps: string[];
   error?: string;
+  /** Records deleted since this analysis ran (IMP-89); its grouping is stale. */
+  deleted_records?: number;
 }
 
 /** Model tokens as the model server counted them (IMP-82). */
@@ -694,16 +698,42 @@ export interface DocSection {
 
 export interface DocIssue {
   section: string;
-  kind: "unknown_citation" | "uncited_statement";
+  kind: "unknown_citation" | "uncited_statement" | "deleted_evidence";
   detail: string;
 }
 
 export interface DocEvidence {
   code: string;
-  record_id: string;
+  /** Null once the record was deleted (IMP-89). */
+  record_id: string | null;
   text: string;
   source_type: string;
   occurred_at: string | null;
+  deleted?: boolean;
+}
+
+// ---- deletion (IMP-89)
+export interface DeletionImpactOut {
+  records: number;
+  analysed: number;
+  themes: number;
+  request_groups: number;
+  documents: number;
+  milestones: number;
+  answers: number;
+  human_labels: number;
+  files: number;
+}
+
+export interface ImportImpactOut extends DeletionImpactOut {
+  import_id: string;
+  name: string;
+  metric_observations: number;
+}
+
+export interface RecordDeletedOut {
+  record_id: string;
+  deleted: number;
 }
 
 export interface DocCriterion {
@@ -956,7 +986,8 @@ export interface ChatSessionOut {
 
 export interface ChatCitation {
   code: string;
-  record_id: string;
+  /** Null once the record was deleted (IMP-89). */
+  record_id: string | null;
 }
 
 export interface ChatStatement {
@@ -964,17 +995,21 @@ export interface ChatStatement {
   text: string;
   quote: string | null;
   citations: ChatCitation[];
+  /** A record it cited was deleted since (IMP-89). */
+  evidence_lost?: boolean;
 }
 
 export interface ChatEvidence {
   code: string;
-  record_id: string;
+  /** Null once the record was deleted (IMP-89). */
+  record_id: string | null;
   text: string;
   source_type: string;
   occurred_at: string | null;
   /** The exact phrase a statement quoted from this record, for the highlight. */
   phrase: string | null;
   cited: boolean;
+  deleted?: boolean;
 }
 
 export interface ChatChartItem {

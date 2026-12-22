@@ -5,6 +5,7 @@ import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AnswerCard, Statements } from "@/features/assistant/AnswerCard";
+import { evidenceKey } from "@/features/assistant/format";
 import { useChatFeedback, type LiveAnswer } from "@/features/assistant/queries";
 import type { ChatMessageOut } from "@/lib/api/types";
 
@@ -23,7 +24,7 @@ export function LiveCard({ live, onRetry }: { live: LiveAnswer; onRetry: () => v
   const numbers = new Map<string, number>();
   for (const s of live.statements) {
     for (const c of s.citations)
-      if (!numbers.has(c.record_id)) numbers.set(c.record_id, numbers.size + 1);
+      if (!numbers.has(evidenceKey(c))) numbers.set(evidenceKey(c), numbers.size + 1);
   }
   if (live.error) {
     const hint = errorHint(live.error.code);

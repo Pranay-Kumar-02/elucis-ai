@@ -9,6 +9,7 @@ import {
   mockFetch,
   renderSignedIn,
   requestPath,
+  signedInMe,
   workspaceId,
 } from "@/test/utils";
 
@@ -659,5 +660,65 @@ describe("one import's view (IMP-83)", () => {
       .filter((u) => u.includes("/insights?"));
     // The page's own unfiltered check stays; the view itself asks for the import.
     expect(urls.some((u) => u.includes("import_id=imp-1"))).toBe(true);
+  });
+});
+
+describe("deleting a record from the drawer (IMP-89)", () => {
+  const impact = {
+    records: 1,
+    analysed: 1,
+    themes: 1,
+    request_groups: 0,
+    documents: 0,
+    milestones: 0,
+    answers: 2,
+    human_labels: 1,
+    files: 1,
+  };
+
+  it("shows an Owner the impact, then deletes and closes the drawer", async () => {
+    const recordId = drawerRecordId;
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/feedback/${recordId}`]: (_path, init) =>
+        init?.method === "DELETE" ? json({ record_id: recordId, deleted: 1 }) : json(drawerRecord),
+      [`${WS}/feedback/${recordId}/deletion-impact`]: () => json(impact),
+    });
+    await renderSignedIn("/insights");
+    await userEvent.click(await screen.findByRole("button", { name: "Open record E-7f3c00" }));
+    const drawer = await screen.findByRole("dialog", { name: "Feedback record" });
+    await userEvent.click(
+      await within(drawer).findByRole("button", { name: "Delete this record" }),
+    );
+    expect(await within(drawer).findByText("1 feedback record deleted")).toBeInTheDocument();
+    expect(within(drawer).getByText("1 reviewed label deleted")).toBeInTheDocument();
+    expect(within(drawer).getByText(/Cited in 2 Assistant answers/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/never the deleted text/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    await userEvent.click(within(drawer).getByRole("button", { name: "Delete permanently" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === "DELETE");
+    expect(requestPath(call?.[0] ?? "")).toBe(`${WS}/feedback/${recordId}`);
+  });
+
+  it("offers no delete to a Viewer", async () => {
+    const recordId = drawerRecordId;
+    mockFetch({
+      "/api/v1/auth/me": () =>
+        json({ ...signedInMe, memberships: [{ ...signedInMe.memberships[0], role: "viewer" }] }),
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/feedback/${recordId}`]: () => json(drawerRecord),
+    });
+    await renderSignedIn("/insights");
+    await userEvent.click(await screen.findByRole("button", { name: "Open record E-7f3c00" }));
+    const drawer = await screen.findByRole("dialog", { name: "Feedback record" });
+    expect(await within(drawer).findByText("reviews.csv")).toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: "Delete this record" })).toBeNull();
   });
 });

@@ -243,6 +243,14 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
         </p>
       )}
 
+      {report?.deleted_records ? (
+        <p className="mt-3 text-small text-ink-2" role="note">
+          {report.deleted_records.toLocaleString()}{" "}
+          {report.deleted_records === 1 ? "record" : "records"} deleted since this analysis; run it
+          again to regroup.
+        </p>
+      ) : null}
+
       {report && (
         <details className="group mt-3">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-small font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">

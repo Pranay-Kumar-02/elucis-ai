@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDay } from "@/features/imports/labels";
 import { useOpenRecord } from "@/features/insights/openRecord";
-import { quoteNumbers } from "@/features/assistant/format";
+import { evidenceKey, quoteNumbers } from "@/features/assistant/format";
+import { DeletedChip } from "@/components/evidence/Chips";
+import { DeletedQuote } from "@/components/evidence/DeletedQuote";
 import { WeeklyChart } from "@/features/insights/WeeklyChart";
 import { sourceTypes } from "@/features/sources/fields";
 import type { ChatAnswer, ChatChart, ChatEvidence, ChatLink, ChatStatement } from "@/lib/api/types";
@@ -62,14 +64,24 @@ export function Statements({
         <span key={s.index}>
           {s.text}{" "}
           {s.citations.map((c) => {
-            const n = numbers.get(c.record_id);
+            const n = numbers.get(evidenceKey(c));
+            const recordId = c.record_id;
+            if (recordId === null) {
+              return (
+                <DeletedChip
+                  key={evidenceKey(c)}
+                  code={n ? String(n) : c.code}
+                  className="mr-1 px-2 py-0 text-caption"
+                />
+              );
+            }
             return (
               <CitationChip
-                key={c.record_id}
+                key={recordId}
                 className="mr-1 px-2 py-0 align-baseline text-caption"
                 aria-label={`Open quote ${n ? String(n) : c.code}`}
                 onClick={() => {
-                  openRecord(c.record_id);
+                  openRecord(recordId);
                 }}
               >
                 {n ?? c.code}
@@ -169,34 +181,41 @@ export function Quotes({ evidence, title }: { evidence: ChatEvidence[]; title: s
     <section className="space-y-3">
       <h3 className="text-small font-semibold text-ink-2">{title}</h3>
       <div className="grid gap-3 lg:grid-cols-2">
-        {evidence.map((e, i) => (
-          <PullQuote
-            key={e.record_id}
-            compact
-            clamp
-            text={e.text}
-            highlight={e.phrase}
-            caption={
-              <>
-                {e.cited && <span className="font-medium text-ink-2">Quote {i + 1} · </span>}
-                {sourceLabel(e.source_type)}
-                {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
-              </>
-            }
-            action={
-              <Button
-                variant="ghost"
-                size="sm"
-                className="-mr-2 font-medium text-lagoon"
-                onClick={() => {
-                  openRecord(e.record_id);
-                }}
-              >
-                Open record
-              </Button>
-            }
-          />
-        ))}
+        {evidence.map((e, i) =>
+          e.deleted || e.record_id === null ? (
+            <DeletedQuote
+              key={evidenceKey(e)}
+              label={e.cited ? `Quote ${String(i + 1)}` : e.code}
+            />
+          ) : (
+            <PullQuote
+              key={e.record_id}
+              compact
+              clamp
+              text={e.text}
+              highlight={e.phrase}
+              caption={
+                <>
+                  {e.cited && <span className="font-medium text-ink-2">Quote {i + 1} · </span>}
+                  {sourceLabel(e.source_type)}
+                  {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
+                </>
+              }
+              action={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-mr-2 font-medium text-lagoon"
+                  onClick={() => {
+                    if (e.record_id) openRecord(e.record_id);
+                  }}
+                >
+                  Open record
+                </Button>
+              }
+            />
+          ),
+        )}
       </div>
     </section>
   );
