@@ -465,6 +465,12 @@ Code: [`elucis/db/engine.py`](../../backend/src/elucis/db/engine.py), [`backend/
   the job row.
 - **Roles.** Migrations, the API and the worker connect as separate PostgreSQL roles. Because
   the policy is *forced*, even the table owner sees nothing without the binding.
+- **Member roles (IMP-84).** Every workspace route declares its minimum role (Viewer, Editor,
+  Owner); a lower role gets **403** and the refusal is audited. A deactivated member is treated
+  as a non-member from their next request. The Members page's permission matrix is generated
+  from these route checks, and one test calls every workspace route with each role below its
+  minimum. Invitation links store only a hash of their token, work once, expire after 14 days
+  and need an account with the invited email.
 
 ```mermaid
 sequenceDiagram

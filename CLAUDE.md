@@ -103,8 +103,9 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 **v0.3.0 post-demo brief (owner, 17 Dec):** ten features, each an issue in milestone v0.3.0 (#125 to #134), in the order 1, 2, 6, 3, 4, 5, then 7 to 10: pipeline visibility #125, floating Assistant #126, token usage #127, per-import views #128, members and access #129, observability #130, incremental analysis #131, run comparison #132, global search #133, deletion and retention #134. Then a QA pass (QA_REPORT.md) and release v0.3.0.
 - Owner's standing approval (22 Dec) for this batch: self-merge `needs-owner-review` PRs once CI, 90-verify and evals are green; still ask before deleting data, weakening security or changing an accepted design decision.
 - **Merged:** #125 (PR #135, IMP-80, migration 0019, `elucis_dev` at 0019), #126 (PR #136, IMP-81, floating Assistant, typo tolerance, eval set now 35 with M1-M10), #127 (PR #137, IMP-82 token usage), #138 (PR #139, count phrases with a typo; Assistant eval 35/35 in 3 runs, temperature 0 and seed 42 already set).
-- **#128 per-import view** (IMP-83, no migration): branch `feat/ui-per-import-view`.
-- Next in order: #129 members and access, #130 observability (admin only; reuse IMP-82 totals), #131 incremental analysis, #132 run comparison, #133 global search, #134 deletion and retention; then QA pass and v0.3.0.
+- **#128 per-import view** merged (PR #140, IMP-83, no migration).
+- **#129 members and access** (IMP-84, migration 0020 `workspace_invitations` and membership deactivation; `elucis_dev` at 0020): branch `feat/security-members-access`. QA test accounts created by the invitation check: `invitee.*@example.test` in QA Fresh.
+- Next in order: #130 observability (admin only; reuse IMP-82 totals), #131 incremental analysis, #132 run comparison, #133 global search, #134 deletion and retention; then QA pass and v0.3.0.
 - One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
 
 ## Status (16 Dec 2026)

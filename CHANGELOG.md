@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipeline stages on the Dashboard and the import page: each stage of an import (validate, clean, mask, duplicates, spam filter, store) and of an analysis run (spam filter, embed, classify, group, name, requests, done) with its status, the counts it stored, the time it took, and clear failure and retry states (#125). Migration 0019.
 - The Assistant on every page: a button at the bottom right opens it in a side panel that keeps its conversation across pages and reloads (#126).
 - Model token usage, as counted by the model server: per analysis run and stage in the run details, per PRD and report, and per Assistant answer in "How this answer was built" (#127).
+- Members: deactivate and reactivate access, invitation links for people without an account (single use, 14 days, revocable), and a matrix of what each role can do, read from the server's own checks (#129). Migration 0020.
 - Insights, Requests and Priorities for one import: choose an import (or follow the links on its report page) and every count, quote and rank comes from that import's records in the latest analysis (#128).
 - The Assistant reads misspelt names of themes, request groups, PRDs and metric areas as the names they are close to, and says how it read the question (#126).
 
