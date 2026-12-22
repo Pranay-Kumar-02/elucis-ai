@@ -66,6 +66,9 @@ export const WorkspaceSettingsPage = lazy(() =>
     default: m.WorkspaceSettingsPage,
   })),
 );
+export const InvitePage = lazy(() =>
+  import("@/features/workspaces/InvitePage").then((m) => ({ default: m.InvitePage })),
+);
 export const WorkspacesPage = lazy(() =>
   import("@/features/workspaces/WorkspacesPage").then((m) => ({ default: m.WorkspacesPage })),
 );

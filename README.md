@@ -100,6 +100,7 @@ flowchart LR
 | | Live progress: each stage of an import and an analysis run shows its status, stored counts, time taken, and failure or retry state | ✅ Available |
 | | Model token usage as counted by the model server, per analysis run and stage, per PRD and report, and per Assistant answer | ✅ Available |
 | | Insights, Requests and Priorities for one import, linked from each import's report | ✅ Available |
+| | Members: roles, deactivation, invitation links and a permission matrix enforced on every API route | ✅ Available |
 | | Fast classifier before the model (calibrated on embeddings; off by default, [IMP-55](docs/architecture/FOUNDATION_NOTES.md)) | ✅ Available (opt-in) |
 | Insights | Dashboard: stats, filters by date and source, ranked themes and requests | ✅ Available |
 | | Themes and Requests pages: search, sort, linked records, and each item's rank, PRDs and roadmap lane | ✅ Available |

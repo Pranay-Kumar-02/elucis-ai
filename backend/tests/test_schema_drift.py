@@ -25,7 +25,7 @@ TABLES = Base.metadata.tables
 
 def test_models_define_exactly_the_d07_tables() -> None:
     assert set(TABLES) == d07_table_names()
-    assert len(TABLES) == 56  # 54 in D07, human_labels (IMP-59), roadmap_milestones (IMP-75)
+    assert len(TABLES) == 57  # 54 in D07 + human_labels, roadmap_milestones, workspace_invitations
 
 
 def test_models_match_the_migrated_schema(owner_engine: Engine) -> None:

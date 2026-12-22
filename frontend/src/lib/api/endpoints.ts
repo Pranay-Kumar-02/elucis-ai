@@ -17,7 +17,12 @@ import type {
   InsightsOut,
   ImportStatus,
   JobRef,
+  InvitationCreatedOut,
+  InvitationOut,
+  InvitationPreviewOut,
   MemberOut,
+  MembershipOut,
+  PermissionsOut,
   ConflictsOut,
   MeOut,
   MetricLinkIn,
@@ -146,6 +151,24 @@ export const api = {
     }),
   removeMember: (id: string, userId: string) =>
     apiRequest<null>(`/workspaces/${id}/members/${userId}`, { method: "DELETE" }),
+  setMemberActive: (id: string, userId: string, active: boolean) =>
+    apiRequest<MemberOut>(
+      `/workspaces/${id}/members/${userId}/${active ? "reactivate" : "deactivate"}`,
+      { method: "POST" },
+    ),
+  // ---- invitations and permissions (IMP-84)
+  invitations: (id: string, signal?: AbortSignal) =>
+    apiRequest<InvitationOut[]>(`/workspaces/${id}/invitations`, { ...(signal && { signal }) }),
+  createInvitation: (id: string, body: { email: string; role: Role }) =>
+    apiRequest<InvitationCreatedOut>(`/workspaces/${id}/invitations`, { method: "POST", body }),
+  revokeInvitation: (id: string, invitationId: string) =>
+    apiRequest<null>(`/workspaces/${id}/invitations/${invitationId}`, { method: "DELETE" }),
+  previewInvitation: (token: string) =>
+    apiRequest<InvitationPreviewOut>("/invitations/preview", { method: "POST", body: { token } }),
+  acceptInvitation: (token: string) =>
+    apiRequest<MembershipOut>("/invitations/accept", { method: "POST", body: { token } }),
+  permissions: (id: string, signal?: AbortSignal) =>
+    apiRequest<PermissionsOut>(`/workspaces/${id}/permissions`, { ...(signal && { signal }) }),
 
   // ---- stored files and imports (API-14 to API-18)
   uploadFile: (ws: string, input: SourceInput, sourceType: SourceType) =>

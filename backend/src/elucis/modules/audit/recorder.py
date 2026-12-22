@@ -38,6 +38,7 @@ ALLOWED_DETAIL_KEYS = frozenset(
         "item_id",  # metric_link.created: the linked theme or request group
         "metric_id",  # metric_link.created: the linked metric
         "expected_relation",  # metric_link.created: positive or negative
+        "invitation_id",  # member.added (IMP-84): the invitation the member accepted
     }
 )
 

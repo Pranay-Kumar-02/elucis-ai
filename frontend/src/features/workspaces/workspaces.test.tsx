@@ -296,3 +296,185 @@ describe("workspaces", () => {
     expect(screen.getByText("Only Owners can edit this list.")).toBeVisible();
   });
 });
+
+describe("members and access (IMP-84)", () => {
+  const WS = `/api/v1/workspaces/${workspaceId}`;
+  const arjun = "2d2e8f1a-1b2c-4d5e-8f90-a1b2c3d4e5f6";
+  const permissions = {
+    roles: ["owner", "editor", "viewer"],
+    your_role: "viewer",
+    rows: [
+      { area: "insights", label: "See Insights, themes and feature requests", min_role: "viewer" },
+      { area: "analysis", label: "Run the analysis", min_role: "editor" },
+      { area: "workspaces", label: "Manage members and invitations", min_role: "owner" },
+    ],
+  };
+  const withActive = (active: boolean) => ({
+    ...members,
+    items: [
+      { ...members.items[0], active: true, deactivated_at: null },
+      {
+        ...members.items[1],
+        active,
+        deactivated_at: active ? null : "2026-12-20T10:00:00Z",
+      },
+    ],
+  });
+
+  it("deactivates and reactivates a member, never the signed-in Owner", async () => {
+    let active = true;
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/members`]: () => json(withActive(active)),
+      [`${WS}/invitations`]: () => json([]),
+      [`${WS}/members/${arjun}/deactivate`]: () => {
+        active = false;
+        return json(withActive(false).items[1]);
+      },
+      [`${WS}/members/${arjun}/reactivate`]: () => {
+        active = true;
+        return json(withActive(true).items[1]);
+      },
+    });
+    await renderSignedIn("/settings/members");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Deactivate arjun@example.test" }),
+    );
+    expect(await screen.findByText("Deactivated")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Deactivate Priya/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Reactivate arjun@example.test" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Deactivated")).toBeNull();
+    });
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(posts.map(([u]) => requestPath(u))).toEqual([
+      `${WS}/members/${arjun}/deactivate`,
+      `${WS}/members/${arjun}/reactivate`,
+    ]);
+  });
+
+  it("offers an invitation link when no account has the email, shown once", async () => {
+    let open: unknown[] = [];
+    const invitation = {
+      id: "inv-1",
+      email: "new@example.test",
+      role: "editor",
+      created_at: "2026-12-22T09:00:00Z",
+      expires_at: "2027-01-05T09:00:00Z",
+      expired: false,
+    };
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/members`]: (_path, init) =>
+        init?.method === "POST"
+          ? apiError(404, "not_found", "No registered user has this email.")
+          : json(withActive(true)),
+      [`${WS}/invitations`]: (_path, init) => {
+        if (init?.method === "POST") {
+          open = [invitation];
+          return json({ invitation, token: "tok_abcdefghijklmnopqrstuvwxyz" }, 201);
+        }
+        return json(open);
+      },
+      [`${WS}/invitations/inv-1`]: () => {
+        open = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    await renderSignedIn("/settings/members");
+    await userEvent.type(await screen.findByLabelText("Email"), "new@example.test");
+    await userEvent.selectOptions(screen.getByLabelText("Role"), "editor");
+    await userEvent.click(screen.getByRole("button", { name: "Add member" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create invitation link" }));
+    const link = await screen.findByLabelText("Invitation link");
+    // The token rides in the fragment, never in a path a server logs.
+    expect(link).toHaveTextContent(/\/invite#tok_abcdefghijklmnopqrstuvwxyz$/);
+    const post = fetchMock.mock.calls.find(
+      ([u, init]) => requestPath(u) === `${WS}/invitations` && init?.method === "POST",
+    );
+    expect(jsonBody(post?.[1])).toEqual({ email: "new@example.test", role: "editor" });
+
+    const list = await screen.findByRole("list", { name: "Open invitations" });
+    await userEvent.click(
+      within(list).getByRole("button", { name: "Revoke the invitation for new@example.test" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("list", { name: "Open invitations" })).toBeNull();
+    });
+  });
+
+  it("shows every member the permission matrix with their role marked", async () => {
+    mockFetch({
+      "/api/v1/auth/me": () => json(asRole("viewer")),
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/members`]: () => json(withActive(true)),
+      [`${WS}/permissions`]: () => json(permissions),
+    });
+    await renderSignedIn("/settings/members");
+    const matrix = await screen.findByRole("table", { name: "Permissions by role" });
+    const row = within(matrix).getByRole("row", { name: /Run the analysis/ });
+    const cells = within(row).getAllByRole("cell");
+    expect(cells.map((c) => c.textContent)).toEqual([
+      "Run the analysis",
+      "Allowed",
+      "Allowed",
+      "Not allowed",
+    ]);
+    expect(
+      within(matrix).getByRole("columnheader", { name: /Viewer\s*\(you\)/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Deactivate/ })).toBeNull();
+  });
+});
+
+describe("invitation page (IMP-84)", () => {
+  const preview = {
+    workspace_name: "Checkout app",
+    role: "editor",
+    email: signedInMe.user.email,
+    invited_by: "Priya",
+    expires_at: "2027-01-05T09:00:00Z",
+    email_matches: true,
+  };
+
+  it("joins the workspace with the token from the fragment", async () => {
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      "/api/v1/invitations/preview": () => json(preview),
+      "/api/v1/invitations/accept": () =>
+        json({ workspace_id: workspaceId, workspace_name: "Checkout app", role: "editor" }),
+    });
+    await renderSignedIn("/invite#tok_abcdefghijklmnopqrstuvwxyz");
+    expect(await screen.findByText("Join Checkout app")).toBeInTheDocument();
+    expect(screen.getByText(/Priya invited you as Editor/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Join as Editor" }));
+    await waitFor(() => {
+      const accept = fetchMock.mock.calls.find(
+        ([u]) => requestPath(u) === "/api/v1/invitations/accept",
+      );
+      expect(jsonBody(accept?.[1])).toEqual({ token: "tok_abcdefghijklmnopqrstuvwxyz" });
+    });
+  });
+
+  it("explains an invitation for another email, and a spent link", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      "/api/v1/invitations/preview": () =>
+        json({ ...preview, email: "someone@example.test", email_matches: false }),
+    });
+    const first = await renderSignedIn("/invite#tok_abcdefghijklmnopqrstuvwxyz");
+    expect(
+      await screen.findByText(/This invitation is for someone@example.test/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Join/ })).toBeNull();
+    first.unmount();
+
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      "/api/v1/invitations/preview": () =>
+        apiError(404, "not_found", "This invitation link is not valid."),
+    });
+    await renderSignedIn("/invite#tok_abcdefghijklmnopqrstuvwxyz");
+    expect(await screen.findByText("This invitation cannot be used")).toBeInTheDocument();
+  });
+});

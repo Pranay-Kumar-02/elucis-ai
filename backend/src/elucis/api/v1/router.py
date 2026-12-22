@@ -31,6 +31,7 @@ def build_router(settings: Settings) -> APIRouter:
     router.include_router(health.router)
     router.include_router(identity.auth)
     router.include_router(identity.workspaces)
+    router.include_router(identity.invites)
     router.include_router(imports.router)
     router.include_router(analytics.router)
     router.include_router(analysis.router)
