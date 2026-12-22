@@ -19,6 +19,7 @@ import {
   ThemesPage,
   MetricsPage,
   MembersPage,
+  ObservabilityPage,
   RegisterPage,
   SignInPage,
   SystemStatusPage,
@@ -70,6 +71,11 @@ export const routes: RouteObject[] = [
       { path: "settings/general", element: <WorkspaceSettingsPage />, handle: handle("Settings") },
       { path: "settings/members", element: <MembersPage />, handle: handle("Members") },
       { path: "settings/system", element: <SystemStatusPage />, handle: handle("System status") },
+      {
+        path: "settings/observability",
+        element: <ObservabilityPage />,
+        handle: handle("Observability"),
+      },
       { path: "settings", element: <Navigate to="/settings/general" replace /> },
       // Earlier development paths.
       { path: "system", element: <Navigate to="/settings/system" replace /> },
