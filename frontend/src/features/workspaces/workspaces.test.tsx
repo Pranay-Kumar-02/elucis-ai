@@ -420,7 +420,9 @@ describe("members and access (IMP-84)", () => {
       "Allowed",
       "Not allowed",
     ]);
-    expect(within(matrix).getByRole("columnheader", { name: /Viewer\s*\(you\)/ })).toBeInTheDocument();
+    expect(
+      within(matrix).getByRole("columnheader", { name: /Viewer\s*\(you\)/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Deactivate/ })).toBeNull();
   });
 });
