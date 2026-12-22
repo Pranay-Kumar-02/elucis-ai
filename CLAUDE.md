@@ -112,6 +112,7 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - Next in order: #134 deletion and retention; then QA pass and v0.3.0.
 - After the batch (owner, 22 Dec): issue for the sign-in and workspaces frontend tests that time out under load; fix the cause (not the timeout) and prove it with 5 frontend suite runs under 90-verify load, 0 failures.
 - One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
+- Frontend tests that timed out under load (#146): Vitest ran 23 workers on 24 threads, so a file's first test (which also loads its page) took up to 15 s. `maxWorkers: "50%"` in `vite.config.ts`: 5 runs under 90-verify load, 203 of 203 each, slowest test 10.3 s.
 
 ## Status (16 Dec 2026)
 
