@@ -1284,3 +1284,36 @@ export interface LineageOut {
   theme_source: string | null;
   theme_probability: number | null;
 }
+
+/** What changed between a run and the run it replaced (IMP-87, proposed). */
+export type ChangeStatus = "new" | "growing" | "shrinking" | "steady" | "gone";
+
+export interface RunRefOut {
+  id: string;
+  finished_at: string | null;
+}
+
+export interface ChangeOut {
+  kind: "theme" | "request";
+  status: ChangeStatus;
+  /** The group in the newer run; null when gone. */
+  id: string | null;
+  previous_id: string | null;
+  name: string | null;
+  previous_name: string | null;
+  records: number;
+  previous_records: number;
+  share: number;
+  previous_share: number;
+  /** At least 5 records and two standard deviations; smaller changes are run-to-run variation. */
+  significant: boolean;
+  pain_point: boolean;
+  matched_by: "same" | "contained" | null;
+}
+
+export interface ChangesOut {
+  run: RunRefOut | null;
+  previous: RunRefOut | null;
+  themes: ChangeOut[];
+  requests: ChangeOut[];
+}

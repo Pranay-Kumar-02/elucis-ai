@@ -16,6 +16,7 @@ export const insightsKeys = {
       ? (["insights", ws, "requests", importId] as const)
       : (["insights", ws, "requests"] as const),
   imports: (ws: string) => ["insights", ws, "imports"] as const,
+  changes: (ws: string, runId: string) => ["insights", ws, "changes", runId] as const,
   records: (ws: string, group: Record<string, string>) =>
     ["insights", ws, "records", group] as const,
 };
@@ -89,5 +90,13 @@ export function useRecordDetail(ws: string, id: string | null) {
     queryKey: insightsKeys.record(ws, id ?? "none"),
     queryFn: ({ signal }) => api.recordDetail(ws, id ?? "", signal),
     enabled: Boolean(id),
+  });
+}
+
+/** What changed since the previous run, for the current run (IMP-87). */
+export function useRunChanges(ws: string, runId: string) {
+  return useQuery({
+    queryKey: insightsKeys.changes(ws, runId),
+    queryFn: ({ signal }) => api.runChanges(ws, signal),
   });
 }
