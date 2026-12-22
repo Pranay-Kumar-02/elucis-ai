@@ -76,7 +76,21 @@ Final run, 21 Dec 2026 16:52 UTC, all 35 questions:
 | M9 | messy | any prd for acount recovery | answer | yes | 6.2 s / 7.6 s | found: Account recovery after security breach |
 | M10 | messy | end to end encrption request - how big | answer | yes | 7.2 s / 9.2 s | found: Enable end-to-end encryption: 11 records |
 
-## Results table, Evaluation and injection workspaces (final run, 06 Dec 2026 14:39 UTC)
+## Run-to-run variance (22 Dec 2026)
+
+Every Assistant model call (plan, relevance, answer, fix) already used temperature 0 and seed 42 (`OllamaClient.chat` defaults, no override). The 35 questions were run 3 times in a row in each setting below; results in `tmp/` were compared question by question.
+
+| Setting | Run 1 | Run 2 | Run 3 | Median time (runs 1-3) |
+|---|---|---|---|---|
+| Before #138, `OLLAMA_NUM_PARALLEL=4` | 35 of 35 | 34 of 35 (M8) | 34 of 35 (M8) | 5.9 / 6.5 / 5.7 s |
+| Before #138, `OLLAMA_NUM_PARALLEL=1` | 35 of 35 | 34 of 35 (M8) | 34 of 35 (M8) | 4.8 / 4.8 / 4.9 s |
+| After #138, `OLLAMA_NUM_PARALLEL=4` | 35 of 35 | 35 of 35 | 35 of 35 | 5.7 / 9.0 / 6.6 s |
+
+- **Warm runs are deterministic.** In both settings, runs 2 and 3 gave the same plans and the same answer text for all 35 questions. Only the first run after a restart differed (3 plans and 7 answers at 4 slots; 3 and 3 at 1 slot): the runtime's prompt cache was cold, and a cached prefix is computed slightly differently from a fresh one. One slot narrows this but does not remove it, and it would make analyses about 3 times slower (IMP-49), so the setting stays at 4.
+- **M8 was a real miss, not chance.** The planner copied the typo into a count phrase ("accnt suspended no reason"), which matches no record. #138 corrects typos in count phrases too, and counts the one offered item a corrected phrase clearly names (two or more shared content words, no tie). After it, 35 of 35 in all three runs, citations 100% valid, 0 unverified numbers.
+- **Run 2 after #138 was slower because of the laptop, not the code:** its answer calls generated 27.5 tokens/s against 33-36 in the other runs, with the same plans as run 3.
+
+ (final run, 06 Dec 2026 14:39 UTC)
 
 Generated 06 Dec 2026 14:39 UTC by `scripts/evaluate_assistant.py` against http://127.0.0.1:8000/api/v1, chat model `qwen3:4b`.
 
