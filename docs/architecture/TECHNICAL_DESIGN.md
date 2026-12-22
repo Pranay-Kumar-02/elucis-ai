@@ -551,6 +551,23 @@ so it also works while the model server is down.
   Evaluation and on a 10,000-record workspace.
 - **Logging.** The access log keeps the path only, so search words are never logged.
 
+**Deleting records and imports (IMP-89).** Only an Owner can delete, and every deletion is
+permanent. The audit log keeps who deleted what (an ID) and when, never the deleted text.
+
+- **Impact first.** The confirmation reads the impact from the server: records, the themes
+  and request groups that lose records, the PRDs, reports, milestones and Assistant answers
+  that cite them, reviewed labels and the uploaded file. Removing an import also requires
+  typing its name.
+- **One record** is deleted in one transaction; **an import** is removed by a `delete_import`
+  job in batches of 500, restartable from its checkpoint. Neither runs while an analysis does.
+- **No orphans.** Everything derived from a record goes with it (embedding, labels, reviewed
+  labels, memberships, review items, lineage links, duplicate links, customers left with no
+  records, the stored upload). Copies of its text are removed: PRDs, reports, milestones and
+  answers keep the citation marked "Record deleted" without text or ID, and the statements
+  that cited it are flagged. A test scans every column of every table afterwards.
+- **Stale analysis.** Theme figures are recomputed at once; the Dashboard says how many
+  records were deleted since the analysis and suggests running it again to regroup.
+
 ---
 
 ## 11. The job queue and the worker
