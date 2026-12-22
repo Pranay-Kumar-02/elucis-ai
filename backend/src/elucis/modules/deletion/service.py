@@ -1,0 +1,695 @@
+"""Deleting feedback an Owner no longer wants kept (IMP-89, FR-ING-12, API-19).
+
+An Owner removes one record, or an import with all its records, after seeing what it affects.
+Nothing is deleted automatically. A deletion:
+
+* deletes the record and what exists only because of it: its embedding, model and human labels,
+  theme and request memberships, overrides and review items;
+* removes its text and ID from every place they were copied. Evidence packs of PRDs, reports
+  and milestones (every version) and Assistant answers keep the citation's marker (E3),
+  marked ``deleted``, with no text and no record ID; theme citations and cited phrases drop
+  it; tool-call logs forget its ID.
+  Documents and answers stay, and the statements that cited it are flagged as having lost
+  evidence (read time for documents, ``evidence_lost`` on stored answers);
+* refreshes the stored theme figures of each run the record was in, and adds the deletion to
+  that run's ``report.deleted_records`` so the dashboard can say the grouping is stale.
+
+Score inputs are immutable history (no UPDATE grant) and keep bare record IDs, never text.
+Audit entries keep counts only.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import bindparam, delete, func, select, text
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.orm import Session
+
+from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedError
+from elucis.db.models import (
+    AnalysisRun,
+    FeedbackRecord,
+    ImportJob,
+    Job,
+    MetricObservation,
+    SourceFile,
+    ThemeRunStats,
+    Workspace,
+)
+from elucis.modules.audit.recorder import record
+from elucis.modules.deletion.schemas import (
+    DeletionImpactOut,
+    ImportImpactOut,
+    RecordDeletedOut,
+    RemoveImportIn,
+)
+from elucis.modules.identity.context import WorkspaceContext
+from elucis.modules.identity.repository import enqueue_job
+from elucis.modules.identity.schemas import JobRef
+from elucis.modules.insights.stats import theme_stats
+
+IDS = bindparam("ids", type_=ARRAY(UUID(as_uuid=True)))
+
+
+@dataclass
+class Deleted:
+    records: int = 0
+    files: list[str] = field(default_factory=list)  # stored uploads to remove after the commit
+
+
+BUSY_RUN = ("queued", "running")
+
+
+def _sql(db: Session, sql: str, ws: uuid.UUID, ids: list[uuid.UUID]) -> Any:
+    return db.execute(text(sql).bindparams(IDS), {"ws": ws, "ids": ids})
+
+
+def _count(db: Session, sql: str, ws: uuid.UUID, ids: list[uuid.UUID]) -> int:
+    return int(_sql(db, sql, ws, ids).scalar_one())
+
+
+# ---------------------------------------------------------------- guards
+def refuse_while_busy(db: Session, ws: uuid.UUID) -> None:
+    """A running analysis reads the records; deleting under it would fail its writes."""
+    busy = db.execute(
+        select(AnalysisRun.id)
+        .where(AnalysisRun.workspace_id == ws, AnalysisRun.status.in_(BUSY_RUN))
+        .limit(1)
+    ).scalar_one_or_none()
+    if busy is not None:
+        raise ConflictError(
+            "An analysis is running. Delete feedback after it finishes.",
+            code="analysis_running",
+        )
+
+
+def refuse_evaluation(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> None:
+    sql = (
+        "SELECT (SELECT count(*) FROM evaluation_items WHERE workspace_id = :ws"
+        " AND record_id = ANY(:ids)) + (SELECT count(*) FROM evaluation_datasets d"
+        " JOIN import_jobs i ON i.workspace_id = d.workspace_id AND i.source_file_id ="
+        " d.source_file_id JOIN feedback_records r ON r.workspace_id = i.workspace_id"
+        " AND r.import_job_id = i.id WHERE d.workspace_id = :ws AND r.id = ANY(:ids))"
+    )
+    if _count(db, sql, ws, ids):
+        raise ConflictError(
+            "Some of these records belong to an evaluation dataset and can't be deleted.",
+            code="evaluation_records",
+        )
+
+
+# ---------------------------------------------------------------- impact
+def _cited_in(table: str, column: str, key: str, owner: str = "t.id", join: str = "") -> str:
+    return (
+        f"SELECT count(DISTINCT {owner}) FROM {table} t {join}"  # noqa: S608 - constant SQL pieces, values are bound
+        " WHERE t.workspace_id = :ws AND EXISTS ("
+        f" SELECT 1 FROM jsonb_array_elements(COALESCE(t.{column}->'{key}', '[]'::jsonb)) e"
+        " WHERE (e->>'record_id')::uuid = ANY(:ids))"
+    )
+
+
+def impact(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> DeletionImpactOut:
+    """What deleting these records changes, read before anything is deleted (FR-ING-12)."""
+    run_id = db.execute(
+        select(Workspace.current_analysis_run_id).where(Workspace.id == ws)
+    ).scalar_one_or_none()
+    in_run = {"ws": ws, "ids": ids, "run": run_id}
+
+    def current(sql: str) -> int:
+        if run_id is None:
+            return 0
+        return int(db.execute(text(sql).bindparams(IDS), in_run).scalar_one())
+
+    return DeletionImpactOut(
+        records=len(ids),
+        analysed=current(
+            "SELECT count(*) FROM record_classifications WHERE workspace_id = :ws"
+            " AND analysis_run_id = :run AND record_id = ANY(:ids) AND status = 'classified'"
+        ),
+        themes=current(
+            "SELECT count(DISTINCT theme_id) FROM theme_memberships WHERE workspace_id = :ws"
+            " AND analysis_run_id = :run AND record_id = ANY(:ids)"
+        ),
+        request_groups=current(
+            "SELECT count(DISTINCT request_id) FROM request_memberships WHERE workspace_id = :ws"
+            " AND analysis_run_id = :run AND record_id = ANY(:ids)"
+        ),
+        documents=_count(
+            db,
+            _cited_in("document_versions", "evidence_pack", "items", owner="t.document_id"),
+            ws,
+            ids,
+        ),
+        milestones=_count(db, _cited_in("roadmap_milestones", "evidence_pack", "items"), ws, ids),
+        answers=_count(db, _cited_in("chat_messages", "answer", "evidence"), ws, ids),
+        files=_count(
+            db,
+            "SELECT count(DISTINCT i.source_file_id) FROM feedback_records r"
+            " JOIN import_jobs i ON i.workspace_id = r.workspace_id AND i.id = r.import_job_id"
+            " WHERE r.workspace_id = :ws AND r.id = ANY(:ids) AND i.source_file_id IS NOT NULL",
+            ws,
+            ids,
+        ),
+        human_labels=_count(
+            db,
+            "SELECT count(DISTINCT record_id) FROM human_labels"
+            " WHERE workspace_id = :ws AND record_id = ANY(:ids)",
+            ws,
+            ids,
+        ),
+    )
+
+
+# ---------------------------------------------------------------- scrubbing
+def _scrub_items(items: list[dict[str, Any]], gone: set[str]) -> bool:
+    changed = False
+    for item in items:
+        if str(item.get("record_id")) in gone:
+            item.update(text="", deleted=True, record_id=None)
+            if "phrase" in item:
+                item["phrase"] = None
+            changed = True
+    return changed
+
+
+def _scrub_packs(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> None:
+    """Evidence packs keep the citation (code and record ID) and lose the text."""
+    gone = {str(i) for i in ids}
+    for table, key in (("document_versions", "id"), ("roadmap_milestones", "id")):
+        rows = _sql(
+            db,
+            f"SELECT t.{key}, t.evidence_pack FROM {table} t WHERE t.workspace_id = :ws"  # noqa: S608 - constant SQL pieces, values are bound
+            " AND EXISTS (SELECT 1 FROM jsonb_array_elements("
+            "COALESCE(t.evidence_pack->'items', '[]'::jsonb)) e"
+            " WHERE (e->>'record_id')::uuid = ANY(:ids)) FOR UPDATE",
+            ws,
+            ids,
+        ).all()
+        for row_id, stored in rows:
+            pack = dict(stored or {})
+            items = [dict(i) for i in pack.get("items", [])]
+            if _scrub_items(items, gone):
+                pack["items"] = items
+                db.execute(
+                    text(
+                        f"UPDATE {table} SET evidence_pack = CAST(:pack AS jsonb)"  # noqa: S608 - constant SQL pieces, values are bound
+                        f" WHERE workspace_id = :ws AND {key} = :id"
+                    ),
+                    {"pack": _json(pack), "ws": ws, "id": row_id},
+                )
+
+
+def _scrub_answers(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> None:
+    gone = {str(i) for i in ids}
+    rows = _sql(
+        db,
+        "SELECT t.id, t.answer FROM chat_messages t WHERE t.workspace_id = :ws AND EXISTS ("
+        " SELECT 1 FROM jsonb_array_elements(COALESCE(t.answer->'evidence', '[]'::jsonb)) e"
+        " WHERE (e->>'record_id')::uuid = ANY(:ids)) FOR UPDATE",
+        ws,
+        ids,
+    ).all()
+    for message_id, stored in rows:
+        answer = dict(stored)
+        evidence = [dict(e) for e in answer.get("evidence", [])]
+        _scrub_items(evidence, gone)
+        statements = []
+        for raw in answer.get("statements", []):
+            st = dict(raw)
+            citations = [dict(c) for c in st.get("citations", [])]
+            if any(str(c.get("record_id")) in gone for c in citations):
+                for c in citations:
+                    if str(c.get("record_id")) in gone:
+                        c["record_id"] = None
+                st.update(quote=None, evidence_lost=True, citations=citations)
+            statements.append(st)
+        answer.update(evidence=evidence, statements=statements)
+        db.execute(
+            text(
+                "UPDATE chat_messages SET answer = CAST(:answer AS jsonb)"
+                " WHERE workspace_id = :ws AND id = :id"
+            ),
+            {"answer": _json(answer), "ws": ws, "id": message_id},
+        )
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, default=str)
+
+
+# ---------------------------------------------------------------- delete
+_ARRAY_MINUS = "ARRAY(SELECT x FROM unnest({col}) x WHERE x <> ALL(:ids))"
+
+
+def delete_records(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> Deleted:
+    """Delete the records and scrub their copies, in the caller's transaction. Records already
+    gone are skipped, so a retry is harmless. The stored uploads the records came from hold
+    their original text, so they are returned for removal after the commit; the imports and
+    their other records stay. Customers left with no record are deleted."""
+    ids = [
+        r
+        for (r,) in _sql(
+            db,
+            "SELECT id FROM feedback_records WHERE workspace_id = :ws AND id = ANY(:ids)"
+            " FOR UPDATE",
+            ws,
+            ids,
+        ).all()
+    ]
+    if not ids:
+        return Deleted()
+    files = [
+        str(p)
+        for (p,) in _sql(
+            db,
+            "SELECT DISTINCT f.storage_path FROM feedback_records r"
+            " JOIN import_jobs i ON i.workspace_id = r.workspace_id AND i.id = r.import_job_id"
+            " JOIN source_files f ON f.workspace_id = i.workspace_id AND f.id = i.source_file_id"
+            " WHERE r.workspace_id = :ws AND r.id = ANY(:ids)",
+            ws,
+            ids,
+        ).all()
+    ]
+    customers = [
+        c
+        for (c,) in _sql(
+            db,
+            "SELECT DISTINCT customer_id FROM feedback_records"
+            " WHERE workspace_id = :ws AND id = ANY(:ids) AND customer_id IS NOT NULL",
+            ws,
+            ids,
+        ).all()
+    ]
+    runs = [
+        (run, n)
+        for run, n in _sql(
+            db,
+            "SELECT analysis_run_id, count(*) FILTER (WHERE status = 'classified')"
+            " FROM record_classifications WHERE workspace_id = :ws AND record_id = ANY(:ids)"
+            " GROUP BY analysis_run_id",
+            ws,
+            ids,
+        ).all()
+    ]
+    themed = {
+        run
+        for (run,) in _sql(
+            db,
+            "SELECT DISTINCT analysis_run_id FROM theme_memberships"
+            " WHERE workspace_id = :ws AND record_id = ANY(:ids)",
+            ws,
+            ids,
+        ).all()
+    }
+
+    _scrub_packs(db, ws, ids)
+    _scrub_answers(db, ws, ids)
+    for sql in (
+        # copies of the text, and IDs kept next to other data
+        "UPDATE claims SET quote = NULL WHERE workspace_id = :ws AND quote IS NOT NULL AND id IN"
+        " (SELECT claim_id FROM claim_evidence WHERE workspace_id = :ws AND record_id = ANY(:ids))",
+        "DELETE FROM claim_evidence WHERE workspace_id = :ws AND record_id = ANY(:ids)",
+        "UPDATE theme_run_stats SET cited_record_ids = "  # noqa: S608 - constant SQL pieces, values are bound
+        + _ARRAY_MINUS.format(col="cited_record_ids")
+        + ", cited_phrases = cited_phrases - CAST(:ids AS text[])"
+        + " WHERE workspace_id = :ws AND cited_record_ids && :ids",
+        "UPDATE tool_call_records SET evidence_ids = "  # noqa: S608 - constant SQL pieces, values are bound
+        + _ARRAY_MINUS.format(col="evidence_ids")
+        + " WHERE workspace_id = :ws AND evidence_ids && :ids",
+        # references from records that stay
+        "UPDATE record_classifications SET near_duplicate_of = NULL"
+        " WHERE workspace_id = :ws AND near_duplicate_of = ANY(:ids)",
+        "UPDATE feedback_records SET parent_record_id = NULL"
+        " WHERE workspace_id = :ws AND parent_record_id = ANY(:ids)",
+        "UPDATE feedback_records SET duplicate_of = NULL"
+        " WHERE workspace_id = :ws AND duplicate_of = ANY(:ids)",
+        # what exists only because of the record (embeddings and human labels cascade)
+        "DELETE FROM review_items WHERE workspace_id = :ws AND record_id = ANY(:ids)",
+        "DELETE FROM theme_overrides WHERE workspace_id = :ws AND record_id = ANY(:ids)",
+        "DELETE FROM theme_memberships WHERE workspace_id = :ws AND record_id = ANY(:ids)",
+        "DELETE FROM request_memberships WHERE workspace_id = :ws AND record_id = ANY(:ids)",
+        "DELETE FROM record_classifications WHERE workspace_id = :ws AND record_id = ANY(:ids)",
+        "DELETE FROM feedback_records WHERE workspace_id = :ws AND id = ANY(:ids)",
+    ):
+        _sql(db, sql, ws, ids)
+
+    if customers:  # a customer key exists only because of its records
+        _sql(
+            db,
+            "DELETE FROM customers c WHERE c.workspace_id = :ws AND c.id = ANY(:ids)"
+            " AND NOT EXISTS (SELECT 1 FROM feedback_records r"
+            " WHERE r.workspace_id = c.workspace_id AND r.customer_id = c.id)",
+            ws,
+            customers,
+        )
+    _refresh_theme_stats(db, ws, themed)
+    for run, n in runs:
+        if n:
+            db.execute(
+                text(
+                    "UPDATE analysis_runs SET report = jsonb_set(COALESCE(report, '{}'::jsonb),"
+                    " '{deleted_records}', to_jsonb(COALESCE((report->>'deleted_records')::int, 0)"
+                    " + :n)) WHERE workspace_id = :ws AND id = :run"
+                ),
+                {"ws": ws, "run": run, "n": int(n)},
+            )
+    return Deleted(records=len(ids), files=files)
+
+
+def _refresh_theme_stats(db: Session, ws: uuid.UUID, runs: set[uuid.UUID]) -> None:
+    """The stored (unfiltered) theme figures of each affected run, from the same SQL path as
+    the analysis: every theme of the run, since shares depend on the run's total."""
+    for run in runs:
+        fresh = theme_stats(db, ws, run)
+        rows = db.execute(
+            select(ThemeRunStats).where(
+                ThemeRunStats.workspace_id == ws, ThemeRunStats.analysis_run_id == run
+            )
+        ).scalars()
+        for row in rows:
+            s = fresh.get(row.theme_id)
+            if s is None:  # its last record went: an empty theme
+                row.record_count = row.known_customers = row.unknown_identity_records = 0
+                row.share = row.identity_coverage = 0.0
+                row.weekly = []
+                continue
+            row.record_count = s.record_count
+            row.known_customers = s.known_customers
+            row.unknown_identity_records = s.unknown_identity_records
+            row.identity_coverage = s.identity_coverage
+            row.share = s.share
+            row.sentiment = s.sentiment
+            row.weekly = s.weekly
+            row.trend = s.trend
+            row.top_customer_share = s.top_customer_share
+            row.vocal_flag = s.vocal_flag
+    db.flush()
+
+
+# ---------------------------------------------------------------- one record (synchronous)
+def record_impact(db: Session, ctx: WorkspaceContext, record_id: uuid.UUID) -> DeletionImpactOut:
+    _record_or_404(db, ctx.workspace_id, record_id)
+    return impact(db, ctx.workspace_id, [record_id])
+
+
+def delete_record(
+    db: Session, ctx: WorkspaceContext, record_id: uuid.UUID
+) -> tuple[RecordDeletedOut, list[str]]:
+    ws = ctx.workspace_id
+    _record_or_404(db, ws, record_id)
+    refuse_while_busy(db, ws)
+    refuse_removal_pending(db, ws)
+    refuse_evaluation(db, ws, [record_id])
+    result = delete_records(db, ws, [record_id])
+    record(
+        db,
+        action="feedback.deleted",
+        workspace_id=ws,
+        actor_user_id=ctx.principal.user_id,
+        target_type="feedback_record",
+        target_id=record_id,
+        details={"removed": result.records},
+        ip=ctx.principal.ip,
+    )
+    return RecordDeletedOut(record_id=record_id, deleted=result.records), result.files
+
+
+def _record_or_404(db: Session, ws: uuid.UUID, record_id: uuid.UUID) -> None:
+    found = db.execute(
+        select(FeedbackRecord.id).where(
+            FeedbackRecord.workspace_id == ws, FeedbackRecord.id == record_id
+        )
+    ).scalar_one_or_none()
+    if found is None:
+        raise NotFoundError("The record was not found. It may have been deleted.")
+
+
+# ---------------------------------------------------------------- an import (worker job)
+JOB_TYPE = "delete_import"
+PENDING = ("queued", "running", "retry_wait")
+BATCH = 500
+
+
+def refuse_removal_pending(db: Session, ws: uuid.UUID) -> None:
+    """Shared with the analysis start: neither runs while an import is being removed."""
+    pending = db.execute(
+        select(Job.id)
+        .where(Job.workspace_id == ws, Job.job_type == JOB_TYPE, Job.status.in_(PENDING))
+        .limit(1)
+    ).scalar_one_or_none()
+    if pending is not None:
+        raise ConflictError(
+            "An import is being removed. Try again when it finishes.", code="removal_running"
+        )
+
+
+def _import_or_404(db: Session, ws: uuid.UUID, import_id: uuid.UUID) -> ImportJob:
+    job = db.execute(
+        select(ImportJob).where(ImportJob.workspace_id == ws, ImportJob.id == import_id)
+    ).scalar_one_or_none()
+    if job is None:
+        raise NotFoundError("The import was not found. It may have been removed.")
+    return job
+
+
+def _import_records(db: Session, ws: uuid.UUID, import_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(
+        db.execute(
+            select(FeedbackRecord.id).where(
+                FeedbackRecord.workspace_id == ws, FeedbackRecord.import_job_id == import_id
+            )
+        ).scalars()
+    )
+
+
+def _file_shared(db: Session, ws: uuid.UUID, job: ImportJob) -> bool:
+    """Another import of the same upload still refers to its row (the file itself goes)."""
+    if job.source_file_id is None:
+        return False
+    return bool(
+        db.execute(
+            select(ImportJob.id)
+            .where(
+                ImportJob.workspace_id == ws,
+                ImportJob.source_file_id == job.source_file_id,
+                ImportJob.id != job.id,
+            )
+            .limit(1)
+        ).scalar_one_or_none()
+    )
+
+
+def _file_in_evaluation(db: Session, ws: uuid.UUID, job: ImportJob) -> bool:
+    if job.source_file_id is None:
+        return False
+    used = db.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM evaluation_datasets"
+            " WHERE workspace_id = :ws AND source_file_id = :f)"
+        ),
+        {"ws": ws, "f": job.source_file_id},
+    ).scalar_one()
+    return bool(used)
+
+
+def import_impact(db: Session, ctx: WorkspaceContext, import_id: uuid.UUID) -> ImportImpactOut:
+    ws = ctx.workspace_id
+    job = _import_or_404(db, ws, import_id)
+    base = impact(db, ws, _import_records(db, ws, import_id))
+    observations = db.execute(
+        select(func.count())
+        .select_from(MetricObservation)
+        .where(MetricObservation.workspace_id == ws, MetricObservation.import_job_id == import_id)
+    ).scalar_one()
+    return ImportImpactOut(
+        **{**base.model_dump(), "files": 1 if job.source_file_id else 0},
+        import_id=import_id,
+        name=import_name(db, ws, job),
+        metric_observations=int(observations),
+    )
+
+
+def import_name(db: Session, ws: uuid.UUID, job: ImportJob) -> str:
+    """The name the import page shows, which the Owner types to confirm removal."""
+    name = None
+    if job.source_file_id is not None:
+        name = db.execute(
+            select(SourceFile.original_filename).where(
+                SourceFile.workspace_id == ws, SourceFile.id == job.source_file_id
+            )
+        ).scalar_one_or_none()
+    return name or "Import"
+
+
+def request_import_removal(
+    db: Session,
+    ctx: WorkspaceContext,
+    import_id: uuid.UUID,
+    data: RemoveImportIn,
+    idempotency_key: str | None,
+) -> JobRef:
+    """Queue ``delete_import`` (API-19). The worker deletes the records in batches, then the
+    import, its metric values and its file, and writes ``import.removed``."""
+    ws = ctx.workspace_id
+    job = _import_or_404(db, ws, import_id)
+    if job.status in ("queued", "processing"):
+        raise ConflictError(
+            "This import is still running. Remove it after it finishes.", code="import_running"
+        )
+    if data.confirm_name != import_name(db, ws, job):
+        raise ValidationFailedError(
+            "Type the import's name exactly to confirm removal.",
+            details=[{"field": "confirm_name", "issue": "mismatch"}],
+        )
+    refuse_while_busy(db, ws)
+    refuse_evaluation(db, ws, _import_records(db, ws, import_id))
+    if _file_in_evaluation(db, ws, job):
+        raise ConflictError(
+            "This upload is an evaluation dataset and can't be removed.",
+            code="evaluation_records",
+        )
+    if idempotency_key is not None:
+        try:
+            idempotency_key = str(uuid.UUID(idempotency_key))
+        except ValueError as exc:
+            raise ValidationFailedError(
+                details=[{"field": "Idempotency-Key", "issue": "must be a UUID"}]
+            ) from exc
+    pending = db.execute(
+        select(Job.id).where(
+            Job.workspace_id == ws,
+            Job.job_type == JOB_TYPE,
+            Job.status.in_(PENDING),
+            Job.payload["import_id"].astext == str(import_id),
+        )
+    ).scalar_one_or_none()
+    if pending is not None:  # asked twice: the same removal
+        return JobRef(job_id=pending, resource_id=import_id)
+    refuse_removal_pending(db, ws)
+    job_id = enqueue_job(
+        db,
+        workspace_id=ws,
+        job_type=JOB_TYPE,
+        payload={"import_id": str(import_id), "requested_by": str(ctx.principal.user_id)},
+        created_by=ctx.principal.user_id,
+        idempotency_key=idempotency_key,
+    )
+    record(
+        db,
+        action="import.removal_requested",
+        workspace_id=ws,
+        actor_user_id=ctx.principal.user_id,
+        target_type="import",
+        target_id=import_id,
+        details={"job_id": str(job_id)},
+        ip=ctx.principal.ip,
+    )
+    return JobRef(job_id=job_id, resource_id=import_id)
+
+
+def remove_import_step(db: Session, ws: uuid.UUID, import_id: uuid.UUID) -> Deleted:
+    """One batch of the import's records (none deleted when none are left)."""
+    ids = list(
+        db.execute(
+            select(FeedbackRecord.id)
+            .where(FeedbackRecord.workspace_id == ws, FeedbackRecord.import_job_id == import_id)
+            .order_by(FeedbackRecord.id)
+            .limit(BATCH)
+        ).scalars()
+    )
+    return delete_records(db, ws, ids) if ids else Deleted()
+
+
+def finish_import_removal(
+    db: Session, ws: uuid.UUID, import_id: uuid.UUID, requested_by: uuid.UUID, removed: int
+) -> str | None:
+    """Delete the import itself, its metric values and its upload's row (unless another import
+    of the same upload refers to it); returns the stored file to remove after the commit."""
+    job = db.execute(
+        select(ImportJob).where(ImportJob.workspace_id == ws, ImportJob.id == import_id)
+    ).scalar_one_or_none()
+    if job is None:
+        return None
+    file_id = job.source_file_id
+    shared = _file_shared(db, ws, job)
+    path = (
+        db.execute(
+            select(SourceFile.storage_path).where(
+                SourceFile.workspace_id == ws, SourceFile.id == file_id
+            )
+        ).scalar_one_or_none()
+        if file_id is not None
+        else None
+    )
+    metrics = list(
+        db.execute(
+            select(MetricObservation.metric_id)
+            .where(
+                MetricObservation.workspace_id == ws, MetricObservation.import_job_id == import_id
+            )
+            .distinct()
+        ).scalars()
+    )
+    db.execute(
+        delete(MetricObservation).where(
+            MetricObservation.workspace_id == ws, MetricObservation.import_job_id == import_id
+        )
+    )
+    if metrics:  # a metric with no values left: its links go, and the metric unless a scoring
+        # configuration (kept as history) names it
+        params = {"ws": ws, "ids": metrics}
+        empty = "NOT EXISTS (SELECT 1 FROM metric_observations o WHERE o.workspace_id ="
+        db.execute(
+            text(
+                "DELETE FROM theme_metric_links l WHERE l.workspace_id = :ws"  # noqa: S608 - constant SQL pieces, values are bound
+                f" AND l.metric_id = ANY(:ids) AND {empty} l.workspace_id"
+                " AND o.metric_id = l.metric_id)"
+            ).bindparams(IDS),
+            params,
+        )
+        db.execute(
+            text(
+                "DELETE FROM metric_definitions m WHERE m.workspace_id = :ws AND m.id = ANY(:ids)"  # noqa: S608 - constant SQL pieces, values are bound
+                f" AND {empty} m.workspace_id AND o.metric_id = m.id)"
+                " AND NOT EXISTS (SELECT 1 FROM scoring_configs s WHERE s.workspace_id ="
+                " m.workspace_id AND s.usage_reach_metric_id = m.id)"
+            ).bindparams(IDS),
+            params,
+        )
+    db.execute(delete(ImportJob).where(ImportJob.workspace_id == ws, ImportJob.id == import_id))
+    # The import's own ingest job is gone with it, and the removal job forgets the import's ID
+    # once done: only the audit log names it (IMP-89).
+    db.execute(
+        text(
+            "DELETE FROM jobs j WHERE j.workspace_id = :ws AND j.job_type = 'ingest'"
+            " AND j.payload->>'import_job_id' = :id AND NOT EXISTS (SELECT 1 FROM"
+            " llm_call_records l WHERE l.workspace_id = j.workspace_id AND l.job_id = j.id)"
+        ),
+        {"ws": ws, "id": str(import_id)},
+    )
+    db.execute(
+        text(
+            "UPDATE jobs SET payload = (payload - 'import_id')"
+            " || jsonb_build_object('removed', CAST(:n AS integer))"
+            " WHERE workspace_id = :ws AND job_type = :type AND payload->>'import_id' = :id"
+        ),
+        {"ws": ws, "type": JOB_TYPE, "id": str(import_id), "n": removed},
+    )
+    if file_id is not None and not shared:
+        db.execute(
+            delete(SourceFile).where(SourceFile.workspace_id == ws, SourceFile.id == file_id)
+        )
+    record(
+        db,
+        action="import.removed",
+        workspace_id=ws,
+        actor_user_id=requested_by,
+        target_type="import",
+        target_id=import_id,
+        details={"removed": removed},
+    )
+    return path

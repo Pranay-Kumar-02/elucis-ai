@@ -12,9 +12,9 @@ import json
 import uuid
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import Text, and_, cast, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from elucis.api.pagination import Page, decode_cursor, encode_cursor
 from elucis.core.config import Settings
@@ -84,7 +84,13 @@ def _stored_file(db: Session, workspace_id: uuid.UUID, file_id: uuid.UUID) -> So
 
 
 def load_source(settings: Settings, row: SourceFile) -> SourceInput:
-    data = storage.read_file(settings.upload_dir, row.storage_path)
+    try:
+        data = storage.read_file(settings.upload_dir, row.storage_path)
+    except FileNotFoundError as exc:  # removed with a deleted record (IMP-89)
+        raise ConflictError(
+            "This file was deleted with a record it held. Upload it again to import it.",
+            code="file_deleted",
+        ) from exc
     return stored_source(data, row.original_filename, bytes(row.sha256).hex())
 
 
@@ -235,6 +241,13 @@ def start_import(
 
 # ---------------------------------------------------------------- API-16, API-17
 def _import_query(workspace_id: uuid.UUID) -> Any:
+    removal = aliased(Job)
+    removing = exists().where(  # a pending ``delete_import`` job for this import (IMP-89)
+        removal.workspace_id == ImportJob.workspace_id,
+        removal.job_type == "delete_import",
+        removal.status.in_(("queued", "running", "retry_wait")),
+        removal.payload["import_id"].astext == cast(ImportJob.id, Text),
+    )
     return (
         select(
             ImportJob,
@@ -245,6 +258,7 @@ def _import_query(workspace_id: uuid.UUID) -> Any:
             Job.attempts,
             Job.max_attempts,
             Job.run_after,
+            removing.label("removing"),
         )
         .outerjoin(
             SourceFile,
@@ -262,7 +276,7 @@ def _import_query(workspace_id: uuid.UUID) -> Any:
 
 def _import_out(row: Any) -> ImportOut:
     """One row of ``_import_query``: the import, its file name and its job's state."""
-    imp, filename, progress, error, job_status, attempts, max_attempts, run_after = row
+    imp, filename, progress, error, job_status, attempts, max_attempts, run_after, removing = row
     prog = None
     if isinstance(progress, dict) and "total" in progress:
         prog = ImportProgressOut(
@@ -289,6 +303,7 @@ def _import_out(row: Any) -> ImportOut:
         attempt=attempts,
         max_attempts=max_attempts,
         retry_at=run_after if waiting else None,
+        removing=bool(removing),
     )
 
 

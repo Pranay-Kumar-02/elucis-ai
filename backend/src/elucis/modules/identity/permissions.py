@@ -42,6 +42,10 @@ LABELS: dict[tuple[str, str], str] = {
     ("analysis", "editor"): "Run the analysis",
     ("analytics", "viewer"): "See product metrics, releases and their links to feedback",
     ("analytics", "editor"): "Add releases and link metrics to feedback",
+    (
+        "deletion",
+        "owner",
+    ): "Permanently delete a record or remove an import, after seeing what it affects",
     ("observability", "owner"): "See health, runs, errors, model latency, logs and record lineage",
     ("workspaces", "viewer"): "See the workspace, its members and this matrix",
     (
@@ -63,6 +67,7 @@ AREA_ORDER = (
     "analysis",
     "analytics",
     "observability",
+    "deletion",
     "workspaces",
 )
 

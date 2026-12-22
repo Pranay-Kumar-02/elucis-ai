@@ -19,6 +19,7 @@ from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedErr
 from elucis.db.models import Document, DocumentVersion
 from elucis.modules.analysis import service as analysis
 from elucis.modules.audit.recorder import record
+from elucis.modules.documents import prd
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.identity.repository import enqueue_job
 from elucis.modules.identity.schemas import JobRef
@@ -101,12 +102,23 @@ def _rows(
     return [(row[0], row[1]) for row in db.execute(query).all()]
 
 
+def _issues(version: DocumentVersion | None) -> list[dict[str, str]]:
+    """The stored flags, and the statements citing a record deleted since (IMP-89)."""
+    if version is None:
+        return []
+    content = version.content or {}
+    return list(content.get("issues", [])) + prd.deleted_evidence(
+        [(s["key"], s["markdown"]) for s in content.get("sections", [])],
+        (version.evidence_pack or {}).get("items", []),
+    )
+
+
 def _out(doc: Document, version: DocumentVersion | None) -> ReportOut:
     return ReportOut(
         id=doc.id,
         title=doc.title,
         status=doc.status,  # type: ignore[arg-type]
-        issues=len(version.content.get("issues", [])) if version else 0,
+        issues=len(_issues(version)),
         created_at=doc.created_at,
     )
 
@@ -128,7 +140,7 @@ def report_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> Repo
             "sections": content.get("sections", []),
             "facts": content.get("facts", []),
             "evidence": (version.evidence_pack if version else {}).get("items", []),
-            "issues_list": content.get("issues", []),
+            "issues_list": _issues(version),
             "model": (version.model_tags or {}).get("chat") if version else None,
             "prompt_version": (version.prompt_versions or {}).get(CP08.call_id)
             if version

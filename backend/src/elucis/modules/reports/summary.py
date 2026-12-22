@@ -488,8 +488,5 @@ def to_markdown(
         lines += ["## Citation flags", "", *(f"- {i['detail']}" for i in issues), ""]
     lines += ["## Evidence", ""]
     for p in pack:
-        when = f", {p['occurred_at'][:10]}" if p.get("occurred_at") else ""
-        lines.append(
-            f"- **{p['code']}** ({p['source_type']}{when}, record {p['record_id']}): “{p['text']}”"
-        )
+        lines.append(prd.evidence_line(p, str(p["source_type"])))
     return "\n".join(lines).rstrip() + "\n"
