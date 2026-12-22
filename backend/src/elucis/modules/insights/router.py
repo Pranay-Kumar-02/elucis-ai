@@ -12,8 +12,9 @@ from fastapi import APIRouter, Depends, Query
 from elucis.api.auth import DbDep, ViewerDep
 from elucis.api.pagination import Page
 from elucis.core.errors import ValidationFailedError
-from elucis.modules.insights import links, service
+from elucis.modules.insights import changes, links, service
 from elucis.modules.insights.schemas import (
+    ChangesOut,
     ImportScopeOut,
     InsightsOut,
     RequestDetailOut,
@@ -64,6 +65,19 @@ FiltersDep = Annotated[Filters, Depends(query_filters)]
 def import_scopes(*, ctx: ViewerDep, db: DbDep, run_id: RunQuery = None) -> list[ImportScopeOut]:
     run = service._run(db, ctx.workspace_id, run_id)
     return service.import_scopes(db, ctx.workspace_id, run.id if run else None)
+
+
+@router.get("/insights/changes", summary="What changed since the previous run (IMP-87)")
+def run_changes(
+    *,
+    ctx: ViewerDep,
+    db: DbDep,
+    run_id: RunQuery = None,
+    against: Annotated[
+        uuid.UUID | None, Query(description="The older run; default: the run it replaced")
+    ] = None,
+) -> ChangesOut:
+    return changes.run_changes(db, ctx.workspace_id, run_id, against)
 
 
 @router.get("/insights", summary="Dashboard insights for one run and filter (IMP-35)")
