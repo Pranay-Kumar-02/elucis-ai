@@ -155,7 +155,10 @@ def test_request_evidence_in_one_query_matches_one_query_per_group(
 SECOND = (
     "\n".join(
         ["review,user,date"]
-        + [f"Checkout fails at the pay step on device {i},k{i},2026-10-{2 + i:02d}" for i in range(6)]
+        + [
+            f"Checkout fails at the pay step on device {i},k{i},2026-10-{2 + i:02d}"
+            for i in range(6)
+        ]
     )
     + "\n"
 )
