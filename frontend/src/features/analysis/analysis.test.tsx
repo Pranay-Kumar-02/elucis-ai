@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -115,6 +115,29 @@ describe("analysis panel (UI-05)", () => {
       ([u, init]) => requestPath(u) === RUNS && init?.method === "POST",
     );
     expect(new Headers(post?.[1]?.headers).get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.parse(post?.[1]?.body as string)).toEqual({ mode: "incremental" });
+  });
+
+  it("offers a full re-analysis once a run exists (IMP-86)", async () => {
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [STATUS]: () =>
+        json({
+          analysable_records: 120,
+          records_since_last_run: 5,
+          current_run: run,
+          latest_run: run,
+        }),
+      [RUNS]: () => json({ job_id: "job-2", resource_id: "run-2", status: "queued" }, 202),
+    });
+    await renderSignedIn("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Full re-analysis" }));
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(
+        ([u, init]) => requestPath(u) === RUNS && init?.method === "POST",
+      );
+      expect(JSON.parse(post?.[1]?.body as string)).toEqual({ mode: "full" });
+    });
   });
 
   it("shows the last run's results and keeps them when a new run fails", async () => {

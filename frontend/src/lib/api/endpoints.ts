@@ -244,10 +244,10 @@ export const api = {
   // ---- analysis runs (API-31, API-32)
   analysisStatus: (ws: string, signal?: AbortSignal) =>
     apiRequest<AnalysisStatusOut>(`/workspaces/${ws}/analysis`, { ...(signal && { signal }) }),
-  startAnalysis: (ws: string, idempotencyKey: string) =>
+  startAnalysis: (ws: string, idempotencyKey: string, mode: "incremental" | "full") =>
     apiRequest<JobRef>(`/workspaces/${ws}/analysis-runs`, {
       method: "POST",
-      body: {},
+      body: { mode },
       headers: { "Idempotency-Key": idempotencyKey },
       timeoutMs: 30_000,
     }),
