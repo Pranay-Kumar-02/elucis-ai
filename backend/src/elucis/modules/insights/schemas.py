@@ -113,6 +113,16 @@ class RequestDetailOut(RequestOut):
     links: ItemLinksOut | None = None
 
 
+class ImportScopeOut(BaseModel):
+    """A feedback import that can scope Insights, Requests and Priorities (IMP-83, proposed)."""
+
+    id: uuid.UUID
+    original_filename: str | None
+    source_type: str
+    created_at: datetime
+    records: int = Field(description="Classified records of this import in the run; 0 = not in it")
+
+
 class InsightsOut(BaseModel):
     """Everything the Insights dashboard shows, for one run and one filter."""
 

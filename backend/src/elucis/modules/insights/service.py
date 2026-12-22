@@ -24,9 +24,11 @@ from elucis.db.models import (
     AggregatedRequest,
     AnalysisRun,
     FeedbackRecord,
+    ImportJob,
     RecordClassification,
     RecordEmbedding,
     RequestMembership,
+    SourceFile,
     Theme,
     ThemeMembership,
     ThemeRunStats,
@@ -39,6 +41,7 @@ from elucis.modules.insights.schemas import (
     AskOut,
     EvidenceOut,
     GroupStatsOut,
+    ImportScopeOut,
     InsightsOut,
     RequestOut,
     ThemeDetailOut,
@@ -371,6 +374,61 @@ def request_detail(
     return found
 
 
+# ---------------------------------------------------------------- scope by import
+FINISHED_IMPORTS = ("completed", "completed_with_errors")
+
+
+def check_import(db: Session, ws: uuid.UUID, import_id: uuid.UUID) -> None:
+    """A filter may only name a finished feedback import of this workspace."""
+    found = db.execute(
+        select(ImportJob.id).where(
+            ImportJob.workspace_id == ws,
+            ImportJob.id == import_id,
+            ImportJob.source_type != "metrics",
+            ImportJob.status.in_(FINISHED_IMPORTS),
+        )
+    ).scalar_one_or_none()
+    if found is None:
+        raise NotFoundError("The import was not found in this workspace.")
+
+
+def import_scopes(db: Session, ws: uuid.UUID, run_id: uuid.UUID | None) -> list[ImportScopeOut]:
+    """Finished feedback imports, newest first, with their classified records in the run."""
+    ij, fr, rc = ImportJob, FeedbackRecord, RecordClassification
+    counts: dict[uuid.UUID, int] = {}
+    if run_id is not None:
+        counts = {
+            iid: int(n)
+            for iid, n in db.execute(
+                select(fr.import_job_id, func.count())
+                .join(rc, and_(rc.workspace_id == fr.workspace_id, rc.record_id == fr.id))
+                .where(
+                    rc.workspace_id == ws, rc.analysis_run_id == run_id, rc.status == "classified"
+                )
+                .group_by(fr.import_job_id)
+            ).all()
+        }
+    rows = db.execute(
+        select(ij.id, SourceFile.original_filename, ij.source_type, ij.created_at)
+        .outerjoin(
+            SourceFile,
+            and_(SourceFile.workspace_id == ij.workspace_id, SourceFile.id == ij.source_file_id),
+        )
+        .where(
+            ij.workspace_id == ws,
+            ij.source_type != "metrics",
+            ij.status.in_(FINISHED_IMPORTS),
+        )
+        .order_by(ij.created_at.desc())
+    ).all()
+    return [
+        ImportScopeOut(
+            id=i, original_filename=name, source_type=kind, created_at=at, records=counts.get(i, 0)
+        )
+        for i, name, kind, at in rows
+    ]
+
+
 # ---------------------------------------------------------------- dashboard
 def insights(
     db: Session,
@@ -386,6 +444,7 @@ def insights(
         "from": filters.date_from.isoformat() if filters.date_from else None,
         "to": filters.date_to.isoformat() if filters.date_to else None,
         "source_type": filters.source_type,
+        "import_id": str(filters.import_job_id) if filters.import_job_id else None,
     }
     if run is None:
         return InsightsOut(
