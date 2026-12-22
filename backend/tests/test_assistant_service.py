@@ -584,6 +584,33 @@ def test_a_search_phrase_copied_with_the_typo_is_searched_as_read(
     assert answer["tools"][0]["arguments"]["query"] == f"{word.lower()} problems"
 
 
+def test_a_count_phrase_copied_with_the_typo_counts_the_item_it_names() -> None:
+    """#138: the planner copies the typo into a count phrase ("accnt suspended no reason"),
+    which matches no record as a literal; read as the workspace's words, the phrase names
+    one offered item (two shared words, a clear best), and that item is counted."""
+    run = service._Run(None, "accnt suspended no reason complaints count?", "m", 0.0, lambda: 0.0)  # type: ignore[arg-type]
+    run.read_as = [("accnt", "account")]
+    run.hinted = [
+        ("T5", "Account suspension without clear reason"),
+        ("T2", "Account hacked and cannot recover"),
+    ]
+
+    def plan(query: str, code: str = "") -> service.Cp09Plan:
+        call = service.PlanCall(tool="count_records", query=query, code=code)
+        return service.Cp09Plan(question_type="about_this_feedback", calls=[call])
+
+    spelt = service._spelt(plan("accnt suspended no reason"), run).calls[0]
+    assert (spelt.code, spelt.query) == ("T5", "")
+    # One shared word is not enough, and a tie names no item: the phrase is only corrected.
+    assert service._spelt(plan("accnt locked"), run).calls[0].query == "account locked"
+    run.hinted.append(("G1", "Explain account suspension reason"))
+    tie = service._spelt(plan("accnt suspended no reason"), run).calls[0]
+    assert (tie.code, tie.query) == ("", "account suspended no reason")
+    # Without a typo in the question, the planner's phrase is left as written.
+    run.read_as = []
+    assert service._spelt(plan("accnt suspended"), run).calls[0].query == "accnt suspended"
+
+
 def test_a_count_of_one_named_theme_reads_that_theme_so_its_size_is_bound(
     ready: dict[str, Any], api_engine: Engine
 ) -> None:

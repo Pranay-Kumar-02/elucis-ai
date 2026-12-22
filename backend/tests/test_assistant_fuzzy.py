@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from elucis.modules.assistant.fuzzy import apply, match
+from elucis.modules.assistant.fuzzy import apply, match, shared
 
 NAMES = [
     "Login issues after update",
@@ -49,3 +49,9 @@ def test_apply_reads_typed_words_as_their_names_and_leaves_the_rest() -> None:
     changes = [("exprot", "export")]
     assert apply("Exprot to PDF, exprot!", changes) == "export to PDF, export!"
     assert apply("export to PDF", []) == "export to PDF"
+
+
+def test_shared_counts_content_words_only() -> None:
+    name = "Account suspension without clear reason"
+    assert shared("account suspended no reason", name) == 2
+    assert shared("what is the reason", name) == 1  # "what" is common, "the" is short

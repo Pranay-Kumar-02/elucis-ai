@@ -82,3 +82,9 @@ def apply(text: str, changes: list[tuple[str, str]]) -> str:
         return read.get(word.lower().strip("'-"), word)
 
     return WORD.sub(replace, text) if read else text
+
+
+def shared(text: str, name: str) -> int:
+    """Content words (4+ letters, not common) that ``text`` and ``name`` share."""
+    words = {w for w in _words(text) if len(w) >= MIN_LETTERS and w not in COMMON}
+    return len(words & set(_words(name)))
