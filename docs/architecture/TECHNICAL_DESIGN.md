@@ -324,6 +324,21 @@ Code: [`elucis/modules/analysis/classify.py`](../../backend/src/elucis/modules/a
 
 They order the Review queue (disagreements first) and never change a label.
 
+**Incremental runs (IMP-86).** "Run again" keeps the previous run's work for unchanged records;
+"Full re-analysis" asks the model about every record.
+
+- The previous run must have succeeded with the same `labels_key`: a hash of the embedding and
+  chat models, the CP-02 and CP-04 prompt versions, and the fast-classifier and fallback
+  settings. Otherwise the run is full.
+- Classifications are copied in whole CP-02 batches of 20, in the previous run's order. A label
+  depends a little on its batch neighbours, so the partial last batch is asked again with the new
+  records. Each new batch then holds the same records as in a full run.
+- CP-04 asks are copied for records that are requests again, unless they were low confidence.
+- Grouping, statistics and naming run over every record, as in a full run.
+- On 1,192 + 395 Zenodo records the incremental run took 2.1 min against 6.3 for a full run, and
+  agreed with it as closely as two full runs agree with each other
+  ([INCREMENTAL.md](../evaluation/INCREMENTAL.md)).
+
 **Limits.**
 
 - `qwen3:4b` is a small model.
