@@ -21,7 +21,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
   if (me.error instanceof ApiError && me.error.status === 401) {
-    const next = encodeURIComponent(location.pathname + location.search);
+    // The fragment is kept too: an invitation link carries its token there (IMP-84).
+    const next = encodeURIComponent(location.pathname + location.search + location.hash);
     return <Navigate to={`/sign-in?next=${next}`} replace />;
   }
   // A failed refresh keeps the page: the shell says the server is not reachable.

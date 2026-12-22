@@ -203,6 +203,41 @@ export interface MemberOut {
   display_name: string | null;
   role: Role;
   added_at: string;
+  /** False when an Owner deactivated this member's access (IMP-84). */
+  active: boolean;
+  deactivated_at: string | null;
+}
+
+/** An open invitation (IMP-84). */
+export interface InvitationOut {
+  id: string;
+  email: string;
+  role: Role;
+  created_at: string;
+  expires_at: string;
+  expired: boolean;
+}
+
+export interface InvitationCreatedOut {
+  invitation: InvitationOut;
+  /** Shown once; only a hash is kept. */
+  token: string;
+}
+
+export interface InvitationPreviewOut {
+  workspace_name: string;
+  role: Role;
+  email: string;
+  invited_by: string | null;
+  expires_at: string;
+  email_matches: boolean;
+}
+
+/** What each role may do, read from the routes' own role checks (IMP-84). */
+export interface PermissionsOut {
+  roles: Role[];
+  your_role: Role;
+  rows: { area: string; label: string; min_role: Role }[];
 }
 
 export interface Page<T> {
