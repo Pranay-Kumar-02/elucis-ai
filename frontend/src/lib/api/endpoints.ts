@@ -28,6 +28,7 @@ import type {
   MembershipOut,
   PermissionsOut,
   ChangesOut,
+  SearchOut,
   ConflictsOut,
   MeOut,
   MetricLinkIn,
@@ -258,6 +259,10 @@ export const api = {
     apiRequest<InsightsOut>(`/workspaces/${ws}/insights?${insightsQuery(filters)}`, {
       ...(signal && { signal }),
       timeoutMs: 60_000,
+    }),
+  search: (ws: string, q: string, signal?: AbortSignal) =>
+    apiRequest<SearchOut>(`/workspaces/${ws}/search?${new URLSearchParams({ q }).toString()}`, {
+      ...(signal && { signal }),
     }),
   runChanges: (ws: string, signal?: AbortSignal) =>
     apiRequest<ChangesOut>(`/workspaces/${ws}/insights/changes`, { ...(signal && { signal }) }),

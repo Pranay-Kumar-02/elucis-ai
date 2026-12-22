@@ -1317,3 +1317,36 @@ export interface ChangesOut {
   themes: ChangeOut[];
   requests: ChangeOut[];
 }
+
+/** Global search (IMP-88, proposed). */
+export interface SearchNameHit {
+  id: string;
+  title: string;
+  /** close: at least one word matched only as a near spelling. */
+  match: "exact" | "close";
+  matched_in: "name" | "details";
+  records: number | null;
+  pain_point: boolean | null;
+  status: string | null;
+}
+
+export interface SearchRecordHit {
+  id: string;
+  /** Masked text around the first match; never raw text. */
+  snippet: string;
+  source_type: string;
+  occurred_at: string | null;
+  theme: { id: string; name: string } | null;
+}
+
+export interface SearchOut {
+  query: string;
+  /** The record search's words after near spellings were read as feedback words. */
+  corrected: string | null;
+  run_id: string | null;
+  themes: SearchNameHit[];
+  requests: SearchNameHit[];
+  prds: SearchNameHit[];
+  records: SearchRecordHit[];
+  records_total: number;
+}
