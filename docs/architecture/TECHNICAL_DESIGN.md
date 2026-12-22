@@ -542,6 +542,11 @@ stateDiagram-v2
   of its work. It assumes the rate so far holds
   ([`progress.py`](../../backend/src/elucis/modules/analysis/progress.py)).
 
+- **Observability (IMP-85).** Owners see the queue, failed jobs, the latest runs with their
+  stage times, model latency percentiles from `llm_call_records`, recent log lines of their
+  workspace (an in-memory buffer; every line of a request carries the workspace once the
+  membership check passed) and a record's lineage, on Settings › Observability.
+
 **Why PostgreSQL and not a broker.** `SKIP LOCKED` gives safe concurrent claims, and jobs,
 results and checkpoints share transactions, so a job can never be marked done without its
 results. It's one less service to run on a laptop.
