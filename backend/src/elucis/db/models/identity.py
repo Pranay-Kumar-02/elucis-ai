@@ -124,6 +124,7 @@ class WorkspaceMembership(Base):
         workspace_fk("workspace_memberships"),
         user_fk("workspace_memberships", "user_id", ondelete="CASCADE"),
         user_fk("workspace_memberships", "added_by"),
+        user_fk("workspace_memberships", "deactivated_by"),  # 0020
     )
 
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -131,3 +132,46 @@ class WorkspaceMembership(Base):
     role: Mapped[str] = mapped_column(Text, server_default=text("'viewer'"))
     added_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
+    # IMP-84 (0020): a deactivated member keeps the row but has no access.
+    deactivated_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    deactivated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+
+
+class WorkspaceInvitation(Base):
+    """An Owner's invitation for an email without an account yet (IMP-84, 0020)."""
+
+    __tablename__ = "workspace_invitations"
+    __table_args__ = (
+        unique("workspace_invitations", "token_hash", "token_hash"),
+        check_in("workspace_invitations", "role", "owner", "editor", "viewer"),
+        check("workspace_invitations", "email_lower", "email_lower = lower(email_lower)"),
+        check(
+            "workspace_invitations",
+            "one_outcome",
+            "accepted_at IS NULL OR revoked_at IS NULL",
+        ),
+        workspace_fk("workspace_invitations"),
+        user_fk("workspace_invitations", "created_by"),
+        user_fk("workspace_invitations", "accepted_by"),
+        Index(
+            "ux_workspace_invitations_open",
+            "workspace_id",
+            "email_lower",
+            unique=True,
+            postgresql_where=text("accepted_at IS NULL AND revoked_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    email_lower: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(BYTEA)  # SHA-256 of the link's token
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
+    expires_at: Mapped[datetime] = mapped_column(Timestamp)
+    accepted_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    accepted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    revoked_at: Mapped[datetime | None] = mapped_column(Timestamp)

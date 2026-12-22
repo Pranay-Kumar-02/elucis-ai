@@ -95,8 +95,12 @@ Index: `(email_lower, attempted_at DESC)`. Retention: 30 days.
 | role | text | No | 'viewer' | CHECK in ('owner','editor','viewer') (SEC-21) |
 | added_by | uuid | Yes | | FK → users |
 | created_at | timestamptz | No | now() | |
+| deactivated_at | timestamptz | Yes | | (**proposed**, IMP-84, migration 0020) set while an Owner has deactivated the member |
+| deactivated_by | uuid | Yes | | FK → users (**proposed**, IMP-84) |
 
-Rule enforced by the service: at least one owner per workspace.
+Rule enforced by the service: at least one active owner per workspace. A deactivated member has no access (**proposed**, IMP-84).
+
+**workspace_invitations** (global, no RLS, like workspace_memberships) (**proposed**, IMP-84, migration 0020): an Owner's invitation for an email without an account. id uuid PK; workspace_id → workspaces ON DELETE CASCADE; email_lower text CHECK (= lower(email_lower)); role text CHECK in ('owner','editor','viewer'); token_hash bytea UNIQUE (SHA-256 of the link's token; the token itself is never stored); created_by → users NULL; created_at timestamptz; expires_at timestamptz; accepted_at, accepted_by → users, revoked_at NULL, CHECK (not both accepted and revoked). Partial UNIQUE (workspace_id, email_lower) WHERE open. Grants SELECT, INSERT, UPDATE to the API role only.
 
 ### 3.2 Sources and ingestion
 

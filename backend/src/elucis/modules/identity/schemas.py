@@ -140,3 +140,53 @@ class MemberOut(BaseModel):
     display_name: str | None
     role: Role
     added_at: datetime
+    active: bool = Field(default=True, description="False when an Owner deactivated access")
+    deactivated_at: datetime | None = None
+
+
+class InvitationIn(StrictModel):
+    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254)]
+    role: Role = "viewer"  # SEC-21
+
+
+class InvitationOut(BaseModel):
+    """An open invitation (IMP-84, proposed for D09)."""
+
+    id: uuid.UUID
+    email: str
+    role: Role
+    created_at: datetime
+    expires_at: datetime
+    expired: bool
+
+
+class InvitationCreatedOut(BaseModel):
+    invitation: InvitationOut
+    token: str = Field(description="Shown once: the link is /invite/<token>; only a hash is kept")
+
+
+class InvitationTokenIn(StrictModel):
+    token: Annotated[str, StringConstraints(min_length=20, max_length=200)]
+
+
+class InvitationPreviewOut(BaseModel):
+    workspace_name: str
+    role: Role
+    email: str
+    invited_by: str | None
+    expires_at: datetime
+    email_matches: bool = Field(description="The signed-in account has the invited email")
+
+
+class PermissionRowOut(BaseModel):
+    area: str
+    label: str
+    min_role: Role
+
+
+class PermissionsOut(BaseModel):
+    """What each role may do, read from the routes' own role checks (IMP-84)."""
+
+    roles: list[Role]
+    your_role: Role
+    rows: list[PermissionRowOut]
