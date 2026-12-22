@@ -1,5 +1,6 @@
 import { ChevronRight, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { categoryLabels } from "@/features/analysis/queries";
 import { filteredLabels, formatDay, piiLabels } from "@/features/imports/labels";
 import { useRecordDetail } from "@/features/insights/queries";
 import { sourceTypes } from "@/features/sources/fields";
+import { useActiveWorkspace } from "@/features/workspaces/active";
 import type { RecordDetailOut } from "@/lib/api/types";
 
 const sentimentLabels: Record<string, string> = {
@@ -181,6 +183,7 @@ export function RecordDrawer({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const record = useRecordDetail(ws, recordId);
+  const owner = useActiveWorkspace().active?.role === "owner";
 
   useEffect(() => {
     const dialog = ref.current;
@@ -206,6 +209,15 @@ export function RecordDrawer({
               Feedback record
             </h2>
             {recordId && <p className="text-small text-ink-3">Record E-{recordId.slice(0, 6)}</p>}
+            {recordId && owner && (
+              <Link
+                to={`/settings/observability?record=${recordId}`}
+                className="text-small text-lagoon underline-offset-2 hover:underline"
+                onClick={onClose}
+              >
+                Trace this record
+              </Link>
+            )}
           </div>
           <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
             <X />

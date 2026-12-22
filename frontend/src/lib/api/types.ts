@@ -1181,3 +1181,106 @@ export interface ReportDetailOut extends ReportOut {
   prompt_version: string | null;
   tokens?: TokenUsage | null;
 }
+
+// ---- observability (IMP-85, proposed for D09), Owners only
+export type ObservabilityWindow = "24h" | "7d" | "30d";
+
+export interface QueueRowOut {
+  job_type: string;
+  queued: number;
+  running: number;
+}
+
+export interface QueueOut {
+  rows: QueueRowOut[];
+  waiting: number;
+  running: number;
+  oldest_wait_seconds: number | null;
+}
+
+export interface JobErrorOut {
+  job_id: string;
+  job_type: string;
+  status: string;
+  /** The error type the worker recorded; never data. */
+  error: string | null;
+  attempts: number;
+  max_attempts: number;
+  at: string;
+  run_id: string | null;
+  import_id: string | null;
+  stage: string | null;
+  stage_error: string | null;
+}
+
+export interface ModelLatencyOut {
+  call_id: string;
+  model_tag: string;
+  provider: string;
+  calls: number;
+  failed: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  max_ms: number | null;
+  prompt_tokens: number;
+  output_tokens: number;
+}
+
+export interface ObservabilityOut {
+  window: ObservabilityWindow;
+  since: string;
+  checked_at: string;
+  health: Record<string, CheckOut>;
+  queue: QueueOut;
+  runs: RunOut[];
+  job_counts: Record<string, number>;
+  errors: JobErrorOut[];
+  models: ModelLatencyOut[];
+}
+
+export interface LogLineOut {
+  ts: string;
+  level: string;
+  logger: string;
+  message: string;
+  request_id: string | null;
+  job_id: string | null;
+  fields: Record<string, unknown>;
+}
+
+export interface RouteStatsOut {
+  route: string;
+  requests: number;
+  errors: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+}
+
+export interface LogsOut {
+  since: string;
+  capacity: number;
+  lines: LogLineOut[];
+  routes: RouteStatsOut[];
+}
+
+export interface RunModelOut {
+  call_id: string;
+  prompt_version: string | null;
+  model_tag: string;
+  provider: string;
+  /** Calls of this model and prompt in the run. */
+  calls: number;
+}
+
+export interface LineageOut {
+  record: RecordDetailOut;
+  stage: string;
+  import_status: string | null;
+  import_created_at: string | null;
+  run_id: string | null;
+  run_finished_at: string | null;
+  /** The run's CP-02 model and prompt version, when the local model labelled the record. */
+  labelled_by: RunModelOut[];
+  theme_source: string | null;
+  theme_probability: number | null;
+}

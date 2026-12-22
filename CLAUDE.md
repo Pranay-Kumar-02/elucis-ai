@@ -104,8 +104,9 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - Owner's standing approval (22 Dec) for this batch: self-merge `needs-owner-review` PRs once CI, 90-verify and evals are green; still ask before deleting data, weakening security or changing an accepted design decision.
 - **Merged:** #125 (PR #135, IMP-80, migration 0019, `elucis_dev` at 0019), #126 (PR #136, IMP-81, floating Assistant, typo tolerance, eval set now 35 with M1-M10), #127 (PR #137, IMP-82 token usage), #138 (PR #139, count phrases with a typo; Assistant eval 35/35 in 3 runs, temperature 0 and seed 42 already set).
 - **#128 per-import view** merged (PR #140, IMP-83, no migration).
-- **#129 members and access** (IMP-84, migration 0020 `workspace_invitations` and membership deactivation; `elucis_dev` at 0020): branch `feat/security-members-access`. QA test accounts created by the invitation check: `invitee.*@example.test` in QA Fresh.
-- Next in order: #130 observability (admin only; reuse IMP-82 totals), #131 incremental analysis, #132 run comparison, #133 global search, #134 deletion and retention; then QA pass and v0.3.0.
+- **#129 members and access** merged (PR #141, IMP-84, migration 0020; `elucis_dev` at 0020). QA test accounts created by the invitation check: `invitee.*@example.test` in QA Fresh.
+- **#130 observability** (IMP-85, no migration): branch `feat/infra-observability`. `record_classifications.llm_call_id` is never set, so lineage shows the run's CP-02 model and prompt, not the single call.
+- Next in order: #131 incremental analysis, #132 run comparison, #133 global search, #134 deletion and retention; then QA pass and v0.3.0.
 - One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
 
 ## Status (16 Dec 2026)

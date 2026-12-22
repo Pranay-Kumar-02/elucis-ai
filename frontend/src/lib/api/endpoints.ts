@@ -17,6 +17,10 @@ import type {
   InsightsOut,
   ImportStatus,
   JobRef,
+  LineageOut,
+  LogsOut,
+  ObservabilityOut,
+  ObservabilityWindow,
   InvitationCreatedOut,
   InvitationOut,
   InvitationPreviewOut,
@@ -406,6 +410,27 @@ export const api = {
   // ---- feedback records (API-27)
   recordDetail: (ws: string, id: string, signal?: AbortSignal) =>
     apiRequest<RecordDetailOut>(`/workspaces/${ws}/feedback/${id}`, {
+      ...(signal && { signal }),
+    }),
+
+  // ---- observability (IMP-85), Owners only
+  observability: (ws: string, window: ObservabilityWindow, signal?: AbortSignal) =>
+    apiRequest<ObservabilityOut>(`/workspaces/${ws}/observability?window=${window}`, {
+      ...(signal && { signal }),
+    }),
+  observabilityLogs: (
+    ws: string,
+    filter: { level: "info" | "warning"; requestId: string },
+    signal?: AbortSignal,
+  ) => {
+    const query = new URLSearchParams({ level: filter.level, limit: "200" });
+    if (filter.requestId) query.set("request_id", filter.requestId);
+    return apiRequest<LogsOut>(`/workspaces/${ws}/observability/logs?${query.toString()}`, {
+      ...(signal && { signal }),
+    });
+  },
+  lineage: (ws: string, recordId: string, signal?: AbortSignal) =>
+    apiRequest<LineageOut>(`/workspaces/${ws}/observability/lineage/${recordId}`, {
       ...(signal && { signal }),
     }),
 
