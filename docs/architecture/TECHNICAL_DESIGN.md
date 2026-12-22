@@ -535,6 +535,22 @@ the database, and tests run as the real roles to prove it.
 - **Limit.** Cost grows linearly with the number of rows in the workspace (about 3.3 ms per
   1,000 rows at 50,000). Very large workspaces would need a different index design.
 
+**Global search (IMP-88).** `GET /search?q=` searches the active workspace and calls no model,
+so it also works while the model server is down.
+
+- **Themes, request groups and PRDs.** Matched word by word: exactly, as the start of a word,
+  or as a near spelling (ratio 0.8 or more, 4+ letters, same first letter). Names are tried
+  first, then descriptions, asks and PRD sources. Record counts come from one SQL aggregate
+  that equals the Insights figures.
+- **Records.** Only the masked text of analysable records is searched. A misspelt word is read
+  as the nearest word of the workspace's own feedback (its 20,000 most frequent words, cached
+  per workspace and run for 10 minutes), and every word must appear (`ILIKE`). A name masked
+  at import is therefore not findable at all.
+- **Speed.** The plain `ILIKE` under RLS takes 43 ms at 10,000 records, so the GIN-under-RLS
+  limit (F-06) needs no SECURITY DEFINER function. A whole search takes 110-160 ms on
+  Evaluation and on a 10,000-record workspace.
+- **Logging.** The access log keeps the path only, so search words are never logged.
+
 ---
 
 ## 11. The job queue and the worker
