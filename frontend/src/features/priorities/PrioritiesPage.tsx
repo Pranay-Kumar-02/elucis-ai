@@ -12,6 +12,8 @@ import { OpenRecordContext } from "@/features/insights/openRecord";
 import { RecordDrawer } from "@/features/insights/RecordDrawer";
 import { KindBadge, PriorityDossier } from "@/features/priorities/PriorityDossier";
 import { usePriorities } from "@/features/priorities/queries";
+import { ImportScopeNote, ImportScopeSelect } from "@/features/insights/ImportScope";
+import { useImportParam } from "@/features/insights/importParam";
 import { ScoringPanel } from "@/features/priorities/ScoringPanel";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import type { PrioritiesOut, PriorityOut } from "@/lib/api/types";
@@ -177,6 +179,7 @@ function PrioritiesView({
               formula={data.scoring.formula}
               canEdit={canEdit}
               onMoved={setMoves}
+              importId={data.import_id ?? undefined}
             />
           </div>
         )}
@@ -191,7 +194,8 @@ function PrioritiesView({
  */
 export function PrioritiesPage() {
   const { active } = useActiveWorkspace();
-  const priorities = usePriorities(active?.workspace_id);
+  const [importId, setImportId] = useImportParam();
+  const priorities = usePriorities(active?.workspace_id, importId);
 
   const header = (
     <PageHeader
@@ -246,6 +250,21 @@ export function PrioritiesPage() {
   return (
     <>
       {header}
+      {data.run_id && (
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <ImportScopeSelect ws={active.workspace_id} value={importId} onChange={setImportId} />
+          {importId && (
+            <ImportScopeNote
+              ws={active.workspace_id}
+              importId={importId}
+              what="Ranked on"
+              onClear={() => {
+                setImportId(undefined);
+              }}
+            />
+          )}
+        </div>
+      )}
       {!data.run_id ? (
         <div className="rounded-xl border bg-card">
           <EmptyState
@@ -261,8 +280,12 @@ export function PrioritiesPage() {
       ) : data.items.length === 0 ? (
         <div className="rounded-xl border bg-card">
           <EmptyState
-            title="Nothing to prioritise yet"
-            description="The current analysis found no pain points or feature requests."
+            title={importId ? "Nothing to prioritise in this import" : "Nothing to prioritise yet"}
+            description={
+              importId
+                ? "This import's records in the current analysis form no pain point or feature request."
+                : "The current analysis found no pain points or feature requests."
+            }
           />
         </div>
       ) : (

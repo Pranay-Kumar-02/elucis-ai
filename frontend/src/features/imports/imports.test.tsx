@@ -302,3 +302,53 @@ describe("imports page roles and history", () => {
     expect(screen.getByText(/same content as reviews.csv/)).toBeInTheDocument();
   });
 });
+
+describe("an import in the analysis (IMP-83)", () => {
+  const scopes = `/api/v1/workspaces/${workspaceId}/insights/imports`;
+  const scope = (records: number) => [
+    {
+      id: "import-1",
+      original_filename: "reviews.csv",
+      source_type: "review",
+      created_at: "2026-12-01T10:00:00Z",
+      records,
+    },
+  ];
+
+  it("links to Insights, Requests and Priorities limited to this import", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () => json(finished),
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+      [scopes]: () => json(scope(2)),
+    });
+    await renderSignedIn("/imports/import-1");
+    const panel = await screen.findByRole("region", { name: "In the analysis" });
+    expect(
+      within(panel).getByText(/2 records of this import are in the latest analysis/),
+    ).toBeVisible();
+    for (const [name, path] of [
+      ["Insights for this import", "/insights"],
+      ["Requests for this import", "/requests"],
+      ["Priorities for this import", "/priorities"],
+    ] as const) {
+      expect(within(panel).getByRole("link", { name })).toHaveAttribute(
+        "href",
+        `${path}?import=import-1`,
+      );
+    }
+  });
+
+  it("says when the import is not analysed yet", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () => json(finished),
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+      [scopes]: () => json(scope(0)),
+    });
+    await renderSignedIn("/imports/import-1");
+    const panel = await screen.findByRole("region", { name: "In the analysis" });
+    expect(within(panel).getByText(/not in the latest analysis yet/)).toBeVisible();
+    expect(within(panel).queryByRole("link")).toBeNull();
+  });
+});

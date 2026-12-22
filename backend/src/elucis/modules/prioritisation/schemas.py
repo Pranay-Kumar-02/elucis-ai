@@ -110,6 +110,9 @@ class ScoringIn(BaseModel):
 class PrioritiesOut(BaseModel):
     run_id: uuid.UUID | None = Field(description="Null when no analysis has succeeded yet")
     run_finished_at: datetime | None
+    import_id: uuid.UUID | None = Field(
+        default=None, description="Set when the ranking uses one import's records only (IMP-83)"
+    )
     default_effort_weeks: float
     scoring: ScoringOut = Field(description="The framework that ranked these items (IMP-72)")
     items: list[PriorityOut]
