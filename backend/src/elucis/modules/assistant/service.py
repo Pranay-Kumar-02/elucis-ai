@@ -151,6 +151,7 @@ class _Run:
     first_statement_ms: int | None = None
     incomplete: str | None = None
     read_as: list[tuple[str, str]] = field(default_factory=list)  # IMP-81 corrections
+    hinted: list[tuple[str, str]] = field(default_factory=list)  # (code, title) offered
 
     def left(self) -> float:
         return self.started + DEADLINE_S - self.clock()
@@ -223,9 +224,7 @@ def _work(
         # not in the index ("printer support"); search it, so the reply says what was found.
         search = PlanCall(tool="search_records", query=run.question[:200], code="")
         plan = Cp09Plan(question_type="about_this_feedback", calls=[search])
-    yield from _run_tools(
-        run, box, sessions, _compare(_item_counts(_spelt(plan, run.read_as))), gateway
-    )
+    yield from _run_tools(run, box, sessions, _compare(_item_counts(_spelt(plan, run))), gateway)
     if not box.evidence:
         return "insufficient"
     with sessions() as db:
@@ -256,10 +255,14 @@ def _hints(run: _Run, box: Toolbox, db: Session) -> str:
     box.alternate = found.corrected
     typed = ", ".join(f'"{t}" as "{r}"' for t, r in found.changes)
     lines = [f"\nThe question may be misspelt; read {typed}. Named items it may refer to:"]
-    for i in found.matched[:INDEX_ITEMS]:
+    # Closest first: the items sharing most words with the question as read.
+    ranked = sorted(found.matched, key=lambda i: -fuzzy.shared(found.corrected, named[i][2]))
+    for i in ranked[:INDEX_ITEMS]:
         kind, item_id, title = named[i]
         code = box.item(kind, item_id, title) if kind else "area"
         lines.append(f"- {code}: {title}")
+        if kind in {"theme", "request"}:
+            run.hinted.append((code, title))
     return "\n".join(lines)
 
 
@@ -333,19 +336,35 @@ def _plan(
 ITEM_CODE = re.compile(r"^[TG]\d{1,3}$")
 
 
-def _spelt(plan: Cp09Plan, read_as: list[tuple[str, str]]) -> Cp09Plan:
-    """Search phrases with the question's misspellings read as the workspace's names
-    (IMP-81). The planner is told how to read them but often copies the typo into its
-    search phrase ("exprot"), and a misspelt phrase finds the wrong records."""
-    if not read_as:
+def _spelt(plan: Cp09Plan, run: _Run) -> Cp09Plan:
+    """Phrases with the question's misspellings read as the workspace's names (IMP-81).
+    The planner is told how to read them but often copies the typo into its search or count
+    phrase ("exprot", "accnt suspended"), and a misspelt phrase finds the wrong records or
+    none (#138). A count phrase that, as read, shares two or more words with exactly one of
+    the named items offered, and more than with any other, counts that item: a literal
+    phrase such as "account suspended no reason" matches no record, while the item's detail
+    carries its own count."""
+    if not run.read_as:
         return plan
-    calls = [
-        c.model_copy(update={"query": fuzzy.apply(c.query, read_as)})
-        if c.tool == "search_records"
-        else c
-        for c in plan.calls
-    ]
+    calls = []
+    for c in plan.calls:
+        query = fuzzy.apply(c.query, run.read_as)
+        item = _named_by(query, run.hinted) if c.tool == "count_records" and not c.code else ""
+        if item:
+            calls.append(PlanCall(tool="count_records", query="", code=item))
+        else:
+            calls.append(c.model_copy(update={"query": query}))
     return plan.model_copy(update={"calls": calls})
+
+
+def _named_by(phrase: str, hinted: list[tuple[str, str]]) -> str:
+    """The one offered item a phrase names (two or more shared words, a clear best), or ""."""
+    scores = sorted(((fuzzy.shared(phrase, title), code) for code, title in hinted), reverse=True)
+    if not scores or scores[0][0] < 2:
+        return ""
+    if len(scores) > 1 and scores[1][0] == scores[0][0]:
+        return ""
+    return scores[0][1]
 
 
 def _item_counts(plan: Cp09Plan) -> Cp09Plan:
