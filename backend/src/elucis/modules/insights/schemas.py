@@ -136,3 +136,44 @@ class InsightsOut(BaseModel):
     requests: list[RequestOut]
     source_types: list[str] = Field(description="Source types present in the run, for the filter")
     date_range: dict[str, date | None]
+
+
+ChangeStatus = Literal["new", "growing", "shrinking", "steady", "gone"]
+
+
+class RunRefOut(BaseModel):
+    id: uuid.UUID
+    finished_at: datetime | None
+
+
+class ChangeOut(BaseModel):
+    """One theme or request group compared between two runs (IMP-87, proposed)."""
+
+    kind: Literal["theme", "request"]
+    status: ChangeStatus
+    id: uuid.UUID | None = Field(description="The group in the newer run; null when gone")
+    previous_id: uuid.UUID | None = Field(description="The group in the older run; null when new")
+    name: str | None
+    previous_name: str | None
+    records: int
+    previous_records: int
+    share: float
+    previous_share: float
+    significant: bool = Field(
+        description="The difference is at least 5 records and two standard deviations of a "
+        "difference of counts; smaller changes are run-to-run variation"
+    )
+    pain_point: bool
+    matched_by: Literal["same", "contained"] | None = Field(
+        description="same: the carry-over match (Jaccard >= 0.5); contained: the newer group "
+        "holds at least half of the older group's records"
+    )
+
+
+class ChangesOut(BaseModel):
+    """What changed between a run and the run it replaced."""
+
+    run: RunRefOut | None = Field(description="Null when no analysis has succeeded yet")
+    previous: RunRefOut | None = Field(description="Null when there is nothing to compare with")
+    themes: list[ChangeOut]
+    requests: list[ChangeOut]

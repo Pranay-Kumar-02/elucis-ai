@@ -27,6 +27,7 @@ import type {
   MemberOut,
   MembershipOut,
   PermissionsOut,
+  ChangesOut,
   ConflictsOut,
   MeOut,
   MetricLinkIn,
@@ -258,6 +259,8 @@ export const api = {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
+  runChanges: (ws: string, signal?: AbortSignal) =>
+    apiRequest<ChangesOut>(`/workspaces/${ws}/insights/changes`, { ...(signal && { signal }) }),
   importScopes: (ws: string, signal?: AbortSignal) =>
     apiRequest<ImportScopeOut[]>(`/workspaces/${ws}/insights/imports`, {
       ...(signal && { signal }),

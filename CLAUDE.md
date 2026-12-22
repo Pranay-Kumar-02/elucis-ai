@@ -105,8 +105,10 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - **Merged:** #125 (PR #135, IMP-80, migration 0019, `elucis_dev` at 0019), #126 (PR #136, IMP-81, floating Assistant, typo tolerance, eval set now 35 with M1-M10), #127 (PR #137, IMP-82 token usage), #138 (PR #139, count phrases with a typo; Assistant eval 35/35 in 3 runs, temperature 0 and seed 42 already set).
 - **#128 per-import view** merged (PR #140, IMP-83, no migration).
 - **#129 members and access** merged (PR #141, IMP-84, migration 0020; `elucis_dev` at 0020). QA test accounts created by the invitation check: `invitee.*@example.test` in QA Fresh.
-- **#130 observability** (IMP-85, no migration): branch `feat/infra-observability`. `record_classifications.llm_call_id` is never set, so lineage shows the run's CP-02 model and prompt, not the single call.
-- Next in order: #131 incremental analysis, #132 run comparison, #133 global search, #134 deletion and retention; then QA pass and v0.3.0.
+- **#130 observability** merged (PR #142, IMP-85, no migration). `record_classifications.llm_call_id` is never set, so lineage shows the run's CP-02 model and prompt, not the single call.
+- **#131 incremental analysis** merged (PR #143, IMP-86, no migration): incremental is the default; whole CP-02 batches only (a label depends on its batch neighbours). INCREMENTAL.md: 2.1 vs 6.3 min, agreement with a full run equal to full-vs-full noise. Measurement workspace "Incremental check 2 (Zenodo validation)" under the QA owner.
+- **#132 run comparison** (IMP-87, no migration): branch `feat/ai-run-comparison`. Changes count only above 5 records and 2·√(before+after): request groups regroup between runs.
+- Next in order: #133 global search, #134 deletion and retention; then QA pass and v0.3.0.
 - One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
 
 ## Status (16 Dec 2026)
