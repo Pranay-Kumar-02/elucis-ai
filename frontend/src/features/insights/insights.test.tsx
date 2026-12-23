@@ -685,7 +685,12 @@ describe("deleting a record from the drawer (IMP-89)", () => {
       "/api/v1/health": () => json(healthyResponse),
       [`${WS}/analysis`]: () => json(status),
       // After the delete the page refreshes; a slow refresh must not keep the drawer open.
-      [`${WS}/insights`]: () => (deleted ? new Promise<Response>(() => {}) : json(insights)),
+      [`${WS}/insights`]: () =>
+        deleted
+          ? new Promise<Response>(() => {
+              /* never settles */
+            })
+          : json(insights),
       [`${WS}/feedback/${recordId}`]: (_path, init) => {
         if (init?.method !== "DELETE") return json(drawerRecord);
         deleted = true;
