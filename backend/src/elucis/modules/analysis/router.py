@@ -18,13 +18,13 @@ router = APIRouter(prefix="/workspaces/{ws}", tags=["analysis"])
 
 @router.post("/analysis-runs", status_code=status.HTTP_202_ACCEPTED, summary="API-31 Run analysis")
 def start_run(
-    _data: RunIn,
+    data: RunIn,
     ctx: EditorDep,
     db: DbDep,
     settings: SettingsDep,
     idempotency_key: Annotated[str | None, Header(max_length=64)] = None,
 ) -> JobRef:
-    return service.start_run(db, settings, ctx, idempotency_key)
+    return service.start_run(db, settings, ctx, idempotency_key, mode=data.mode)
 
 
 @router.get("/analysis-runs", summary="API-32 Analysis runs, newest first")

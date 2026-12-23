@@ -203,6 +203,41 @@ export interface MemberOut {
   display_name: string | null;
   role: Role;
   added_at: string;
+  /** False when an Owner deactivated this member's access (IMP-84). */
+  active: boolean;
+  deactivated_at: string | null;
+}
+
+/** An open invitation (IMP-84). */
+export interface InvitationOut {
+  id: string;
+  email: string;
+  role: Role;
+  created_at: string;
+  expires_at: string;
+  expired: boolean;
+}
+
+export interface InvitationCreatedOut {
+  invitation: InvitationOut;
+  /** Shown once; only a hash is kept. */
+  token: string;
+}
+
+export interface InvitationPreviewOut {
+  workspace_name: string;
+  role: Role;
+  email: string;
+  invited_by: string | null;
+  expires_at: string;
+  email_matches: boolean;
+}
+
+/** What each role may do, read from the routes' own role checks (IMP-84). */
+export interface PermissionsOut {
+  roles: Role[];
+  your_role: Role;
+  rows: { area: string; label: string; min_role: Role }[];
 }
 
 export interface Page<T> {
@@ -243,6 +278,8 @@ export interface ImportReport {
   metrics?: number;
   kept_existing?: number;
   replaced?: number;
+  /** Measured by the import job (IMP-80); imports before it have none. */
+  stages?: { seconds: Record<string, number>; cleaned: number; masked_records: number };
 }
 
 export type MetricOverlap = "replace" | "keep";
@@ -297,9 +334,14 @@ export interface ImportOut {
   started_at: string | null;
   finished_at: string | null;
   job_id: string | null;
-  progress: { processed: number; total: number } | null;
+  progress: { processed: number; total: number; seconds?: Record<string, number> } | null;
   error: string | null;
   report: ImportReport | null;
+  attempt?: number | null;
+  max_attempts?: number | null;
+  retry_at?: string | null;
+  /** An Owner asked to remove this import and it is in progress (IMP-89). */
+  removing?: boolean;
 }
 
 export interface StoredRowErrorOut {
@@ -330,6 +372,22 @@ export interface RunReport {
   categories?: Record<string, number>;
   steps: string[];
   error?: string;
+  /** Records deleted since this analysis ran (IMP-89); its grouping is stale. */
+  deleted_records?: number;
+}
+
+/** Model tokens as the model server counted them (IMP-82). */
+export interface TokenTotals {
+  calls: number;
+  prompt_tokens: number;
+  output_tokens: number;
+  /** Calls recorded without counts (timeouts, errors); not in the totals. */
+  uncounted: number;
+}
+
+/** Totals plus each part: stages of a run, or prd/stories/report of a document. */
+export interface TokenUsage extends TokenTotals {
+  parts: Record<string, TokenTotals>;
 }
 
 export interface RunOut {
@@ -346,6 +404,26 @@ export interface RunOut {
   remaining_seconds?: number | null;
   config: Record<string, unknown>;
   report: RunReport | null;
+  error: string | null;
+  /** Pipeline stages in order (IMP-80); runs before it show every stage waiting. */
+  stages?: StageOut[];
+  attempt?: number | null;
+  max_attempts?: number | null;
+  /** When a failed attempt will be retried, while the job waits. */
+  retry_at?: string | null;
+  tokens?: TokenUsage | null;
+}
+
+export type StageStatus = "waiting" | "running" | "done" | "retrying" | "failed";
+
+/** One stage of an analysis run; counts are read from the database when it finished. */
+export interface StageOut {
+  name: string;
+  status: StageStatus;
+  started_at: string | null;
+  finished_at: string | null;
+  attempt: number | null;
+  counts: Record<string, number>;
   error: string | null;
 }
 
@@ -451,7 +529,19 @@ export interface InsightsFilters {
   from?: string;
   to?: string;
   source_type?: string;
+  /** One import's records only (IMP-83). */
+  import_id?: string;
   pain_points_only?: boolean;
+}
+
+/** A finished feedback import that can scope Insights, Requests and Priorities (IMP-83). */
+export interface ImportScopeOut {
+  id: string;
+  original_filename: string | null;
+  source_type: string;
+  created_at: string;
+  /** Classified records of this import in the current analysis; 0 = not in it yet. */
+  records: number;
 }
 
 export interface InsightsOut {
@@ -574,6 +664,8 @@ export interface ScoringIn {
 export interface PrioritiesOut {
   run_id: string | null;
   run_finished_at: string | null;
+  /** Set when the ranking uses one import's records only (IMP-83). */
+  import_id?: string | null;
   default_effort_weeks: number;
   /** The framework that ranked these items (IMP-72). */
   scoring: ScoringOut;
@@ -606,16 +698,47 @@ export interface DocSection {
 
 export interface DocIssue {
   section: string;
-  kind: "unknown_citation" | "uncited_statement";
+  kind: "unknown_citation" | "uncited_statement" | "deleted_evidence";
   detail: string;
 }
 
 export interface DocEvidence {
   code: string;
-  record_id: string;
+  /** Null once the record was deleted (IMP-89). */
+  record_id: string | null;
   text: string;
   source_type: string;
   occurred_at: string | null;
+  deleted?: boolean;
+}
+
+// ---- deletion (IMP-89)
+export interface DeletionImpactOut {
+  records: number;
+  analysed: number;
+  themes: number;
+  request_groups: number;
+  documents: number;
+  milestones: number;
+  answers: number;
+  human_labels: number;
+  /** Uploads changed: a record's row is cut out of its file; an import's file is deleted. */
+  files: number;
+  /** Theme names citing the records; they read "Theme N, renaming after deletion". */
+  theme_names: number;
+  /** Request group titles taken from the records' asks; another member's ask replaces them. */
+  group_names: number;
+}
+
+export interface ImportImpactOut extends DeletionImpactOut {
+  import_id: string;
+  name: string;
+  metric_observations: number;
+}
+
+export interface RecordDeletedOut {
+  record_id: string;
+  deleted: number;
 }
 
 export interface DocCriterion {
@@ -646,6 +769,7 @@ export interface DocumentDetailOut extends DocumentOut {
   model: string | null;
   prompt_version: string | null;
   change_note: string | null;
+  tokens?: TokenUsage | null;
 }
 
 export interface DocumentEditIn {
@@ -867,7 +991,8 @@ export interface ChatSessionOut {
 
 export interface ChatCitation {
   code: string;
-  record_id: string;
+  /** Null once the record was deleted (IMP-89). */
+  record_id: string | null;
 }
 
 export interface ChatStatement {
@@ -875,17 +1000,21 @@ export interface ChatStatement {
   text: string;
   quote: string | null;
   citations: ChatCitation[];
+  /** A record it cited was deleted since (IMP-89). */
+  evidence_lost?: boolean;
 }
 
 export interface ChatEvidence {
   code: string;
-  record_id: string;
+  /** Null once the record was deleted (IMP-89). */
+  record_id: string | null;
   text: string;
   source_type: string;
   occurred_at: string | null;
   /** The exact phrase a statement quoted from this record, for the highlight. */
   phrase: string | null;
   cited: boolean;
+  deleted?: boolean;
 }
 
 export interface ChatChartItem {
@@ -934,8 +1063,18 @@ export interface ChatAnswer {
   incomplete_reason: string | null;
   removed: number;
   tools: ChatToolCall[];
-  model_calls: { call_id: string; outcome: string; ms: number | null }[];
+  model_calls: {
+    call_id: string;
+    outcome: string;
+    ms: number | null;
+    model?: string;
+    prompt_tokens?: number | null;
+    output_tokens?: number | null;
+  }[];
+  tokens?: TokenUsage | null;
   timings: { total_ms: number; first_statement_ms: number | null };
+  /** Misspelt words of the question read as the workspace names they are close to (IMP-81). */
+  read_as?: { typed: string; read: string }[];
   model: string;
   message_id?: string;
 }
@@ -1080,4 +1219,174 @@ export interface ReportDetailOut extends ReportOut {
   issues_list: { section: string; kind: string; detail: string }[];
   model: string | null;
   prompt_version: string | null;
+  tokens?: TokenUsage | null;
+}
+
+// ---- observability (IMP-85, proposed for D09), Owners only
+export type ObservabilityWindow = "24h" | "7d" | "30d";
+
+export interface QueueRowOut {
+  job_type: string;
+  queued: number;
+  running: number;
+}
+
+export interface QueueOut {
+  rows: QueueRowOut[];
+  waiting: number;
+  running: number;
+  oldest_wait_seconds: number | null;
+}
+
+export interface JobErrorOut {
+  job_id: string;
+  job_type: string;
+  status: string;
+  /** The error type the worker recorded; never data. */
+  error: string | null;
+  attempts: number;
+  max_attempts: number;
+  at: string;
+  run_id: string | null;
+  import_id: string | null;
+  stage: string | null;
+  stage_error: string | null;
+}
+
+export interface ModelLatencyOut {
+  call_id: string;
+  model_tag: string;
+  provider: string;
+  calls: number;
+  failed: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  max_ms: number | null;
+  prompt_tokens: number;
+  output_tokens: number;
+}
+
+export interface ObservabilityOut {
+  window: ObservabilityWindow;
+  since: string;
+  checked_at: string;
+  health: Record<string, CheckOut>;
+  queue: QueueOut;
+  runs: RunOut[];
+  job_counts: Record<string, number>;
+  errors: JobErrorOut[];
+  models: ModelLatencyOut[];
+}
+
+export interface LogLineOut {
+  ts: string;
+  level: string;
+  logger: string;
+  message: string;
+  request_id: string | null;
+  job_id: string | null;
+  fields: Record<string, unknown>;
+}
+
+export interface RouteStatsOut {
+  route: string;
+  requests: number;
+  errors: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+}
+
+export interface LogsOut {
+  since: string;
+  capacity: number;
+  lines: LogLineOut[];
+  routes: RouteStatsOut[];
+}
+
+export interface RunModelOut {
+  call_id: string;
+  prompt_version: string | null;
+  model_tag: string;
+  provider: string;
+  /** Calls of this model and prompt in the run. */
+  calls: number;
+}
+
+export interface LineageOut {
+  record: RecordDetailOut;
+  stage: string;
+  import_status: string | null;
+  import_created_at: string | null;
+  run_id: string | null;
+  run_finished_at: string | null;
+  /** The run's CP-02 model and prompt version, when the local model labelled the record. */
+  labelled_by: RunModelOut[];
+  theme_source: string | null;
+  theme_probability: number | null;
+}
+
+/** What changed between a run and the run it replaced (IMP-87, proposed). */
+export type ChangeStatus = "new" | "growing" | "shrinking" | "steady" | "gone";
+
+export interface RunRefOut {
+  id: string;
+  finished_at: string | null;
+}
+
+export interface ChangeOut {
+  kind: "theme" | "request";
+  status: ChangeStatus;
+  /** The group in the newer run; null when gone. */
+  id: string | null;
+  previous_id: string | null;
+  name: string | null;
+  previous_name: string | null;
+  records: number;
+  previous_records: number;
+  share: number;
+  previous_share: number;
+  /** At least 5 records and two standard deviations; smaller changes are run-to-run variation. */
+  significant: boolean;
+  pain_point: boolean;
+  matched_by: "same" | "contained" | null;
+}
+
+export interface ChangesOut {
+  run: RunRefOut | null;
+  previous: RunRefOut | null;
+  themes: ChangeOut[];
+  requests: ChangeOut[];
+}
+
+/** Global search (IMP-88, proposed). */
+export interface SearchNameHit {
+  id: string;
+  title: string;
+  /** close: at least one word matched only as a near spelling. */
+  match: "exact" | "close";
+  matched_in: "name" | "details";
+  records: number | null;
+  pain_point: boolean | null;
+  status: string | null;
+}
+
+export interface SearchRecordHit {
+  id: string;
+  /** Masked text around the first match; never raw text. */
+  snippet: string;
+  source_type: string;
+  occurred_at: string | null;
+  theme: { id: string; name: string } | null;
+}
+
+export interface SearchOut {
+  query: string;
+  /** The record search's words after near spellings were read as feedback words. */
+  corrected: string | null;
+  run_id: string | null;
+  themes: SearchNameHit[];
+  requests: SearchNameHit[];
+  prds: SearchNameHit[];
+  records: SearchRecordHit[];
+  records_total: number;
 }

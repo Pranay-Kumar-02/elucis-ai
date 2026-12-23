@@ -24,6 +24,18 @@ export function CitationChip({ className, children, ...props }: ComponentProps<"
   );
 }
 
+/** A citation whose record was permanently deleted (IMP-89): kept as a marker, opens nothing. */
+export function DeletedChip({ code, className }: { code: string; className?: string }) {
+  return (
+    <span
+      className={cn(pill, "border border-dashed border-hairline text-ink-3", className)}
+      title="This record was permanently deleted; its text is no longer kept."
+    >
+      {code} · Record deleted
+    </span>
+  );
+}
+
 /** A plain fact pill (share, customers). */
 export function FactChip({ children, className }: { children: ReactNode; className?: string }) {
   return (

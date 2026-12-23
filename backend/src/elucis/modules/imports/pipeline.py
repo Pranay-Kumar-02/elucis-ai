@@ -20,8 +20,9 @@ Call chain::
 from __future__ import annotations
 
 import logging
+import time
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
@@ -77,13 +78,26 @@ class IngestState:
 
     position: int = 0
     flags: Counter[str] = field(default_factory=Counter)
+    # IMP-80: seconds spent in each stage, and records changed by cleaning and masking
+    seconds: dict[str, float] = field(default_factory=dict)
+    changed: Counter[str] = field(default_factory=Counter)
 
     @classmethod
     def from_cursor(cls, cursor: dict[str, Any]) -> IngestState:
-        return cls(int(cursor.get("position", 0)), Counter(cursor.get("flags", {})))
+        return cls(
+            int(cursor.get("position", 0)),
+            Counter(cursor.get("flags", {})),
+            {str(k): float(v) for k, v in cursor.get("seconds", {}).items()},
+            Counter(cursor.get("changed", {})),
+        )
 
     def to_cursor(self) -> dict[str, Any]:
-        return {"position": self.position, "flags": dict(self.flags)}
+        return {
+            "position": self.position,
+            "flags": dict(self.flags),
+            "seconds": {k: round(v, 3) for k, v in self.seconds.items()},
+            "changed": dict(self.changed),
+        }
 
 
 def run_ingest(ctx: JobContext, settings: Settings) -> str:
@@ -99,7 +113,7 @@ def run_ingest(ctx: JobContext, settings: Settings) -> str:
         while state.position < total:
             _ingest_batch(ctx, batch_ctx, adapter, validator, state, total=total)
         metrics = validator.source_type is SourceType.METRICS
-        return _finish(ctx, import_id, received=total, flags=state.flags, metrics=metrics)
+        return _finish(ctx, import_id, received=total, state=state, metrics=metrics)
     except Exception as exc:
         if ctx.job.attempts >= ctx.job.max_attempts:  # no retry left: say so on the import
             _mark_failed(ctx, import_id, f"Processing stopped: {type(exc).__name__}.")
@@ -173,6 +187,7 @@ def _ingest_batch(
     metrics: list[MetricObservation] = []
     errors: list[dict[str, Any]] = []
     flags: Counter[str] = Counter()
+    began = time.perf_counter()
     for batch, _cursor in adapter.fetch_range(state.position, stop):
         for item in batch:
             result = validator.validate(item)
@@ -183,6 +198,9 @@ def _ingest_batch(
                 valid.append(result)
             elif isinstance(result, MetricObservation):
                 metrics.append(result)
+    seconds: defaultdict[str, float] = defaultdict(float)
+    seconds["validate"] = time.perf_counter() - began
+    batch_ctx.seconds, batch_ctx.changed = defaultdict(float), Counter()
     with ctx.step() as (db, queue):
         if metrics:
             overlap = str(ctx.job.payload.get("metric_overlap", "keep"))
@@ -190,6 +208,7 @@ def _ingest_batch(
             flags.update({KEPT: kept, REPLACED: replaced})
         records, failures = prepare_batch(db, batch_ctx, valid)
         errors += failures
+        storing = time.perf_counter()
         if records:
             db.execute(
                 pg_insert(FeedbackRecord)
@@ -200,9 +219,25 @@ def _ingest_batch(
             )
         if errors:
             db.execute(pg_insert(ImportRowError).values(errors))
-        next_state = IngestState(stop, state.flags + flags)
-        queue.checkpoint(ctx.job, next_state.to_cursor(), {"processed": stop, "total": total})
+        for stage, spent in batch_ctx.seconds.items():
+            seconds[stage] += spent
+        seconds["store"] += time.perf_counter() - storing
+        for stage, spent in state.seconds.items():
+            seconds[stage] += spent
+        next_state = IngestState(
+            stop,
+            state.flags + flags,
+            dict(seconds),
+            state.changed + batch_ctx.changed,
+        )
+        cursor = next_state.to_cursor()
+        queue.checkpoint(
+            ctx.job,
+            cursor,
+            {"processed": stop, "total": total, "seconds": cursor["seconds"]},
+        )
     state.position, state.flags = next_state.position, next_state.flags
+    state.seconds, state.changed = next_state.seconds, next_state.changed
 
 
 def _finish(
@@ -210,12 +245,17 @@ def _finish(
     import_id: uuid.UUID,
     *,
     received: int,
-    flags: Counter[str],
+    state: IngestState,
     metrics: bool = False,
 ) -> str:
     with ctx.step() as (db, _queue):
         build = build_metrics_report if metrics else build_report
-        report = build(db, ctx.job.workspace_id, import_id, received, flags)
+        report = build(db, ctx.job.workspace_id, import_id, received, state.flags)
+        report["stages"] = {  # IMP-80, measured by this job
+            "seconds": {k: round(v, 3) for k, v in state.seconds.items()},
+            "cleaned": int(state.changed.get("cleaned", 0)),
+            "masked_records": int(state.changed.get("masked", 0)),
+        }
         if report["reconciled"]:
             with_errors = report["rejected"] > 0 or report["failed"] > 0
             status = "completed_with_errors" if with_errors else "completed"

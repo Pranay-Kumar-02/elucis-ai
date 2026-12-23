@@ -149,3 +149,114 @@ def test_request_evidence_in_one_query_matches_one_query_per_group(
                 filters=filters, first=[], by_centroid=False, limit=limit,
             )  # fmt: skip
             assert batched.get(group, []) == one
+
+
+# ---------------------------------------------------------------- one import's view, IMP-83
+SECOND = (
+    "\n".join(
+        ["review,user,date"]
+        + [
+            f"Checkout fails at the pay step on device {i},k{i},2026-10-{2 + i:02d}"
+            for i in range(6)
+        ]
+    )
+    + "\n"
+)
+
+
+def _import(owner: ApiClient, ws: str, content: str) -> str:
+    file_id = owner.call(
+        "POST",
+        f"/workspaces/{ws}/files",
+        files={"file": ("second.csv", content.encode(), "text/csv")},
+        data={"source_type": "review"},
+    ).json()["id"]
+    mapping = {"text": "review", "customer_id": "user", "occurred_at": "date"}
+    body = {"source_file_id": file_id, "source_type": "review", "column_mapping": mapping}
+    r = owner.call("POST", f"/workspaces/{ws}/imports", json=body)
+    assert r.status_code == 202, r.text
+    return str(r.json()["resource_id"])
+
+
+@pytest.fixture
+def two_imports(
+    analysed: dict[str, Any],  # noqa: F811
+    worker_engine: Engine,
+    api_settings: Settings,
+) -> dict[str, Any]:
+    """The 37 records plus a second import of 6 checkout records, analysed together."""
+    second = _import(analysed["owner"], analysed["ws"], SECOND)
+    _work(worker_engine, api_settings, FakeGateway())
+    run_id = _run(analysed["owner"], analysed["ws"])
+    _work(worker_engine, api_settings, FakeGateway())
+    return {**analysed, "run_id": run_id, "second": second}
+
+
+def test_each_import_scopes_insights_requests_and_priorities(two_imports: dict[str, Any]) -> None:
+    run = two_imports
+    scopes = _get(run, "/insights/imports").json()
+    assert len(scopes) == 2
+    by_id = {s["id"]: s for s in scopes}
+    assert scopes[0]["id"] == run["second"]  # newest first
+    assert by_id[run["second"]]["original_filename"] == "second.csv"
+    full = _get(run, "/insights").json()
+    assert sum(s["records"] for s in scopes) == full["records_analysed"] == 43
+    first = next(s["id"] for s in scopes if s["id"] != run["second"])
+
+    total_by_theme: dict[str, int] = {}
+    for scope in scopes:
+        one = _get(run, "/insights", import_id=scope["id"]).json()
+        assert one["filters"]["import_id"] == scope["id"]
+        assert one["records_analysed"] == scope["records"]
+        assert sum(t["record_count"] for t in one["themes"]) + one["unassigned"] == scope["records"]
+        for t in one["themes"]:
+            total_by_theme[t["id"]] = total_by_theme.get(t["id"], 0) + t["record_count"]
+            assert all(e["record_id"] for e in t["evidence"])
+    # The two imports' counts add up to the whole run, theme by theme.
+    assert total_by_theme == {t["id"]: t["record_count"] for t in full["themes"]}
+
+    # The second file has no dark-mode lines, so no request group in its view.
+    assert _get(run, "/requests", import_id=run["second"]).json()["items"] == []
+    requests = _get(run, "/requests", import_id=first).json()["items"]
+    assert [r["record_count"] for r in requests] == [12]
+
+    ranked = _get(run, "/priorities", import_id=run["second"]).json()
+    assert ranked["import_id"] == run["second"]
+    assert ranked["items"] and all(i["kind"] == "theme" for i in ranked["items"])
+    assert sum(i["record_count"] for i in ranked["items"]) <= 6
+    assert [i["rank"] for i in ranked["items"]] == list(range(1, len(ranked["items"]) + 1))
+    assert _get(run, "/priorities").json()["import_id"] is None
+
+
+def test_an_import_filter_must_name_a_finished_feedback_import_here(
+    run: dict[str, Any], browser: Browser
+) -> None:
+    unknown = str(uuid.uuid4())
+    for path in ("/insights", "/themes", "/requests", "/priorities"):
+        r = _get(run, path, import_id=unknown)
+        assert r.status_code == 404, path
+        assert r.json()["error"]["code"] == "not_found"
+    assert _get(run, "/insights", import_id="not-a-uuid").status_code == 422
+
+    # Another workspace's import is not visible here, and this one's is not visible there.
+    other = browser()
+    other.sign_up()
+    ws = other.call("POST", "/workspaces", json={"name": "Other"}).json()["id"]
+    (mine,) = _get(run, "/insights/imports").json()
+    r = other.call("GET", f"/workspaces/{ws}/insights", params={"import_id": mine["id"]})
+    assert r.status_code == 404
+    assert other.call("GET", f"/workspaces/{ws}/insights/imports").json() == []
+    r = other.call("GET", f"/workspaces/{run['ws']}/insights/imports")
+    assert r.status_code in {403, 404}
+
+
+def test_an_import_after_the_run_is_listed_with_no_records_yet(
+    run: dict[str, Any], worker_engine: Engine, api_settings: Settings
+) -> None:
+    second = _import(run["owner"], run["ws"], SECOND)
+    _work(worker_engine, api_settings, FakeGateway())
+    scopes = {s["id"]: s["records"] for s in _get(run, "/insights/imports").json()}
+    assert scopes[second] == 0
+    empty = _get(run, "/insights", import_id=second).json()
+    assert (empty["records_analysed"], empty["themes"], empty["requests"]) == (0, [], [])
+    assert _get(run, "/priorities", import_id=second).json()["items"] == []

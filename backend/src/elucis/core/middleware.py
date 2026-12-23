@@ -17,7 +17,7 @@ from typing import Any
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from elucis.core.errors import error_body
-from elucis.core.logging import request_id_var
+from elucis.core.logging import log_scope_var, request_id_var
 
 logger = logging.getLogger("elucis.access")
 error_logger = logging.getLogger("elucis.errors")
@@ -144,6 +144,7 @@ class RequestContextMiddleware:
         exchange = _Exchange(send, receive, limit, upload, request_id)
 
         token = request_id_var.set(request_id)
+        scope_token = log_scope_var.set({})
         started = time.perf_counter()
         try:
             declared = headers.get(b"content-length", b"")
@@ -166,6 +167,7 @@ class RequestContextMiddleware:
                 exchange.status,
                 extra={"duration_ms": round((time.perf_counter() - started) * 1000, 1)},
             )
+            log_scope_var.reset(scope_token)
             request_id_var.reset(token)
 
 

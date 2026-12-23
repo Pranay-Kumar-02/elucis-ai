@@ -19,13 +19,16 @@ from elucis.core.errors import (
 )
 from elucis.db.models import AnalysisRun, FeedbackRecord, Job, RecordClassification, Workspace
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
-from elucis.modules.analysis.config import config_hash, run_config
+from elucis.modules.analysis.config import config_hash, labels_key, run_config
 from elucis.modules.analysis.progress import remaining_seconds
-from elucis.modules.analysis.schemas import AnalysisStatusOut, RunOut
+from elucis.modules.analysis.schemas import AnalysisStatusOut, RunOut, StageOut
+from elucis.modules.analysis.stages import ORDER
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.identity.repository import enqueue_job
 from elucis.modules.identity.schemas import JobRef
+from elucis.modules.usage import tokens
+from elucis.modules.usage.tokens import TokenUsage
 
 ACTIVE = ("queued", "running")
 
@@ -48,8 +51,32 @@ def _analysable(db: Session, ws: uuid.UUID) -> Any:
     )
 
 
+def _reusable(
+    db: Session, ws: uuid.UUID, previous: uuid.UUID | None, config: dict[str, Any]
+) -> bool:
+    """The current run's labels and asks can be reused when it succeeded with the same
+    models, fast classifier, backup and prompt versions (IMP-86)."""
+    if previous is None:
+        return False
+    row = db.execute(
+        select(AnalysisRun.status, AnalysisRun.config).where(
+            AnalysisRun.workspace_id == ws, AnalysisRun.id == previous
+        )
+    ).one_or_none()
+    return (
+        row is not None
+        and row.status == "succeeded"
+        and (row.config or {}).get("labels_key") == config["labels_key"]
+    )
+
+
 def start_run(
-    db: Session, settings: Settings, ctx: WorkspaceContext, idempotency_key: str | None
+    db: Session,
+    settings: Settings,
+    ctx: WorkspaceContext,
+    idempotency_key: str | None,
+    *,
+    mode: str = "full",
 ) -> JobRef:
     key = None
     if idempotency_key is not None:
@@ -80,6 +107,11 @@ def start_run(
     ).first()
     if running is not None:
         raise RunInProgressError()
+    from elucis.modules.deletion.service import (  # noqa: PLC0415 - deletion imports insights
+        refuse_removal_pending,
+    )
+
+    refuse_removal_pending(db, ctx.workspace_id)
     if db.execute(_analysable(db, ctx.workspace_id)).scalar_one() == 0:
         raise NoAnalysableRecordsError()
     check_models(settings)
@@ -90,6 +122,13 @@ def start_run(
         )
     ).one()
     config = run_config(settings, backup=bool(backup))
+    config["labels_key"] = labels_key(config)
+    config["mode"] = mode
+    config["reuse_from"] = (
+        str(previous)
+        if mode == "incremental" and _reusable(db, ctx.workspace_id, previous, config)
+        else None
+    )
     run_id = uuid.uuid4()
     job_id = enqueue_job(
         db,
@@ -128,7 +167,16 @@ def start_run(
 # ---------------------------------------------------------------- reading runs
 def _query(ws: uuid.UUID) -> Any:
     return (
-        select(AnalysisRun, Job.cursor, Job.progress, Job.error)
+        select(
+            AnalysisRun,
+            Job.cursor,
+            Job.progress,
+            Job.error,
+            Job.status,
+            Job.attempts,
+            Job.max_attempts,
+            Job.run_after,
+        )
         .outerjoin(
             Job, and_(Job.workspace_id == AnalysisRun.workspace_id, Job.id == AnalysisRun.job_id)
         )
@@ -142,9 +190,10 @@ def _current_id(db: Session, ws: uuid.UUID) -> uuid.UUID | None:
     ).scalar_one_or_none()
 
 
-def _out(row: Any, current: uuid.UUID | None) -> RunOut:
-    run, cursor, progress, error = row
+def _out(row: Any, current: uuid.UUID | None, used: TokenUsage | None = None) -> RunOut:
+    run, cursor, progress, error, job_status, attempts, max_attempts, run_after = row
     active = run.status in ACTIVE
+    retrying = active and job_status == "retry_wait"
     failure = (run.report or {}).get("error") if run.status == "failed" else None
     return RunOut(
         id=run.id,
@@ -160,7 +209,31 @@ def _out(row: Any, current: uuid.UUID | None) -> RunOut:
         config=run.config,
         report=run.report,
         error=failure or (error if run.status == "failed" else None),
+        stages=stage_list(run.stages or {}),
+        attempt=attempts if run.job_id else None,
+        max_attempts=max_attempts if run.job_id else None,
+        retry_at=run_after if retrying else None,
+        tokens=used,
     )
+
+
+def stage_list(stored: dict[str, Any]) -> list[StageOut]:
+    """The run's stages in pipeline order; stages not reached yet are ``waiting``."""
+    out = []
+    for name in ORDER:
+        entry = stored.get(name) or {}
+        out.append(
+            StageOut(
+                name=name,
+                status=entry.get("status", "waiting"),
+                started_at=entry.get("started_at"),
+                finished_at=entry.get("finished_at"),
+                attempt=entry.get("attempt"),
+                counts=entry.get("counts") or {},
+                error=entry.get("error"),
+            )
+        )
+    return out
 
 
 def list_runs(db: Session, ctx: WorkspaceContext, *, limit: int) -> list[RunOut]:
@@ -168,14 +241,17 @@ def list_runs(db: Session, ctx: WorkspaceContext, *, limit: int) -> list[RunOut]
     rows = db.execute(
         _query(ctx.workspace_id).order_by(AnalysisRun.created_at.desc()).limit(limit)
     ).all()
-    return [_out(r, current) for r in rows]
+    used = tokens.for_runs(db, ctx.workspace_id, [r[0].job_id for r in rows])
+    return [_out(r, current, used.get(r[0].job_id) if r[0].job_id else None) for r in rows]
 
 
 def get_run(db: Session, ctx: WorkspaceContext, run_id: uuid.UUID) -> RunOut:
     row = db.execute(_query(ctx.workspace_id).where(AnalysisRun.id == run_id)).one_or_none()
     if row is None:
         raise NotFoundError("The analysis run was not found.")
-    return _out(row, _current_id(db, ctx.workspace_id))
+    job = row[0].job_id
+    used = tokens.for_runs(db, ctx.workspace_id, [job]).get(job) if job else None
+    return _out(row, _current_id(db, ctx.workspace_id), used)
 
 
 def analysis_status(db: Session, ctx: WorkspaceContext) -> AnalysisStatusOut:

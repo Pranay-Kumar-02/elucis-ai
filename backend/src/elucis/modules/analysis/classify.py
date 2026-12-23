@@ -23,7 +23,7 @@ import uuid
 from typing import Any
 
 import numpy as np
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -139,6 +139,78 @@ def _review_scores(rows: list[dict[str, Any]], vectors: dict[uuid.UUID, np.ndarr
         )
 
 
+REUSE_LABELS = text(
+    """
+    WITH source AS (
+        SELECT s.*, row_number() OVER (
+                   ORDER BY fr.created_at, fr.row_number, fr.segment_index, fr.id) AS pos,
+               count(*) OVER () AS total
+        FROM record_classifications s
+        JOIN feedback_records fr
+          ON fr.workspace_id = s.workspace_id AND fr.id = s.record_id AND fr.analysable
+        WHERE s.workspace_id = :ws AND s.analysis_run_id = :source AND s.status = 'classified'
+          AND EXISTS (SELECT 1 FROM record_embeddings e WHERE e.workspace_id = s.workspace_id
+                      AND e.record_id = s.record_id AND e.model_id = :model)
+    )
+    INSERT INTO record_classifications (workspace_id, analysis_run_id, record_id, status,
+        category, sentiment, sarcasm, method, confidence, calibrated, classifier_agreement,
+        classifier_disagreement, classifier_sentiment_agreement)
+    SELECT workspace_id, :run, record_id, status, category, sentiment, sarcasm, method,
+        confidence, calibrated, classifier_agreement, classifier_disagreement,
+        classifier_sentiment_agreement
+    FROM source
+    WHERE pos <= (total / :batch) * :batch
+    ON CONFLICT DO NOTHING
+    """
+)
+
+REUSED_COUNT = text(
+    """
+    WITH source AS (
+        SELECT s.*, row_number() OVER (
+                   ORDER BY fr.created_at, fr.row_number, fr.segment_index, fr.id) AS pos,
+               count(*) OVER () AS total
+        FROM record_classifications s
+        JOIN feedback_records fr
+          ON fr.workspace_id = s.workspace_id AND fr.id = s.record_id AND fr.analysable
+        WHERE s.workspace_id = :ws AND s.analysis_run_id = :source AND s.status = 'classified'
+          AND EXISTS (SELECT 1 FROM record_embeddings e WHERE e.workspace_id = s.workspace_id
+                      AND e.record_id = s.record_id AND e.model_id = :model)
+    )
+    SELECT count(*) FROM source s
+    WHERE s.pos <= (s.total / :batch) * :batch
+      AND EXISTS (SELECT 1 FROM record_classifications r WHERE r.workspace_id = :ws
+                  AND r.analysis_run_id = :run AND r.record_id = s.record_id)
+    """
+)
+
+
+def reuse_labels(db: Session, ws: uuid.UUID, run: RunContext) -> None:
+    """IMP-86: a record's text never changes after import, so a label the source run stored
+    under the same models and prompts can be kept. CP-02 reads records in batches of
+    ``BATCH`` and its labels depend on a record's batch neighbours, so only whole batches are
+    kept: the source run's last, partial batch is asked again together with the new records,
+    and every batch of new records then holds the same records as in a full run. Copied
+    first, so only the rest go to the fast classifier and CP-02. Idempotent."""
+    if run.reuse_from is not None:
+        db.execute(
+            REUSE_LABELS,
+            {
+                "run": run.run_id,
+                "ws": ws,
+                "source": run.reuse_from,
+                "model": CURRENT_EMBEDDING_MODEL,
+                "batch": BATCH,
+            },
+        )
+
+
+def reused_count(db: Session, ws: uuid.UUID, run_id: uuid.UUID, source: uuid.UUID) -> int:
+    """How many of the run's labels ``reuse_labels`` copied: the same whole batches."""
+    params = {"ws": ws, "source": source, "model": CURRENT_EMBEDDING_MODEL, "batch": BATCH}
+    return int(db.execute(REUSED_COUNT, {**params, "run": run_id}).scalar_one())
+
+
 def classify_step(ctx: JobContext, run: RunContext) -> None:
     """Per round of ``run.concurrency`` batches: read (short transaction; the fast classifier,
     if on, labels what it is sure about) -> CP-02 calls for the rest, up to ``run.concurrency``
@@ -147,6 +219,7 @@ def classify_step(ctx: JobContext, run: RunContext) -> None:
     ws, run_id = ctx.job.workspace_id, run.run_id
     with ctx.step() as (db, queue):
         prompt_ids = register_prompts(db, CP02)
+        reuse_labels(db, ws, run)
         rc = RecordClassification
         base = db.execute(
             select(func.count()).where(

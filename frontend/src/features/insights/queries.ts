@@ -11,7 +11,12 @@ export const insightsKeys = {
     ["insights", ws, "request", id, filters] as const,
   record: (ws: string, id: string) => ["insights", ws, "record", id] as const,
   themes: (ws: string) => ["insights", ws, "themes"] as const,
-  requests: (ws: string) => ["insights", ws, "requests"] as const,
+  requests: (ws: string, importId?: string) =>
+    importId
+      ? (["insights", ws, "requests", importId] as const)
+      : (["insights", ws, "requests"] as const),
+  imports: (ws: string) => ["insights", ws, "imports"] as const,
+  changes: (ws: string, runId: string) => ["insights", ws, "changes", runId] as const,
   records: (ws: string, group: Record<string, string>) =>
     ["insights", ws, "records", group] as const,
 };
@@ -26,10 +31,19 @@ export function useThemes(ws: string | undefined) {
 }
 
 /** Every request group of the current run (API-37), for the Requests page. */
-export function useRequests(ws: string | undefined) {
+export function useRequests(ws: string | undefined, importId?: string) {
   return useQuery({
-    queryKey: insightsKeys.requests(ws ?? "none"),
-    queryFn: ({ signal }) => api.requests(ws ?? "", signal),
+    queryKey: insightsKeys.requests(ws ?? "none", importId),
+    queryFn: ({ signal }) => api.requests(ws ?? "", importId, signal),
+    enabled: Boolean(ws),
+  });
+}
+
+/** Finished feedback imports with their records in the current analysis (IMP-83). */
+export function useImportScopes(ws: string | undefined) {
+  return useQuery({
+    queryKey: insightsKeys.imports(ws ?? "none"),
+    queryFn: ({ signal }) => api.importScopes(ws ?? "", signal),
     enabled: Boolean(ws),
   });
 }
@@ -76,5 +90,13 @@ export function useRecordDetail(ws: string, id: string | null) {
     queryKey: insightsKeys.record(ws, id ?? "none"),
     queryFn: ({ signal }) => api.recordDetail(ws, id ?? "", signal),
     enabled: Boolean(id),
+  });
+}
+
+/** What changed since the previous run, for the current run (IMP-87). */
+export function useRunChanges(ws: string, runId: string) {
+  return useQuery({
+    queryKey: insightsKeys.changes(ws, runId),
+    queryFn: ({ signal }) => api.runChanges(ws, signal),
   });
 }

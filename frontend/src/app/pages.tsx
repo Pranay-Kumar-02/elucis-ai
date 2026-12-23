@@ -58,6 +58,11 @@ export const ImportsPage = lazy(() =>
 export const SystemStatusPage = lazy(() =>
   import("@/features/system/SystemStatusPage").then((m) => ({ default: m.SystemStatusPage })),
 );
+export const ObservabilityPage = lazy(() =>
+  import("@/features/observability/ObservabilityPage").then((m) => ({
+    default: m.ObservabilityPage,
+  })),
+);
 export const MembersPage = lazy(() =>
   import("@/features/workspaces/MembersPage").then((m) => ({ default: m.MembersPage })),
 );
@@ -66,6 +71,12 @@ export const WorkspaceSettingsPage = lazy(() =>
     default: m.WorkspaceSettingsPage,
   })),
 );
+export const InvitePage = lazy(() =>
+  import("@/features/workspaces/InvitePage").then((m) => ({ default: m.InvitePage })),
+);
 export const WorkspacesPage = lazy(() =>
   import("@/features/workspaces/WorkspacesPage").then((m) => ({ default: m.WorkspacesPage })),
+);
+export const SearchPage = lazy(() =>
+  import("@/features/search/SearchPage").then((m) => ({ default: m.SearchPage })),
 );

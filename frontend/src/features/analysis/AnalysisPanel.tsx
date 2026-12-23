@@ -2,6 +2,8 @@ import { ChevronRight, Sparkles } from "lucide-react";
 import { Link } from "react-router";
 
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
+import { formatSeconds } from "@/components/pipeline/format";
+import { PipelineStages } from "@/components/pipeline/PipelineStages";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +16,8 @@ import {
   useAnalysisStatus,
   useStartAnalysis,
 } from "@/features/analysis/queries";
+import { TokenUsageList } from "@/components/usage/TokenUsageList";
+import { runSeconds, runStages, tokenStageLabels } from "@/features/analysis/stages";
 import { formatWhen } from "@/features/imports/labels";
 import type { MembershipOut, RunOut } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -91,6 +95,35 @@ function StepProgress({ run }: { run: RunOut }) {
   );
 }
 
+/** The run's stages while it runs (IMP-80), with the retry state and the step's estimate.
+ * Runs that have not reached the worker yet show the plain step line instead. */
+function RunProgress({ run }: { run: RunOut }) {
+  const stages = runStages(run);
+  if (stages.length === 0) return <StepProgress run={run} />;
+  const remaining = run.remaining_seconds;
+  return (
+    <div className="space-y-2">
+      {run.retry_at && (
+        <Alert>
+          <AlertTitle>
+            Attempt {run.attempt ?? 1} of {run.max_attempts ?? 3} stopped
+          </AlertTitle>
+          <AlertDescription>
+            The run will try again at {formatWhen(run.retry_at)} and continue from the stage it was
+            in. Nothing is lost.
+          </AlertDescription>
+        </Alert>
+      )}
+      <PipelineStages stages={stages} label="Analysis stages" />
+      {typeof remaining === "number" && (
+        <p className="tabular text-small text-muted-foreground" role="status">
+          {formatRemaining(remaining)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div>
@@ -150,15 +183,29 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
           </Button>
         ) : (
           canRun && (
-            <Button
-              variant={current ? "outline" : "default"}
-              onClick={() => {
-                start.mutate();
-              }}
-              disabled={running || start.isPending}
-            >
-              {running ? "Analysis running…" : current ? "Run again" : "Run analysis"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {current && !running && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    start.mutate("full");
+                  }}
+                  disabled={start.isPending}
+                  title="Ask the model again about every record, instead of reusing the labels of records already analysed"
+                >
+                  Full re-analysis
+                </Button>
+              )}
+              <Button
+                variant={current ? "outline" : "default"}
+                onClick={() => {
+                  start.mutate("incremental");
+                }}
+                disabled={running || start.isPending}
+              >
+                {running ? "Analysis running…" : current ? "Run again" : "Run analysis"}
+              </Button>
+            </div>
           )
         )}
       </div>
@@ -172,15 +219,20 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
               hint="Check System status, then try again."
             />
           )}
-          {running && latest && <StepProgress run={latest} />}
+          {running && latest && <RunProgress run={latest} />}
           {latest?.status === "failed" && (
-            <Alert variant="destructive">
-              <AlertTitle>The last run failed</AlertTitle>
-              <AlertDescription>
-                {latest.error ?? "The run stopped before it finished."} Previous results are still
-                shown.
-              </AlertDescription>
-            </Alert>
+            <>
+              <Alert variant="destructive">
+                <AlertTitle>The last run failed</AlertTitle>
+                <AlertDescription>
+                  {latest.error ?? "The run stopped before it finished."} Previous results are still
+                  shown.
+                </AlertDescription>
+              </Alert>
+              {runStages(latest).length > 0 && (
+                <PipelineStages stages={runStages(latest)} label="Stages of the failed run" />
+              )}
+            </>
           )}
         </div>
       )}
@@ -190,6 +242,14 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
           No analysis has run yet in this workspace.
         </p>
       )}
+
+      {report?.deleted_records ? (
+        <p className="mt-3 text-small text-ink-2" role="note">
+          {report.deleted_records.toLocaleString()}{" "}
+          {report.deleted_records === 1 ? "record" : "records"} deleted since this analysis; run it
+          again to regroup.
+        </p>
+      ) : null}
 
       {report && (
         <details className="group mt-3">
@@ -222,6 +282,17 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
                 <Fact label="Could not be read" value={report.embedding_failed.toLocaleString()} />
               )}
             </dl>
+            {runStages(current).length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-caption font-medium text-muted-foreground">
+                  Stages
+                  {runSeconds(current) !== null &&
+                    ` · ${formatSeconds(runSeconds(current) ?? 0)} in total`}
+                </h3>
+                <PipelineStages stages={runStages(current)} label="Stages of this run" />
+              </div>
+            )}
+            {current.tokens && <TokenUsageList usage={current.tokens} labels={tokenStageLabels} />}
             {report.categories && Object.keys(report.categories).length > 0 && (
               <div>
                 <h3 className="text-caption font-medium text-muted-foreground">Feedback by type</h3>

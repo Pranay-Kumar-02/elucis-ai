@@ -123,6 +123,7 @@ class AnalysisRun(StdColumns, Base):
     job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     triggered_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     report: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    stages: Mapped[dict[str, Any]] = mapped_column(Json, server_default=EMPTY_OBJECT)  # IMP-80
     started_at: Mapped[datetime | None] = mapped_column(Timestamp)
     finished_at: Mapped[datetime | None] = mapped_column(Timestamp)
 
@@ -414,7 +415,7 @@ class HumanLabel(StdColumns, Base):
         ),
         check_in(HL, "sentiment", "positive", "neutral", "negative", "mixed"),
         check_in(HL, "decision", "accepted", "corrected"),
-        tenant_fk(HL, "record_id", "feedback_records"),
+        tenant_fk(HL, "record_id", "feedback_records", ondelete="CASCADE"),
         user_fk(HL, "created_by"),
     )
 

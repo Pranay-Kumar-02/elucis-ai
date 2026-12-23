@@ -12,6 +12,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DecisionLinks, LinkedRecords } from "@/features/insights/GroupDetail";
 import { OpenRecordContext } from "@/features/insights/openRecord";
+import { ImportScopeNote, ImportScopeSelect } from "@/features/insights/ImportScope";
+import { useImportParam } from "@/features/insights/importParam";
 import { useRequestDetail, useRequests } from "@/features/insights/queries";
 import { RecordDrawer } from "@/features/insights/RecordDrawer";
 import { RequestTable } from "@/features/insights/RequestTable";
@@ -196,8 +198,24 @@ function RequestsView({
 export function RequestsPage() {
   const { active } = useActiveWorkspace();
   const ws = active?.workspace_id;
-  const requests = useRequests(ws);
-  const priorities = usePriorities(ws);
+  const [importId, setImportId] = useImportParam();
+  const requests = useRequests(ws, importId);
+  const priorities = usePriorities(ws, importId);
+  const scope = ws && (
+    <div className="mb-4 flex flex-wrap items-center gap-3">
+      <ImportScopeSelect ws={ws} value={importId} onChange={setImportId} />
+      {importId && (
+        <ImportScopeNote
+          ws={ws}
+          importId={importId}
+          what="Counting"
+          onClear={() => {
+            setImportId(undefined);
+          }}
+        />
+      )}
+    </div>
+  );
 
   const header = (
     <PageHeader
@@ -267,10 +285,19 @@ export function RequestsPage() {
     return (
       <>
         {header}
+        {scope}
         <div className="rounded-xl border bg-card">
           <EmptyState
-            title="No feature requests in this analysis"
-            description="No record in the current analysis asks for something new or changed."
+            title={
+              importId
+                ? "No feature requests in this import"
+                : "No feature requests in this analysis"
+            }
+            description={
+              importId
+                ? "No record of this import in the current analysis asks for something new or changed."
+                : "No record in the current analysis asks for something new or changed."
+            }
           />
         </div>
       </>
@@ -282,6 +309,7 @@ export function RequestsPage() {
   return (
     <>
       {header}
+      {scope}
       <RequestsView ws={ws} requests={requests.data.items} ranks={ranks} />
     </>
   );

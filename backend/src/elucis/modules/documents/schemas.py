@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from elucis.modules.usage.tokens import TokenUsage
+
 DocStatus = Literal["generating", "draft", "approved", "generation_failed"]
 
 
@@ -35,16 +37,17 @@ class SectionOut(BaseModel):
 
 class IssueOut(BaseModel):
     section: str
-    kind: Literal["unknown_citation", "uncited_statement"]
+    kind: Literal["unknown_citation", "uncited_statement", "deleted_evidence"]
     detail: str
 
 
 class EvidenceItemOut(BaseModel):
     code: str = Field(description="The marker used in the text, e.g. E3")
-    record_id: uuid.UUID
+    record_id: uuid.UUID | None = Field(description="None once the record was deleted")
     text: str = Field(description="Masked customer text, as the model saw it")
     source_type: str
     occurred_at: datetime | None
+    deleted: bool = Field(default=False, description="The record was deleted (IMP-89); no text")
 
 
 class Criterion(BaseModel):
@@ -77,6 +80,9 @@ class DocumentDetailOut(DocumentOut):
     prompt_version: str | None
     stories_prompt_version: str | None
     change_note: str | None
+    tokens: TokenUsage | None = Field(
+        default=None, description="Model tokens of every job that wrote it, by part (IMP-82)"
+    )
 
 
 class SectionIn(BaseModel):

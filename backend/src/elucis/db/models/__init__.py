@@ -45,6 +45,7 @@ from elucis.db.models.identity import (
     Session,
     User,
     Workspace,
+    WorkspaceInvitation,
     WorkspaceMembership,
 )
 from elucis.db.models.ingestion import (
@@ -80,6 +81,7 @@ UNSCOPED_TABLES = frozenset(
         "prompt_versions",
         "workspaces",
         "workspace_memberships",
+        "workspace_invitations",  # IMP-84: read before the invitee is a member
     }
 )
 
@@ -140,5 +142,6 @@ __all__ = [
     "UserStory",
     "VerificationResult",
     "Workspace",
+    "WorkspaceInvitation",
     "WorkspaceMembership",
 ]

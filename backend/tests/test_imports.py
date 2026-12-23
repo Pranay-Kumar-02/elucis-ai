@@ -192,7 +192,16 @@ def test_ingest_stores_records_and_errors_and_reconciles(
     assert report["reconciled"] is True
     assert report["flags"]["occurred_at_unparseable"] == 1
     assert report["date_range"]["from"].startswith("2026-10-02")
-    assert detail["progress"] == {"processed": 3, "total": 3}
+    progress = detail["progress"]
+    assert (progress["processed"], progress["total"]) == (3, 3)
+    assert set(progress["seconds"]) == {
+        "validate",
+        "clean",
+        "mask",
+        "deduplicate",
+        "filter",
+        "store",
+    }
     assert _count(owner_engine, ws, "feedback_records", import_id) == 2
 
     errors = owner.call("GET", f"/workspaces/{ws}/imports/{import_id}/errors").json()["items"]
@@ -288,7 +297,7 @@ def test_a_reconciliation_mismatch_fails_the_import(
     state = IngestState()
     pipeline._ingest_batch(ctx, batch_ctx, adapter, validator, state, total=3)
     # Pretend the file had one more row than was accounted for.
-    status = pipeline._finish(ctx, uuid.UUID(ref["resource_id"]), received=4, flags=state.flags)
+    status = pipeline._finish(ctx, uuid.UUID(ref["resource_id"]), received=4, state=state)
     assert status == "failed"
     detail = owner.call("GET", f"/workspaces/{ws}/imports/{ref['resource_id']}").json()
     assert detail["status"] == "failed"

@@ -7,10 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDay } from "@/features/imports/labels";
 import { useOpenRecord } from "@/features/insights/openRecord";
-import { quoteNumbers } from "@/features/assistant/format";
+import { evidenceKey, quoteNumbers } from "@/features/assistant/format";
+import { DeletedChip } from "@/components/evidence/Chips";
+import { DeletedQuote } from "@/components/evidence/DeletedQuote";
 import { WeeklyChart } from "@/features/insights/WeeklyChart";
 import { sourceTypes } from "@/features/sources/fields";
 import type { ChatAnswer, ChatChart, ChatEvidence, ChatLink, ChatStatement } from "@/lib/api/types";
+import { tokensText } from "@/components/usage/format";
 import { cn } from "@/lib/utils";
 
 const sourceLabel = (v: string) => sourceTypes.find((t) => t.value === v)?.label ?? v;
@@ -34,13 +37,17 @@ const outcomeLabels: Record<string, string> = {
   error: "failed",
 };
 
+const num = new Intl.NumberFormat("en");
+
 const callLabels: Record<string, string> = {
+  EMBED: "Embedded a search phrase",
   "CP-09/plan": "Chose what to read",
   "CP-09/answer": "Wrote the answer",
   "CP-09/fix": "Fixed statements that failed the checks",
 };
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const seconds = (ms: number) =>
+  ms < 100 ? `${String(Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`;
 
 /** Statements as one paragraph, each followed by chips for the records it cites. */
 export function Statements({
@@ -57,14 +64,24 @@ export function Statements({
         <span key={s.index}>
           {s.text}{" "}
           {s.citations.map((c) => {
-            const n = numbers.get(c.record_id);
+            const n = numbers.get(evidenceKey(c));
+            const recordId = c.record_id;
+            if (recordId === null) {
+              return (
+                <DeletedChip
+                  key={evidenceKey(c)}
+                  code={n ? String(n) : c.code}
+                  className="mr-1 px-2 py-0 text-caption"
+                />
+              );
+            }
             return (
               <CitationChip
-                key={c.record_id}
+                key={recordId}
                 className="mr-1 px-2 py-0 align-baseline text-caption"
                 aria-label={`Open quote ${n ? String(n) : c.code}`}
                 onClick={() => {
-                  openRecord(c.record_id);
+                  openRecord(recordId);
                 }}
               >
                 {n ?? c.code}
@@ -164,34 +181,41 @@ export function Quotes({ evidence, title }: { evidence: ChatEvidence[]; title: s
     <section className="space-y-3">
       <h3 className="text-small font-semibold text-ink-2">{title}</h3>
       <div className="grid gap-3 lg:grid-cols-2">
-        {evidence.map((e, i) => (
-          <PullQuote
-            key={e.record_id}
-            compact
-            clamp
-            text={e.text}
-            highlight={e.phrase}
-            caption={
-              <>
-                {e.cited && <span className="font-medium text-ink-2">Quote {i + 1} · </span>}
-                {sourceLabel(e.source_type)}
-                {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
-              </>
-            }
-            action={
-              <Button
-                variant="ghost"
-                size="sm"
-                className="-mr-2 font-medium text-lagoon"
-                onClick={() => {
-                  openRecord(e.record_id);
-                }}
-              >
-                Open record
-              </Button>
-            }
-          />
-        ))}
+        {evidence.map((e, i) =>
+          e.deleted || e.record_id === null ? (
+            <DeletedQuote
+              key={evidenceKey(e)}
+              label={e.cited ? `Quote ${String(i + 1)}` : e.code}
+            />
+          ) : (
+            <PullQuote
+              key={e.record_id}
+              compact
+              clamp
+              text={e.text}
+              highlight={e.phrase}
+              caption={
+                <>
+                  {e.cited && <span className="font-medium text-ink-2">Quote {i + 1} · </span>}
+                  {sourceLabel(e.source_type)}
+                  {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
+                </>
+              }
+              action={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-mr-2 font-medium text-lagoon"
+                  onClick={() => {
+                    if (e.record_id) openRecord(e.record_id);
+                  }}
+                >
+                  Open record
+                </Button>
+              }
+            />
+          ),
+        )}
       </div>
     </section>
   );
@@ -211,6 +235,17 @@ function HowBuilt({ answer }: { answer: ChatAnswer }) {
         How this answer was built
       </summary>
       <div className="mt-3 space-y-3">
+        {answer.read_as && answer.read_as.length > 0 && (
+          <p>
+            Read the question with{" "}
+            {answer.read_as.map((r, i) => (
+              <span key={r.typed}>
+                {i > 0 && ", "}“{r.typed}” as “{r.read}”
+              </span>
+            ))}
+            , the closest names in this workspace. The question is kept as you typed it.
+          </p>
+        )}
         {answer.tools.length > 0 ? (
           <ol className="space-y-1.5">
             {answer.tools.map((t, i) => (
@@ -231,9 +266,13 @@ function HowBuilt({ answer }: { answer: ChatAnswer }) {
         <ul className="space-y-1">
           {answer.model_calls.map((c, i) => (
             <li key={`${c.call_id}-${String(i)}`}>
-              {callLabels[c.call_id] ?? c.call_id} ({c.call_id}, {answer.model}):{" "}
+              {callLabels[c.call_id] ?? c.call_id} ({c.call_id}, {c.model ?? answer.model}):{" "}
               {c.outcome === "ok" ? "done" : c.outcome.replace("_", " ")}
               {c.ms !== null && `, ${seconds(c.ms)}`}
+              {typeof c.prompt_tokens === "number" &&
+                `, ${num.format(c.prompt_tokens)} tokens in${
+                  typeof c.output_tokens === "number" ? `, ${num.format(c.output_tokens)} out` : ""
+                }`}
             </li>
           ))}
         </ul>
@@ -242,6 +281,7 @@ function HowBuilt({ answer }: { answer: ChatAnswer }) {
           answer read, quotes them exactly, and uses only computed figures)
           {answer.removed > 0 && `; ${String(answer.removed)} removed because they failed them`}.
           Total time {seconds(answer.timings.total_ms)}.
+          {answer.tokens && ` Model tokens: ${tokensText(answer.tokens)}.`}
         </p>
       </div>
     </details>
@@ -338,7 +378,7 @@ export function AnswerCard({
       <Links links={answer.links} />
       {answer.kind !== "out_of_scope" && (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-64">
             <HowBuilt answer={answer} />
           </div>
           {onFeedback && answer.kind !== "error" && (

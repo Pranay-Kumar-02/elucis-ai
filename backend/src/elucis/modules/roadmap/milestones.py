@@ -503,8 +503,15 @@ def _milestone_out(row: RoadmapMilestone, live: Live) -> MilestoneOut:
                 for lane, i in items
             ],
             "effort_weeks": sum(i.effort_weeks for _, i in items),
-            "evidence": [{k: p[k] for k in prd.PackItem.__slots__} for p in pack],
-            "issues": content.get("issues", []),
+            "evidence": [
+                {**{k: p[k] for k in prd.PackItem.__slots__}, "deleted": bool(p.get("deleted"))}
+                for p in pack
+            ],
+            "issues": list(content.get("issues", []))
+            + prd.deleted_evidence(
+                [("goal", content.get("goal", "")), ("rationale", content.get("rationale", ""))],
+                pack,
+            ),
             "model": row.model,
             "prompt_version": (row.prompt_versions or {}).get(CP11.call_id),
             "created_at": row.created_at,

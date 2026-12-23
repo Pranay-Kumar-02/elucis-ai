@@ -5,6 +5,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+### Added
+- Permanent deletion for Owners: delete one record from the record panel, or remove an import with all its records and its uploaded file (type the import's name to confirm), after seeing what it affects. PRDs, reports, milestones and Assistant answers that cited them stay, with each citation shown as "Record deleted" and the statements flagged. Deleting one record cuts its row out of the uploaded file and keeps the rest; a theme name that cited it reads "Theme N, renaming after deletion" until the next analysis, and a request group titled with its words takes the ask its other records share; the audit log keeps who and when, never the deleted text (#134). Migration 0021.
+- Pipeline stages on the Dashboard and the import page: each stage of an import (validate, clean, mask, duplicates, spam filter, store) and of an analysis run (spam filter, embed, classify, group, name, requests, done) with its status, the counts it stored, the time it took, and clear failure and retry states (#125). Migration 0019.
+- The Assistant on every page: a button at the bottom right opens it in a side panel that keeps its conversation across pages and reloads (#126).
+- Model token usage, as counted by the model server: per analysis run and stage in the run details, per PRD and report, and per Assistant answer in "How this answer was built" (#127).
+- Members: deactivate and reactivate access, invitation links for people without an account (single use, 14 days, revocable), and a matrix of what each role can do, read from the server's own checks (#129). Migration 0020.
+- Observability for Owners (Settings › Observability): service health, queue, the latest runs with each stage's time, failed jobs, model latency and tokens per call, this workspace's recent log lines by request ID, and a record's lineage from file to theme (#130).
+- Incremental analysis: "Run again" asks the model only about records added since the last run and keeps the rest, about 3 times faster on 1,600 records with the same results as a full run; "Full re-analysis" asks about every record, and changed models or prompts always run in full (#131).
+- Global search: a search box in the top bar (press "/") finds themes, request groups, PRDs and records in the workspace, tolerates misspellings ("pasword" finds "password"), and searches only masked text (#133).
+- "Since the last analysis" on the Dashboard: new, growing, shrinking and gone themes and request groups compared with the previous run, each linked to its theme or group; changes within normal run-to-run variation are counted, not listed (#132).
+- Insights, Requests and Priorities for one import: choose an import (or follow the links on its report page) and every count, quote and rank comes from that import's records in the latest analysis (#128).
+- The Assistant reads misspelt names of themes, request groups, PRDs and metric areas as the names they are close to, and says how it read the question (#126).
+
+### Fixed
+- Observability's request buttons and the Members permission table read correctly to screen readers, and Observability no longer jumps while it loads (#152).
+- Frontend tests run on half the processor cores, so tests no longer time out when the machine is busy (#146).
+- CSV imports read doubled quotes (`""`) as one quote on every Python release; older releases kept both when the sniffer guessed the quoting wrongly (#149).
+- The Assistant reads a typo in a count the same way as in a search, so "accnt suspended no reason, how many?" counts the matching theme (#138).
+- "How many" about one theme or request group now answers with that item's own count (#126).
+
 ## [0.2.1] - 2026-12-16
 
 Fixes from the production-readiness QA of v0.2.0 ([QA report](docs/evaluation/QA_REPORT.md)). No migration.
@@ -145,7 +167,8 @@ and local models through Ollama.
 - Continuous integration pins the pgvector database image to an exact version, after an
   unpinned image moved to a new major version and failed every build
 
-[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/Pranay-Kumar-02/elucis-ai/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.3.0
 [0.2.1]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Pranay-Kumar-02/elucis-ai/releases/tag/v0.1.0

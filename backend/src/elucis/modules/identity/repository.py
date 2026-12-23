@@ -140,7 +140,7 @@ def memberships_for_user(db: Session, user_id: uuid.UUID) -> list[tuple[uuid.UUI
     rows = db.execute(
         select(Workspace.id, Workspace.name, WorkspaceMembership.role)
         .join(WorkspaceMembership, WorkspaceMembership.workspace_id == Workspace.id)
-        .where(WorkspaceMembership.user_id == user_id)
+        .where(WorkspaceMembership.user_id == user_id, WorkspaceMembership.deactivated_at.is_(None))
         .order_by(Workspace.created_at, Workspace.id)
     ).all()
     return [(ws_id, name, role) for ws_id, name, role in rows]
@@ -152,7 +152,7 @@ def workspaces_for_user(
     query = (
         select(Workspace, WorkspaceMembership.role)
         .join(WorkspaceMembership, WorkspaceMembership.workspace_id == Workspace.id)
-        .where(WorkspaceMembership.user_id == user_id)
+        .where(WorkspaceMembership.user_id == user_id, WorkspaceMembership.deactivated_at.is_(None))
         .order_by(Workspace.created_at, Workspace.id)
         .limit(limit + 1)
     )
@@ -162,10 +162,12 @@ def workspaces_for_user(
 
 
 def membership_role(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID) -> str | None:
+    """The role of an active member; None for non-members and deactivated members (IMP-84)."""
     role: str | None = db.execute(
         select(WorkspaceMembership.role).where(
             WorkspaceMembership.workspace_id == workspace_id,
             WorkspaceMembership.user_id == user_id,
+            WorkspaceMembership.deactivated_at.is_(None),
         )
     ).scalar_one_or_none()
     return role
@@ -236,13 +238,14 @@ def member(
 
 
 def lock_owners(db: Session, workspace_id: uuid.UUID) -> list[uuid.UUID]:
-    """Owners of the workspace, locked until the transaction ends (last-Owner rule)."""
+    """Active Owners of the workspace, locked until the transaction ends (last-Owner rule)."""
     return list(
         db.execute(
             select(WorkspaceMembership.user_id)
             .where(
                 WorkspaceMembership.workspace_id == workspace_id,
                 WorkspaceMembership.role == "owner",
+                WorkspaceMembership.deactivated_at.is_(None),
             )
             .with_for_update()
         ).scalars()
@@ -257,6 +260,20 @@ def set_member_role(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID, ro
             WorkspaceMembership.user_id == user_id,
         )
         .values(role=role)
+    )
+
+
+def set_member_active(
+    db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID, *, by: uuid.UUID | None
+) -> None:
+    """Deactivate (``by`` = the Owner) or reactivate (``by`` = None) a membership."""
+    db.execute(
+        update(WorkspaceMembership)
+        .where(
+            WorkspaceMembership.workspace_id == workspace_id,
+            WorkspaceMembership.user_id == user_id,
+        )
+        .values(deactivated_at=func.now() if by else None, deactivated_by=by)
     )
 
 

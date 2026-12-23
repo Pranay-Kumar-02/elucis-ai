@@ -63,7 +63,7 @@ class PackItem:
 @dataclass(frozen=True, slots=True)
 class Issue:
     section: str
-    kind: str  # "unknown_citation" | "uncited_statement"
+    kind: str  # "unknown_citation" | "uncited_statement" | "deleted_evidence"
     detail: str
 
 
@@ -323,6 +323,42 @@ def issues_json(issues: Sequence[Issue]) -> list[dict[str, str]]:
     return [asdict(i) for i in issues]
 
 
+def deleted_evidence(
+    parts: Iterable[tuple[str, str]],
+    pack: Sequence[dict[str, Any]],
+    stories: Sequence[dict[str, Any]] = (),
+) -> list[dict[str, str]]:
+    """Read time (IMP-89): the statements citing a record deleted since they were written. The
+    citation stays in the text; its evidence item is marked ``deleted`` and has no text."""
+    gone = {str(p["code"]) for p in pack if p.get("deleted")}
+    if not gone:
+        return []
+    found: list[Issue] = []
+    for key, text in parts:
+        for line in text.splitlines():
+            codes = [c for c in dict.fromkeys(MARKER.findall(line)) if c in gone]
+            if codes:
+                statement = line.strip().lstrip("-*").strip()
+                short = statement if len(statement) <= 80 else statement[:79] + "…"
+                detail = f"Cites a deleted record ({', '.join(codes)}): “{short}”"
+                found.append(Issue(key, "deleted_evidence", detail))
+    for n, story in enumerate(stories, start=1):
+        codes = [c for c in dict.fromkeys(story.get("evidence", [])) if c in gone]
+        if codes:
+            detail = f"Story {n} cites a deleted record ({', '.join(codes)})"
+            found.append(Issue(STORIES, "deleted_evidence", detail))
+    return issues_json(found)
+
+
+def evidence_line(p: dict[str, Any], source: str) -> str:
+    """One evidence item in a Markdown export; a deleted record has no text left."""
+    if p.get("deleted"):
+        return f"- **{p['code']}** (record deleted)"
+    when = f", {p['occurred_at'][:10]}" if p.get("occurred_at") else ""
+    quote = " ".join(str(p["text"]).split())
+    return f"- **{p['code']}** ({source}{when}, record {p['record_id']}): “{quote}”"
+
+
 def to_markdown(
     title: str,
     sections: Sequence[dict[str, str]],
@@ -360,10 +396,5 @@ def to_markdown(
         lines.append("")
     lines += ["## Evidence records", ""]
     for p in pack:
-        when = f", {p['occurred_at'][:10]}" if p.get("occurred_at") else ""
-        quote = " ".join(str(p["text"]).split())
-        lines.append(
-            f"- **{p['code']}** ({SOURCE_NAMES.get(p['source_type'], p['source_type'])}{when}, "
-            f"record {p['record_id']}): “{quote}”"
-        )
+        lines.append(evidence_line(p, SOURCE_NAMES.get(p["source_type"], p["source_type"])))
     return "\n".join(lines).rstrip() + "\n"

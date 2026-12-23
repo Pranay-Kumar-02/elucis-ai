@@ -10,6 +10,8 @@ export const workspaceKeys = {
   all: ["workspaces"] as const,
   one: (id: string) => ["workspaces", id] as const,
   members: (id: string) => ["workspaces", id, "members"] as const,
+  invitations: (id: string) => ["workspaces", id, "invitations"] as const,
+  permissions: (id: string) => ["workspaces", id, "permissions"] as const,
 };
 
 export function useWorkspaces() {
@@ -97,4 +99,41 @@ export function useChangeRole(id: string) {
 
 export function useRemoveMember(id: string) {
   return useMemberMutation(id, (userId: string) => api.removeMember(id, userId));
+}
+
+export function useSetMemberActive(id: string) {
+  return useMemberMutation(id, (input: { userId: string; active: boolean }) =>
+    api.setMemberActive(id, input.userId, input.active),
+  );
+}
+
+export function useInvitations(id: string) {
+  return useQuery({
+    queryKey: workspaceKeys.invitations(id),
+    queryFn: ({ signal }) => api.invitations(id, signal),
+  });
+}
+
+export function useCreateInvitation(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { email: string; role: Role }) => api.createInvitation(id, input),
+    onSuccess: () => client.invalidateQueries({ queryKey: workspaceKeys.invitations(id) }),
+  });
+}
+
+export function useRevokeInvitation(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (invitationId: string) => api.revokeInvitation(id, invitationId),
+    onSuccess: () => client.invalidateQueries({ queryKey: workspaceKeys.invitations(id) }),
+  });
+}
+
+export function usePermissions(id: string) {
+  return useQuery({
+    queryKey: workspaceKeys.permissions(id),
+    queryFn: ({ signal }) => api.permissions(id, signal),
+    staleTime: Infinity, // fixed by the server's routes
+  });
 }

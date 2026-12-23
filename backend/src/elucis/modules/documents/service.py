@@ -47,6 +47,7 @@ from elucis.modules.identity.repository import enqueue_job
 from elucis.modules.identity.schemas import JobRef
 from elucis.modules.prioritisation import service as prioritisation
 from elucis.modules.prioritisation.schemas import Kind
+from elucis.modules.usage import tokens
 
 ACTIVE_JOB = ("queued", "running", "retry_wait")
 
@@ -189,6 +190,19 @@ def _rows(db: Session, ws: uuid.UUID, doc_id: uuid.UUID | None = None) -> list[A
     return list(db.execute(query).all())
 
 
+def _issues(version: Any) -> list[dict[str, str]]:
+    """The stored flags, and the statements citing a record deleted since (IMP-89)."""
+    if version is None:
+        return []
+    content = version.content or {}
+    sections = content.get("sections", [])
+    return list(content.get("issues", [])) + prd.deleted_evidence(
+        [(s["key"], s["markdown"]) for s in sections],
+        (version.evidence_pack or {}).get("items", []),
+        content.get("stories", []),
+    )
+
+
 def _summary(row: Any) -> DocumentOut:
     doc, kind, source_title, live, version = row
     return DocumentOut(
@@ -199,7 +213,7 @@ def _summary(row: Any) -> DocumentOut:
         source_title=source_title,
         source_in_current_run=bool(live),
         current_version=doc.current_version,
-        issues=len(version.content.get("issues", [])) if version else 0,
+        issues=len(_issues(version)),
         created_at=doc.created_at,
         updated_at=version.created_at if version else None,
     )
@@ -233,7 +247,7 @@ def document_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> Do
         sections=[SectionOut(**s) for s in content.get("sections", [])],
         stories=[Story(**s) for s in content.get("stories", [])],
         stories_status=_stories_status(job),
-        issues_list=[IssueOut(**i) for i in content.get("issues", [])],
+        issues_list=[IssueOut.model_validate(i) for i in _issues(version)],
         evidence=[
             EvidenceItemOut(**p)
             for p in (version.evidence_pack if version else {}).get("items", [])
@@ -243,6 +257,7 @@ def document_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> Do
         prompt_version=prompts.get("CP-06"),
         stories_prompt_version=prompts.get("CP-06/stories"),
         change_note=version.change_note if version else None,
+        tokens=tokens.for_document(db, ctx.workspace_id, doc_id),
     )
 
 

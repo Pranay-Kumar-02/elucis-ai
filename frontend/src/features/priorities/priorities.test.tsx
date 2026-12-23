@@ -409,3 +409,39 @@ describe("usage metrics on Priorities and Insights (IMP-74)", () => {
     });
   });
 });
+
+describe("Priorities for one import (IMP-83)", () => {
+  const scopes = [
+    {
+      id: "imp-2",
+      original_filename: "march.csv",
+      source_type: "review",
+      created_at: "2026-12-01T10:00:00Z",
+      records: 6,
+    },
+    {
+      id: "imp-1",
+      original_filename: "reviews.csv",
+      source_type: "review",
+      created_at: "2026-11-01T10:00:00Z",
+      records: 34,
+    },
+  ];
+
+  it("ranks on the import's records, says so, and explains an empty ranking", async () => {
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/insights/imports`]: () => json(scopes),
+      [`${WS}/priorities`]: () => json({ ...list, import_id: "imp-2", items: [] }),
+    });
+    await renderSignedIn("/priorities?import=imp-2");
+    expect(await screen.findByText("Nothing to prioritise in this import")).toBeVisible();
+    await waitFor(() => {
+      const notes = screen.getAllByRole("status").map((n) => n.textContent);
+      expect(notes.some((t) => t.includes("Ranked on records from march.csv"))).toBe(true);
+    });
+    const urls = fetchMock.mock.calls.map(([u]) => (typeof u === "string" ? u : ""));
+    expect(urls.some((u) => u.endsWith("/priorities?import_id=imp-2"))).toBe(true);
+    expect(screen.getByLabelText("Import")).toHaveValue("imp-2");
+  });
+});
