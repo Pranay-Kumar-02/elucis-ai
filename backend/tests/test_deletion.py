@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from functools import partial
 from pathlib import Path
@@ -536,6 +537,64 @@ def test_names_and_cited_phrases_from_a_deleted_record_are_not_kept(
     assert owner.call("DELETE", f"/workspaces/{ws}/feedback/{cites}").status_code == 200
     kept = _rows(owner_engine, ws, "SELECT name FROM themes WHERE id = :t", t=locked)[0][0]
     assert kept == "Checkout trouble"
+
+
+@pytest.mark.db
+def test_a_group_left_with_no_request_reads_as_a_placeholder(
+    analysed: dict[str, Any],  # noqa: F811
+    worker_engine: Engine,
+    owner_engine: Engine,
+    api_settings: Settings,
+) -> None:
+    owner, ws = analysed["owner"], analysed["ws"]
+    _run(owner, ws)
+    _work(worker_engine, api_settings, FakeGateway())
+    group_id, title = _rows(
+        owner_engine,
+        ws,
+        "SELECT a.id, a.title FROM aggregated_requests a JOIN request_memberships m"
+        " ON m.request_id = a.id GROUP BY a.id, a.title ORDER BY count(*), a.id LIMIT 1",
+    )[0]
+    members = [
+        str(r)
+        for (r,) in _rows(
+            owner_engine,
+            ws,
+            "SELECT record_id FROM request_memberships WHERE request_id = :g ORDER BY record_id",
+            g=group_id,
+        )
+    ]
+    path = f"/workspaces/{ws}/priorities/request/{group_id}/effort"
+    assert owner.call("PUT", path, json={"weeks": 3}).status_code == 200  # a copy of the title
+    for i, record_id in enumerate(members):
+        impact = owner.call("GET", f"/workspaces/{ws}/feedback/{record_id}/deletion-impact")
+        last = i == len(members) - 1
+        # While another record still asks the same thing, the title is theirs too and stays.
+        assert impact.json()["group_names"] == (1 if last else 0), impact.text
+        assert owner.call("DELETE", f"/workspaces/{ws}/feedback/{record_id}").status_code == 200
+        now = _rows(
+            owner_engine, ws, "SELECT title FROM aggregated_requests WHERE id = :g", g=group_id
+        )[0][0]
+        assert now == title if not last else now != title
+
+    # No record of the group is left, so no request can name it: a neutral placeholder.
+    assert re.fullmatch(rf"Request group \d+{re.escape(RENAMING)}", now), now
+    copies = _rows(
+        owner_engine, ws, "SELECT title FROM opportunities WHERE request_id = :g", g=group_id
+    )
+    assert copies == [(now,)]
+    # The fake's asks are generic ("Add a dark mode") and also appear in a prompt's examples,
+    # so the old title is checked where workspace data could keep it.
+    kept = _rows(
+        owner_engine,
+        ws,
+        "SELECT (SELECT count(*) FROM aggregated_requests WHERE title = :t)"
+        " + (SELECT count(*) FROM opportunities WHERE title = :t)"
+        " + (SELECT count(*) FROM request_memberships WHERE request_id = :g)",
+        t=title,
+        g=group_id,
+    )[0][0]
+    assert kept == 0
 
 
 @pytest.mark.db
