@@ -18,6 +18,9 @@ export function useObservability(ws: string, window: ObservabilityWindow) {
     queryKey: observabilityKeys.overview(ws, window),
     queryFn: ({ signal }) => api.observability(ws, window, signal),
     refetchInterval: 15_000,
+    // Another period keeps the figures on screen until its own arrive (the Refresh button
+    // spins meanwhile). Only within one workspace: another workspace's figures never show.
+    placeholderData: (previous, query) => (query?.queryKey[1] === ws ? previous : undefined),
   });
 }
 
