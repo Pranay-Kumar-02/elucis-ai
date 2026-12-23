@@ -170,7 +170,7 @@ const lineage = {
   theme_probability: 0.84,
 };
 
-function handlers(extra: Record<string, () => Response> = {}) {
+function handlers(extra: Record<string, () => Response | Promise<Response>> = {}) {
   return {
     "/api/v1/health": () => json(healthyResponse),
     [`${WS}/observability`]: () => json(overview),
@@ -196,7 +196,7 @@ describe("observability (IMP-85)", () => {
       await screen.findByRole("table", { name: "Log lines, newest first" }),
     ).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /Show only request 01JFQ8Z0/ }));
+    await userEvent.click(screen.getByRole("button", { name: "00ABCDEF: show only this request" }));
     await waitFor(() => {
       const urls = fetchMock.mock.calls.map(([u]) => u as string);
       expect(urls.some((u) => u.includes("request_id=01JFQ8Z0000000000000ABCDEF"))).toBe(true);
@@ -271,5 +271,24 @@ describe("observability (IMP-85)", () => {
     await renderSignedIn("/settings/observability");
     expect(await screen.findByText("Observability could not load")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Try again|Retry/ })).toBeInTheDocument();
+    // The panels below still show once the overview has answered, even with an error.
+    expect(await screen.findByRole("region", { name: "Logs" })).toBeInTheDocument();
+  });
+
+  it("shows the panels below only once the overview has answered, so nothing jumps", async () => {
+    let answer: (r: Response) => void = () => undefined;
+    mockFetch(
+      handlers({
+        [`${WS}/observability`]: () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      }),
+    );
+    await renderSignedIn("/settings/observability");
+    expect(await screen.findByLabelText("Loading observability")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Logs" })).toBeNull();
+    answer(json(overview));
+    expect(await screen.findByRole("region", { name: "Logs" })).toBeInTheDocument();
   });
 });

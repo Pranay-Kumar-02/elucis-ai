@@ -159,7 +159,10 @@ export function LogsPanel({ ws }: { ws: string }) {
                         <button
                           type="button"
                           className="font-mono text-small text-lagoon underline-offset-2 hover:underline"
-                          aria-label={`Show only request ${line.request_id}`}
+                          // The name starts with the visible text (speech input says what it sees);
+                          // the full ID is in the tooltip.
+                          aria-label={`${line.request_id.slice(-8)}: show only this request`}
+                          title={`Show only request ${line.request_id}`}
                           onClick={() => {
                             filterBy(line.request_id ?? "");
                           }}

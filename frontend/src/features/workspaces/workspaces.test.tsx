@@ -413,13 +413,10 @@ describe("members and access (IMP-84)", () => {
     await renderSignedIn("/settings/members");
     const matrix = await screen.findByRole("table", { name: "Permissions by role" });
     const row = within(matrix).getByRole("row", { name: /Run the analysis/ });
+    // The area names its row (a row header), so screen readers read it with each cell.
+    expect(within(row).getByRole("rowheader")).toHaveTextContent("Run the analysis");
     const cells = within(row).getAllByRole("cell");
-    expect(cells.map((c) => c.textContent)).toEqual([
-      "Run the analysis",
-      "Allowed",
-      "Allowed",
-      "Not allowed",
-    ]);
+    expect(cells.map((c) => c.textContent)).toEqual(["Allowed", "Allowed", "Not allowed"]);
     expect(
       within(matrix).getByRole("columnheader", { name: /Viewer\s*\(you\)/ }),
     ).toBeInTheDocument();

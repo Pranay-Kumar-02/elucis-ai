@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { EmptyState } from "@/components/layout/EmptyState";
@@ -312,7 +312,9 @@ function ModelsPanel({ models, period }: { models: ModelLatencyOut[]; period: st
   );
 }
 
-function Overview({ ws }: { ws: string }) {
+/** The overview, then ``below`` once the overview has answered: its height depends on the data,
+ * so panels shown under it earlier would jump down when it arrives. */
+function Overview({ ws, below }: { ws: string; below: ReactNode }) {
   const [params, setParams] = useSearchParams();
   const raw = params.get("window");
   const window: ObservabilityWindow = raw === "24h" || raw === "30d" ? raw : "7d";
@@ -381,6 +383,7 @@ function Overview({ ws }: { ws: string }) {
           <ModelsPanel models={overview.data.models} period={period} />
         </div>
       )}
+      {!overview.isPending && below}
     </>
   );
 }
@@ -400,9 +403,15 @@ export function ObservabilityPage() {
       <SettingsTabs />
       {isOwner ? (
         <div className="space-y-6">
-          <Overview ws={active.workspace_id} />
-          <LogsPanel ws={active.workspace_id} />
-          <LineagePanel ws={active.workspace_id} />
+          <Overview
+            ws={active.workspace_id}
+            below={
+              <>
+                <LogsPanel ws={active.workspace_id} />
+                <LineagePanel ws={active.workspace_id} />
+              </>
+            }
+          />
         </div>
       ) : (
         <EmptyState

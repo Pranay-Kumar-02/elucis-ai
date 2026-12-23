@@ -65,9 +65,10 @@ export function PermissionMatrix({ workspaceId }: { workspaceId: string }) {
               <TableBody>
                 {matrix.data.rows.map((row) => (
                   <TableRow key={`${row.area}-${row.min_role}`}>
-                    <TableCell scope="row" className="font-medium">
+                    {/* a row header: scope belongs on <th>, styled like the other cells */}
+                    <th scope="row" className="p-2 text-left align-top font-medium">
                       {row.label}
-                    </TableCell>
+                    </th>
                     {matrix.data.roles.map((role) => {
                       const allowed = RANK[role] >= RANK[row.min_role];
                       return (
