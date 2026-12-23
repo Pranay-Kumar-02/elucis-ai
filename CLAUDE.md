@@ -18,6 +18,7 @@ Follow the SRS and design. Do not silently change a design decision or the stack
 - Real loading, empty and error states. No mock data presented as real, no fake success, no fabricated AI output.
 - Report feature status as: implemented and verified / partial / designed only / blocked. "Complete" means frontend + backend + database + validation + error handling + tests, all run.
 - Never claim something works without running it. Never claim PostgreSQL or Ollama is configured without checking.
+- The global Three.js, GSAP, Lenis and Poly Haven rule does not apply to this project (owner, 24 Dec 2026): the UI keeps its own Evidence Room design and stack.
 - No overengineering. No Redis, Celery or other brokers, and no LangChain, LangGraph, CrewAI or agent frameworks, without explicit approval.
 
 ## Safety rules
