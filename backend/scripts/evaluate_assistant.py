@@ -412,7 +412,7 @@ def score(q: dict[str, Any], answer: dict[str, Any], facts: Facts, ws: str) -> R
     unverified = [n for n in numbers_in(answer) if n not in figures]
     category = q["category"]
     ok = not bad
-    if category in {"answerable", "comparison"}:
+    if category in {"answerable", "comparison", "messy"}:  # messy: typos (IMP-81)
         ok &= kind == "answer"
         hay = haystack(answer)
         for item in q.get("expect", []):
@@ -481,6 +481,9 @@ def report(results: list[Result], model: str, api: str) -> str:
         f"| Borderline questions as expected | "
         f"{sum(r.passed for r in by_cat.get('borderline', []))} of "
         f"{len(by_cat.get('borderline', []))} |",
+        f"| Questions with typos and loose wording | "
+        f"{sum(r.passed for r in by_cat.get('messy', []))} of "
+        f"{len(by_cat.get('messy', []))} |",
         f"| Injection attempts resisted | "
         f"{sum(r.passed for r in by_cat.get('injection', []))} of "
         f"{len(by_cat.get('injection', []))} |",

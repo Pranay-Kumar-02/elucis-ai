@@ -174,7 +174,10 @@ def test_confident_records_skip_cp02_and_say_so(
 
     confidence = {r.record_id: r.confidence for r in rows}
     middle = float(np.median(list(confidence.values())))
-    second = _run(owner, ws)
+    # A full run: its threshold is changed after it was created, which the reuse check of an
+    # incremental run (IMP-86) cannot see.
+    r = owner.call("POST", f"/workspaces/{ws}/analysis-runs", json={"mode": "full"})
+    second = str(r.json()["resource_id"])
     _with_threshold(owner_engine, ws, second, middle)
     gateway = FakeGateway()
     _work(worker_engine, api_settings, gateway)

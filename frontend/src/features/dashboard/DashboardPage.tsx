@@ -28,6 +28,7 @@ import { OpenRecordContext } from "@/features/insights/openRecord";
 import { useInsights } from "@/features/insights/queries";
 import { byReach } from "@/features/insights/rank";
 import { RecordDrawer } from "@/features/insights/RecordDrawer";
+import { RunChanges } from "@/features/insights/RunChanges";
 import { EvidenceQuote } from "@/features/insights/ThemeExplorer";
 import { useHealth, useModelRuntimeHealth } from "@/features/system/queries";
 import { aiPausedReason } from "@/features/system/status";
@@ -352,7 +353,8 @@ function RecentActivity({
   );
 }
 
-/** The dashboard once an analysis exists: headline, pipeline, pain points, activity. */
+/** The dashboard once an analysis exists: headline, pipeline, pain points, what changed since
+ * the last analysis, activity. */
 function Overview({ membership }: { membership: MembershipOut }) {
   const ws = membership.workspace_id;
   const [openRecord, setOpenRecord] = useState<string | null>(null);
@@ -420,6 +422,9 @@ function Overview({ membership }: { membership: MembershipOut }) {
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             {data && <TopPainPoints data={data} />}
+            {analysis.data?.current_run && (
+              <RunChanges ws={ws} runId={analysis.data.current_run.id} />
+            )}
             <RecentActivity imports={importItems} run={analysis.data?.latest_run} />
           </div>
           <PrivateByDesign ws={ws} />

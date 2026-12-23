@@ -8,6 +8,9 @@ import uuid
 from fastapi import APIRouter
 
 from elucis.api.auth import DbDep, EditorDep, OwnerDep, ViewerDep
+from elucis.modules.insights import service as insights
+from elucis.modules.insights.router import ImportQuery
+from elucis.modules.insights.stats import Filters
 from elucis.modules.prioritisation import service
 from elucis.modules.prioritisation.schemas import (
     EffortIn,
@@ -25,8 +28,10 @@ router = APIRouter(prefix="/workspaces/{ws}", tags=["priorities"])
     "/priorities",
     summary="Pain points and request groups ranked by the workspace's framework (IMP-50, IMP-72)",
 )
-def list_priorities(*, ctx: ViewerDep, db: DbDep) -> PrioritiesOut:
-    return service.priorities(db, ctx)
+def list_priorities(*, ctx: ViewerDep, db: DbDep, import_id: ImportQuery = None) -> PrioritiesOut:
+    if import_id is not None:
+        insights.check_import(db, ctx.workspace_id, import_id)
+    return service.priorities(db, ctx, Filters(import_job_id=import_id))
 
 
 @router.put(

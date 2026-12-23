@@ -391,6 +391,8 @@ def _member_out(row: tuple[WorkspaceMembership, User]) -> MemberOut:
         display_name=user.display_name,
         role=membership.role,  # type: ignore[arg-type]
         added_at=membership.created_at,
+        active=membership.deactivated_at is None,
+        deactivated_at=membership.deactivated_at,
     )
 
 
@@ -446,10 +448,11 @@ def _ensure_another_owner(owners: list[uuid.UUID], user_id: uuid.UUID) -> None:
 def change_role(
     db: Session, ctx: WorkspaceContext, user_id: uuid.UUID, data: MemberPatch
 ) -> MemberOut:
-    previous = repo.membership_role(db, ctx.workspace_id, user_id)
-    if previous is None:
+    found = repo.member(db, ctx.workspace_id, user_id)
+    if found is None:
         raise NotFoundError()
-    if previous == "owner" and data.role != "owner":
+    previous = found[0].role
+    if previous == "owner" and data.role != "owner" and found[0].deactivated_at is None:
         _ensure_another_owner(repo.lock_owners(db, ctx.workspace_id), user_id)
     repo.set_member_role(db, ctx.workspace_id, user_id, data.role)
     record(
@@ -465,11 +468,44 @@ def change_role(
     return _member(db, ctx, user_id)
 
 
-def remove_member(db: Session, ctx: WorkspaceContext, user_id: uuid.UUID) -> None:
-    previous = repo.membership_role(db, ctx.workspace_id, user_id)
-    if previous is None:
+def set_member_active(
+    db: Session, ctx: WorkspaceContext, user_id: uuid.UUID, *, active: bool
+) -> MemberOut:
+    """Deactivate or reactivate a member (IMP-84): the row and role stay, access does not."""
+    found = repo.member(db, ctx.workspace_id, user_id)
+    if found is None:
         raise NotFoundError()
-    if previous == "owner":
+    membership = found[0]
+    if (membership.deactivated_at is None) == active:
+        return _member_out(found)  # already in that state: nothing to change or audit
+    if not active:
+        if user_id == ctx.principal.user_id:
+            raise ConflictError("You cannot deactivate yourself. Another Owner can.")
+        if membership.role == "owner":
+            _ensure_another_owner(repo.lock_owners(db, ctx.workspace_id), user_id)
+    repo.set_member_active(
+        db, ctx.workspace_id, user_id, by=None if active else ctx.principal.user_id
+    )
+    record(
+        db,
+        action="member.reactivated" if active else "member.deactivated",
+        workspace_id=ctx.workspace_id,
+        actor_user_id=ctx.principal.user_id,
+        target_type="user",
+        target_id=user_id,
+        details={"role": membership.role},
+        ip=ctx.principal.ip,
+    )
+    db.expire_all()
+    return _member(db, ctx, user_id)
+
+
+def remove_member(db: Session, ctx: WorkspaceContext, user_id: uuid.UUID) -> None:
+    found = repo.member(db, ctx.workspace_id, user_id)
+    if found is None:
+        raise NotFoundError()
+    previous = found[0].role
+    if previous == "owner" and found[0].deactivated_at is None:
         _ensure_another_owner(repo.lock_owners(db, ctx.workspace_id), user_id)
     repo.delete_member(db, ctx.workspace_id, user_id)
     record(

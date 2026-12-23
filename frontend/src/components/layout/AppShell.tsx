@@ -12,6 +12,8 @@ import { UserMenu } from "@/features/auth/UserMenu";
 import { AiRuntimeBanner } from "@/features/system/AiRuntimeBanner";
 import { ModelPill } from "@/features/system/ModelPill";
 import { StatusIndicator } from "@/features/system/StatusIndicator";
+import { AssistantDock } from "@/features/assistant/AssistantDock";
+import { HeaderSearch } from "@/features/search/HeaderSearch";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import { cn } from "@/lib/utils";
@@ -177,6 +179,7 @@ export function AppShell() {
             </ol>
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            {active && <HeaderSearch />}
             <ModelPill />
             <ThemeToggle />
             <UserMenu />
@@ -195,6 +198,7 @@ export function AppShell() {
           </Suspense>
         </main>
       </div>
+      <AssistantDock />
     </div>
   );
 }

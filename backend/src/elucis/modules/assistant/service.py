@@ -32,10 +32,12 @@ from sqlalchemy.orm import Session
 
 from elucis.ai.ollama import CallStats, EmbedResult, InvalidModelOutputError
 from elucis.ai.prompts import PromptSpec
+from elucis.core.config import get_settings
 from elucis.core.errors import ModelUnavailableError, NoAnalysisError
 from elucis.db.models import ChatMessage, ChatSession, FeedbackRecord, ToolCallRecord, Workspace
 from elucis.modules.analysis.gateway import log_call
 from elucis.modules.analysis.tasks import register_prompts
+from elucis.modules.assistant import fuzzy
 from elucis.modules.assistant.checks import problems
 from elucis.modules.assistant.prompts import (
     ANSWER,
@@ -62,6 +64,7 @@ from elucis.modules.assistant.tools import (
 )
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
+from elucis.modules.usage import tokens as usage
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -147,6 +150,8 @@ class _Run:
     chart: Cp09Chart | None = None  # which items the model wants charted; data from tools
     first_statement_ms: int | None = None
     incomplete: str | None = None
+    read_as: list[tuple[str, str]] = field(default_factory=list)  # IMP-81 corrections
+    hinted: list[tuple[str, str]] = field(default_factory=list)  # (code, title) offered
 
     def left(self) -> float:
         return self.started + DEADLINE_S - self.clock()
@@ -179,10 +184,8 @@ def ask(
         ).scalar_one_or_none()
         if run_id is None:
             raise NoAnalysisError
-        box = Toolbox(
-            ctx, run_id, embed=lambda q: gateway.embed([q]).vectors[0], question=run.question
-        )
-        index = box.index(db, INDEX_ITEMS)
+        box = Toolbox(ctx, run_id, embed=_embedder(run, gateway), question=run.question)
+        index = box.index(db, INDEX_ITEMS) + _hints(run, box, db)
         history = _history(db, ctx, session_id)
         _add_message(db, ctx, session_id, role="user", content=run.question)
         prompts = register_prompts(db, PLAN, ANSWER, FIX, RELEVANCE)
@@ -221,7 +224,7 @@ def _work(
         # not in the index ("printer support"); search it, so the reply says what was found.
         search = PlanCall(tool="search_records", query=run.question[:200], code="")
         plan = Cp09Plan(question_type="about_this_feedback", calls=[search])
-    yield from _run_tools(run, box, sessions, _compare(plan), gateway)
+    yield from _run_tools(run, box, sessions, _compare(_item_counts(_spelt(plan, run))), gateway)
     if not box.evidence:
         return "insufficient"
     with sessions() as db:
@@ -240,7 +243,52 @@ def _work(
     return "answer" if run.passed else "insufficient"
 
 
+def _hints(run: _Run, box: Toolbox, db: Session) -> str:
+    """Close misspellings of this workspace's names in the question (IMP-81): the items they
+    point to, for the planner, and the corrected question, for a second try at the search
+    gate. The question itself is not changed."""
+    named = box.workspace_names(db)
+    found = fuzzy.match(run.question, [title for _, _, title in named])
+    if not found.changes:
+        return ""
+    run.read_as = found.changes
+    box.alternate = found.corrected
+    typed = ", ".join(f'"{t}" as "{r}"' for t, r in found.changes)
+    lines = [f"\nThe question may be misspelt; read {typed}. Named items it may refer to:"]
+    # Closest first: the items sharing most words with the question as read.
+    ranked = sorted(found.matched, key=lambda i: -fuzzy.shared(found.corrected, named[i][2]))
+    for i in ranked[:INDEX_ITEMS]:
+        kind, item_id, title = named[i]
+        code = box.item(kind, item_id, title) if kind else "area"
+        lines.append(f"- {code}: {title}")
+        if kind in {"theme", "request"}:
+            run.hinted.append((code, title))
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- model turns
+def _embedder(run: _Run, gateway: AssistantGateway) -> Callable[[str], list[float]]:
+    """Embeds search phrases and the question, recording each call with its token count
+    (IMP-82), like every other model call."""
+    model = get_settings().ollama_embed_model
+
+    def embed(text: str) -> list[float]:
+        result = gateway.embed([text])
+        run.calls.append(
+            {
+                "call_id": "EMBED",
+                "outcome": "ok",
+                "stats": result.stats,
+                "inputs": [text],
+                "ms": round(result.stats.total_ms) if result.stats.total_ms else None,
+                "model": model,
+            }
+        )
+        return result.vectors[0]
+
+    return embed
+
+
 def _logged(
     run: _Run, spec: PromptSpec, outcome: str, stats: CallStats | None, inputs: list[str]
 ) -> None:
@@ -286,6 +334,55 @@ def _plan(
 
 
 ITEM_CODE = re.compile(r"^[TG]\d{1,3}$")
+
+
+def _spelt(plan: Cp09Plan, run: _Run) -> Cp09Plan:
+    """Phrases with the question's misspellings read as the workspace's names (IMP-81).
+    The planner is told how to read them but often copies the typo into its search or count
+    phrase ("exprot", "accnt suspended"), and a misspelt phrase finds the wrong records or
+    none (#138). A count phrase that, as read, shares two or more words with exactly one of
+    the named items offered, and more than with any other, counts that item: a literal
+    phrase such as "account suspended no reason" matches no record, while the item's detail
+    carries its own count."""
+    if not run.read_as:
+        return plan
+    calls = []
+    for c in plan.calls:
+        query = fuzzy.apply(c.query, run.read_as)
+        item = _named_by(query, run.hinted) if c.tool == "count_records" and not c.code else ""
+        if item:
+            calls.append(PlanCall(tool="count_records", query="", code=item))
+        else:
+            calls.append(c.model_copy(update={"query": query}))
+    return plan.model_copy(update={"calls": calls})
+
+
+def _named_by(phrase: str, hinted: list[tuple[str, str]]) -> str:
+    """The one offered item a phrase names (two or more shared words, a clear best), or ""."""
+    scores = sorted(((fuzzy.shared(phrase, title), code) for code, title in hinted), reverse=True)
+    if not scores or scores[0][0] < 2:
+        return ""
+    if len(scores) > 1 and scores[1][0] == scores[0][0]:
+        return ""
+    return scores[0][1]
+
+
+def _item_counts(plan: Cp09Plan) -> Cp09Plan:
+    """A count of one named theme or request group ("biometric login, how many want it")
+    reads that item's detail instead (IMP-81). ``count_records`` filtered by an item returns
+    "N matching records", a fact not bound to the item, so a statement giving the item's size
+    fails the number check and is removed; the detail's facts carry the item's own count."""
+    calls = []
+    for c in plan.calls:
+        code = c.code.strip().upper()
+        if c.tool == "count_records" and ITEM_CODE.match(code):
+            if code.startswith("T"):
+                calls.append(PlanCall(tool="get_theme", query="", code=code))
+            else:
+                calls.append(PlanCall(tool="get_request_group", query="", code=code))
+        else:
+            calls.append(c)
+    return plan.model_copy(update={"calls": calls})
 
 
 def _compare(plan: Cp09Plan) -> Cp09Plan:
@@ -658,6 +755,18 @@ def _payload(run: _Run, box: Toolbox, kind: Kind) -> dict[str, Any]:
         "out_of_scope": OUT_OF_SCOPE,
         "error": UNAVAILABLE,
     }[kind]
+    calls = [
+        {
+            "call_id": c["call_id"],
+            "outcome": c["outcome"],
+            "ms": c["ms"],
+            "model": c.get("model", run.model),
+            "prompt_tokens": c["stats"].prompt_tokens if c["stats"] else None,
+            "output_tokens": c["stats"].output_tokens if c["stats"] else None,
+        }
+        for c in run.calls
+    ]
+    totals = usage.for_answer(calls)
     return {
         "kind": kind,
         "text": text,
@@ -687,10 +796,10 @@ def _payload(run: _Run, box: Toolbox, kind: Kind) -> dict[str, Any]:
             }
             for t in run.tools
         ],
-        "model_calls": [
-            {"call_id": c["call_id"], "outcome": c["outcome"], "ms": c["ms"]} for c in run.calls
-        ],
+        "model_calls": calls,
+        "tokens": totals.model_dump() if totals else None,
         "timings": {"total_ms": run.elapsed_ms(), "first_statement_ms": run.first_statement_ms},
+        "read_as": [{"typed": t, "read": r} for t, r in run.read_as],
         "model": run.model,
     }
 
@@ -798,7 +907,7 @@ def _store(
                 workspace_id=ws,
                 job_id=None,
                 call_id=c["call_id"],
-                model=run.model,
+                model=c.get("model", run.model),
                 inputs=c["inputs"],
                 outcome=c["outcome"],
                 stats=c["stats"],

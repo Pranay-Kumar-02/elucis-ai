@@ -4,13 +4,15 @@ import { api } from "@/lib/api/endpoints";
 import type { PrioritiesOut, PriorityKind, ScoringIn } from "@/lib/api/types";
 
 export const prioritiesKeys = {
-  list: (ws: string) => ["priorities", ws] as const,
+  /** Without an import this key is also the prefix of every scoped ranking (IMP-83). */
+  list: (ws: string, importId?: string) =>
+    importId ? (["priorities", ws, importId] as const) : (["priorities", ws] as const),
 };
 
-export function usePriorities(ws: string | undefined) {
+export function usePriorities(ws: string | undefined, importId?: string) {
   return useQuery({
-    queryKey: prioritiesKeys.list(ws ?? "none"),
-    queryFn: ({ signal }) => api.priorities(ws ?? "", signal),
+    queryKey: prioritiesKeys.list(ws ?? "none", importId),
+    queryFn: ({ signal }) => api.priorities(ws ?? "", importId, signal),
     enabled: Boolean(ws),
   });
 }
@@ -27,28 +29,30 @@ export function movement(before: PrioritiesOut | undefined, after: PrioritiesOut
 }
 
 /** Set or clear a person's Effort; resolves with the items that moved in the new ranking. */
-export function useSetEffort(ws: string) {
+export function useSetEffort(ws: string, importId?: string) {
   const client = useQueryClient();
-  const key = prioritiesKeys.list(ws);
+  const key = prioritiesKeys.list(ws, importId);
   return useMutation({
     mutationFn: async (input: { kind: PriorityKind; id: string; weeks: number | null }) => {
       const before = client.getQueryData<PrioritiesOut>(key);
       await api.setEffort(ws, input.kind, input.id, input.weeks);
-      await client.invalidateQueries({ queryKey: key });
+      // The prefix refreshes the full ranking and every per-import one (IMP-83).
+      await client.invalidateQueries({ queryKey: prioritiesKeys.list(ws) });
       return movement(before, client.getQueryData<PrioritiesOut>(key));
     },
   });
 }
 
 /** Choose the workspace's framework (Owner); resolves with the items that moved (IMP-72). */
-export function useSetScoring(ws: string) {
+export function useSetScoring(ws: string, importId?: string) {
   const client = useQueryClient();
-  const key = prioritiesKeys.list(ws);
+  const key = prioritiesKeys.list(ws, importId);
   return useMutation({
     mutationFn: async (input: ScoringIn) => {
       const before = client.getQueryData<PrioritiesOut>(key);
       await api.setScoring(ws, input);
-      await client.invalidateQueries({ queryKey: key });
+      // The prefix refreshes the full ranking and every per-import one (IMP-83).
+      await client.invalidateQueries({ queryKey: prioritiesKeys.list(ws) });
       return movement(before, client.getQueryData<PrioritiesOut>(key));
     },
   });

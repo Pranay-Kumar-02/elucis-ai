@@ -2,7 +2,8 @@
 
 * ``LOG_FORMAT=json`` emits one JSON object per line (for files and tooling);
   ``console`` emits a readable single line for local development.
-* Every record carries the current ``request_id`` (or worker ``job_id``) from a context variable.
+* Every record carries the current ``request_id`` (or worker ``job_id``) from a context variable,
+  and ``workspace_id`` once the request passed the workspace check (IMP-85).
 * A redaction filter masks credentials in connection strings and values of secret-looking
   keys passed through ``extra=``. Customer text must never be logged; that is a coding rule,
   enforced in review, because no filter can recognise it reliably.
@@ -18,8 +19,13 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
+from elucis.core.log_buffer import recent_logs
+
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 job_id_var: ContextVar[str | None] = ContextVar("job_id", default=None)
+# One mutable dict per request or job: a dependency running in a worker thread gets a copy of
+# the context, but the same dict, so the workspace it binds reaches the access log line.
+log_scope_var: ContextVar[dict[str, str] | None] = ContextVar("log_scope", default=None)
 
 _RESERVED = set(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {
     "message",
@@ -29,6 +35,13 @@ _RESERVED = set(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {
 _SECRET_KEY = re.compile(r"(?i)(password|passwd|secret|token|api[_-]?key|authorization|cookie)")
 _DSN_PASSWORD = re.compile(r"(?P<scheme>[a-z][a-z0-9+.-]*://[^:/@\s]+):(?P<pw>[^@\s]+)@", re.I)
 _REDACTED = "***"
+
+
+def bind_workspace(workspace_id: object) -> None:
+    """Tag the rest of this request's or job's log lines with the workspace."""
+    scope = log_scope_var.get()
+    if scope is not None:
+        scope["workspace_id"] = str(workspace_id)
 
 
 def redact_text(text: str) -> str:
@@ -62,6 +75,8 @@ class ContextFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = request_id_var.get()
         record.job_id = job_id_var.get()
+        scope = log_scope_var.get()
+        record.workspace_id = scope.get("workspace_id") if scope else None
         return True
 
 
@@ -69,7 +84,9 @@ def _extras(record: logging.LogRecord) -> dict[str, Any]:
     return {
         k: v
         for k, v in record.__dict__.items()
-        if k not in _RESERVED and k not in {"request_id", "job_id"} and not k.startswith("_")
+        if k not in _RESERVED
+        and k not in {"request_id", "job_id", "workspace_id"}
+        and not k.startswith("_")
     }
 
 
@@ -81,7 +98,7 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "msg": record.getMessage(),
         }
-        for key in ("request_id", "job_id"):
+        for key in ("request_id", "job_id", "workspace_id"):
             value = getattr(record, key, None)
             if value:
                 payload[key] = value
@@ -117,6 +134,11 @@ def configure_logging(level: str = "INFO", fmt: str = "console") -> None:
     for existing in list(root.handlers):
         root.removeHandler(existing)
     root.addHandler(handler)
+    # The Owner's observability page reads recent lines from memory (IMP-85).
+    recent_logs.filters.clear()
+    recent_logs.addFilter(ContextFilter())
+    recent_logs.addFilter(RedactionFilter())
+    root.addHandler(recent_logs)
     root.setLevel(level)
 
     # Our middleware writes the access log; uvicorn's would duplicate it without request IDs.

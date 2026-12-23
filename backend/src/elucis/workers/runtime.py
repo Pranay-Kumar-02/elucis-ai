@@ -24,7 +24,7 @@ from sqlalchemy import Engine
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
-from elucis.core.logging import job_id_var
+from elucis.core.logging import job_id_var, log_scope_var
 from elucis.db.engine import workspace_scope
 from elucis.workers.queue import Job, JobQueue
 
@@ -127,6 +127,7 @@ class Worker:
 
     def _process(self, job: Job) -> None:
         token = job_id_var.set(str(job.id))
+        scope_token = log_scope_var.set({"workspace_id": str(job.workspace_id)})
         try:
             handler = self.handlers.get(job.job_type)
             if job.attempts > job.max_attempts:
@@ -154,6 +155,7 @@ class Worker:
                 beat_stop.set()
                 beat.join(timeout=5)
         finally:
+            log_scope_var.reset(scope_token)
             job_id_var.reset(token)
 
     def _finish(

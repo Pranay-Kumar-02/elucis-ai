@@ -1,10 +1,11 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { EmptyState } from "@/components/layout/EmptyState";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { PipelineStages } from "@/components/pipeline/PipelineStages";
 import { Panel, PanelHeader } from "@/components/layout/Panel";
 import { Stat, StatRow } from "@/components/layout/Stat";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -30,11 +31,17 @@ import {
   statusLabels,
   statusVariant,
 } from "@/features/imports/labels";
+import { RemoveImport } from "@/features/deletion/RemoveImport";
 import { isFinal, useImport, useImportErrors } from "@/features/imports/queries";
+import { importStages } from "@/features/imports/stages";
+import { useImportScopes } from "@/features/insights/queries";
 import { issueLabels } from "@/features/sources/fields";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { NoWorkspace } from "@/features/workspaces/NoWorkspace";
+import { ApiError } from "@/lib/api/client";
 import type { ImportOut, ImportReport } from "@/lib/api/types";
+
+const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 function Progress({ item }: { item: ImportOut }) {
   const total = item.progress?.total ?? 0;
@@ -62,6 +69,21 @@ function Progress({ item }: { item: ImportOut }) {
       <p className="tabular mt-2 text-small text-muted-foreground">
         {total > 0 ? `${done.toLocaleString()} of ${total.toLocaleString()} rows` : "Starting"}
       </p>
+      {item.retry_at && (
+        <p className="mt-3 text-small" role="status">
+          Attempt {item.attempt ?? 1} of {item.max_attempts ?? 3} stopped. It will try again at{" "}
+          {formatWhen(item.retry_at)} and continue from the last stored batch.
+        </p>
+      )}
+      {importStages(item).length > 0 && (
+        <div className="mt-4">
+          <PipelineStages
+            stages={importStages(item)}
+            label="Import stages"
+            note="Rows go through every stage in batches of 500; times are the total so far."
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -340,6 +362,44 @@ function RowErrors({ ws, id, report }: { ws: string; id: string; report: ImportR
   );
 }
 
+/** Where this import's records stand in the latest analysis, with links to its views (IMP-83). */
+function InAnalysis({ ws, id }: { ws: string; id: string }) {
+  const scopes = useImportScopes(ws);
+  if (scopes.isPending) return <Skeleton className="h-24 w-full" aria-label="Loading analysis" />;
+  if (scopes.isError) return null;
+  const records = scopes.data.find((s) => s.id === id)?.records ?? 0;
+  const views = [
+    { to: "/insights", label: "Insights" },
+    { to: "/requests", label: "Requests" },
+    { to: "/priorities", label: "Priorities" },
+  ];
+  return (
+    <Panel aria-labelledby="in-analysis-heading">
+      <PanelHeader
+        id="in-analysis-heading"
+        title="In the analysis"
+        description={
+          records > 0
+            ? `${records.toLocaleString()} record${records === 1 ? "" : "s"} of this import are in the latest analysis. Open a view limited to them.`
+            : "This import is not in the latest analysis yet. Run the analysis from the dashboard to include it."
+        }
+      />
+      {records > 0 && (
+        <div className="flex flex-wrap gap-2 px-6 py-4">
+          {views.map((v) => (
+            <Button key={v.to} variant="outline" size="sm" asChild>
+              <Link to={`${v.to}?import=${id}`}>
+                {v.label} for this import
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          ))}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 /** Import report and progress (UI-04): status while running, then the reconciliation. */
 export function ImportDetailPage() {
   const { importId } = useParams();
@@ -363,6 +423,21 @@ export function ImportDetailPage() {
         <Skeleton className="h-10 w-72" />
         <Skeleton className="h-32 w-full" />
       </div>
+    );
+  }
+  if (item.isError && item.data?.removing && isNotFound(item.error)) {
+    return (
+      <>
+        <PageHeader title={item.data.original_filename ?? "Import"} actions={back} />
+        <Alert>
+          <CheckCircle2 aria-hidden />
+          <AlertTitle>This import was removed</AlertTitle>
+          <AlertDescription>
+            Its records and uploaded file were permanently deleted. The audit log keeps who removed
+            it and when.
+          </AlertDescription>
+        </Alert>
+      </>
     );
   }
   if (item.isError) {
@@ -401,6 +476,16 @@ export function ImportDetailPage() {
         }
       />
       <div className="space-y-6">
+        {data.removing && (
+          <Alert>
+            <Loader2 className="animate-spin" aria-hidden />
+            <AlertTitle>Removing this import…</AlertTitle>
+            <AlertDescription>
+              Its records are being deleted everywhere they were used. This page updates when it
+              finishes.
+            </AlertDescription>
+          </Alert>
+        )}
         {!isFinal(data.status) && <Progress item={data} />}
         {data.status === "failed" && (
           <Alert variant="destructive">
@@ -412,8 +497,24 @@ export function ImportDetailPage() {
           </Alert>
         )}
         {data.report && "received" in data.report && <Reconciliation report={data.report} />}
+        {done && !isMetrics && ws && importId && <InAnalysis ws={ws} id={importId} />}
+        {isFinal(data.status) && importStages(data).length > 0 && (
+          <Panel aria-labelledby="stages-heading">
+            <PanelHeader
+              id="stages-heading"
+              title="Stages"
+              description="What each stage did with this file and how long it took."
+            />
+            <div className="px-6 py-4">
+              <PipelineStages stages={importStages(data)} label="Import stages" />
+            </div>
+          </Panel>
+        )}
         {isFinal(data.status) && ws && importId && (
           <RowErrors ws={ws} id={importId} report={data.report} />
+        )}
+        {isFinal(data.status) && !data.removing && active.role === "owner" && ws && importId && (
+          <RemoveImport ws={ws} importId={importId} />
         )}
       </div>
     </>

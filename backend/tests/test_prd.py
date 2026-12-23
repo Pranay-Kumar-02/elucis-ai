@@ -188,6 +188,14 @@ def test_a_prd_is_generated_with_checked_citations_then_edited_and_exported(
     assert all("@" not in e["text"] for e in doc["evidence"])  # masked text only
     calls = _rows(owner_engine, ws, "SELECT outcome FROM llm_call_records WHERE call_id = 'CP-06'")
     assert [c[0] for c in calls] == ["ok"]
+    used = doc["tokens"]  # IMP-82: the fake model counts 3 prompt and 4 output tokens a call
+    assert used["parts"]["prd"] == {
+        "calls": 1,
+        "prompt_tokens": 3,
+        "output_tokens": 4,
+        "uncounted": 0,
+    }
+    assert used["calls"] == sum(p["calls"] for p in used["parts"].values())
 
     sections = [{"key": s["key"], "markdown": s["markdown"]} for s in doc["sections"]]
     sections[1]["markdown"] += "\n- Customers love it. [E42]\n- Nobody said this."

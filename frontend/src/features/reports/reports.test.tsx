@@ -177,4 +177,38 @@ describe("Reports (IMP-76)", () => {
     await renderSignedIn("/reports/r2");
     expect(await screen.findByText("This report was not written")).toBeVisible();
   });
+
+  it("shows a deleted record's citation as deleted, without text or a link (IMP-89)", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/reports/${ID}`]: () =>
+        json({
+          ...report,
+          evidence: [
+            {
+              code: "E1",
+              record_id: null,
+              text: "",
+              source_type: "review",
+              occurred_at: null,
+              deleted: true,
+            },
+          ],
+          issues_list: [
+            {
+              section: "risks",
+              kind: "deleted_evidence",
+              detail: "Cites a deleted record (E1): “Evidence is thin. [E1]”",
+            },
+          ],
+        }),
+    });
+    await renderSignedIn(`/reports/${ID}`);
+    expect(await screen.findByText(/Cites a deleted record \(E1\)/)).toBeVisible();
+    expect(screen.getAllByText("E1 · Record deleted")).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: "Open evidence E1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open record/ })).toBeNull();
+    expect(screen.getByText(/Its text is no longer kept anywhere/)).toBeVisible();
+    expect(screen.queryByText("Checkout spins forever after I tap Pay.")).toBeNull();
+  });
 });

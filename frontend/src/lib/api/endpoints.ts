@@ -12,11 +12,23 @@ import type {
   FlaggedOut,
   HealthOut,
   ImportOut,
+  ImportScopeOut,
   InsightsFilters,
   InsightsOut,
   ImportStatus,
   JobRef,
+  LineageOut,
+  LogsOut,
+  ObservabilityOut,
+  ObservabilityWindow,
+  InvitationCreatedOut,
+  InvitationOut,
+  InvitationPreviewOut,
   MemberOut,
+  MembershipOut,
+  PermissionsOut,
+  ChangesOut,
+  SearchOut,
   ConflictsOut,
   MeOut,
   MetricLinkIn,
@@ -61,6 +73,9 @@ import type {
   ValidationReportOut,
   WorkspaceOut,
   WorkspacePatch,
+  DeletionImpactOut,
+  ImportImpactOut,
+  RecordDeletedOut,
 } from "@/lib/api/types";
 
 /** Feedback comes from an uploaded file or from pasted text (FR-ING-10). */
@@ -145,6 +160,24 @@ export const api = {
     }),
   removeMember: (id: string, userId: string) =>
     apiRequest<null>(`/workspaces/${id}/members/${userId}`, { method: "DELETE" }),
+  setMemberActive: (id: string, userId: string, active: boolean) =>
+    apiRequest<MemberOut>(
+      `/workspaces/${id}/members/${userId}/${active ? "reactivate" : "deactivate"}`,
+      { method: "POST" },
+    ),
+  // ---- invitations and permissions (IMP-84)
+  invitations: (id: string, signal?: AbortSignal) =>
+    apiRequest<InvitationOut[]>(`/workspaces/${id}/invitations`, { ...(signal && { signal }) }),
+  createInvitation: (id: string, body: { email: string; role: Role }) =>
+    apiRequest<InvitationCreatedOut>(`/workspaces/${id}/invitations`, { method: "POST", body }),
+  revokeInvitation: (id: string, invitationId: string) =>
+    apiRequest<null>(`/workspaces/${id}/invitations/${invitationId}`, { method: "DELETE" }),
+  previewInvitation: (token: string) =>
+    apiRequest<InvitationPreviewOut>("/invitations/preview", { method: "POST", body: { token } }),
+  acceptInvitation: (token: string) =>
+    apiRequest<MembershipOut>("/invitations/accept", { method: "POST", body: { token } }),
+  permissions: (id: string, signal?: AbortSignal) =>
+    apiRequest<PermissionsOut>(`/workspaces/${id}/permissions`, { ...(signal && { signal }) }),
 
   // ---- stored files and imports (API-14 to API-18)
   uploadFile: (ws: string, input: SourceInput, sourceType: SourceType) =>
@@ -216,10 +249,10 @@ export const api = {
   // ---- analysis runs (API-31, API-32)
   analysisStatus: (ws: string, signal?: AbortSignal) =>
     apiRequest<AnalysisStatusOut>(`/workspaces/${ws}/analysis`, { ...(signal && { signal }) }),
-  startAnalysis: (ws: string, idempotencyKey: string) =>
+  startAnalysis: (ws: string, idempotencyKey: string, mode: "incremental" | "full") =>
     apiRequest<JobRef>(`/workspaces/${ws}/analysis-runs`, {
       method: "POST",
-      body: {},
+      body: { mode },
       headers: { "Idempotency-Key": idempotencyKey },
       timeoutMs: 30_000,
     }),
@@ -230,13 +263,40 @@ export const api = {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
+  // ---- deletion (IMP-89, Owner only)
+  recordDeletionImpact: (ws: string, recordId: string, signal?: AbortSignal) =>
+    apiRequest<DeletionImpactOut>(`/workspaces/${ws}/feedback/${recordId}/deletion-impact`, {
+      ...(signal && { signal }),
+    }),
+  deleteRecord: (ws: string, recordId: string) =>
+    apiRequest<RecordDeletedOut>(`/workspaces/${ws}/feedback/${recordId}`, { method: "DELETE" }),
+  importDeletionImpact: (ws: string, importId: string, signal?: AbortSignal) =>
+    apiRequest<ImportImpactOut>(`/workspaces/${ws}/imports/${importId}/deletion-impact`, {
+      ...(signal && { signal }),
+    }),
+  removeImport: (ws: string, importId: string, confirmName: string, idempotencyKey: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/imports/${importId}`, {
+      method: "DELETE",
+      body: { confirm_name: confirmName },
+      headers: { "Idempotency-Key": idempotencyKey },
+    }),
+  search: (ws: string, q: string, signal?: AbortSignal) =>
+    apiRequest<SearchOut>(`/workspaces/${ws}/search?${new URLSearchParams({ q }).toString()}`, {
+      ...(signal && { signal }),
+    }),
+  runChanges: (ws: string, signal?: AbortSignal) =>
+    apiRequest<ChangesOut>(`/workspaces/${ws}/insights/changes`, { ...(signal && { signal }) }),
+  importScopes: (ws: string, signal?: AbortSignal) =>
+    apiRequest<ImportScopeOut[]>(`/workspaces/${ws}/insights/imports`, {
+      ...(signal && { signal }),
+    }),
   themes: (ws: string, signal?: AbortSignal) =>
     apiRequest<Page<ThemeOut>>(`/workspaces/${ws}/themes`, {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
-  requests: (ws: string, signal?: AbortSignal) =>
-    apiRequest<Page<RequestOut>>(`/workspaces/${ws}/requests`, {
+  requests: (ws: string, importId?: string, signal?: AbortSignal) =>
+    apiRequest<Page<RequestOut>>(`/workspaces/${ws}/requests${scoped(importId)}`, {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
@@ -262,8 +322,8 @@ export const api = {
     }),
 
   // ---- priorities (IMP-50)
-  priorities: (ws: string, signal?: AbortSignal) =>
-    apiRequest<PrioritiesOut>(`/workspaces/${ws}/priorities`, {
+  priorities: (ws: string, importId?: string, signal?: AbortSignal) =>
+    apiRequest<PrioritiesOut>(`/workspaces/${ws}/priorities${scoped(importId)}`, {
       ...(signal && { signal }),
       timeoutMs: 60_000,
     }),
@@ -381,6 +441,27 @@ export const api = {
       ...(signal && { signal }),
     }),
 
+  // ---- observability (IMP-85), Owners only
+  observability: (ws: string, window: ObservabilityWindow, signal?: AbortSignal) =>
+    apiRequest<ObservabilityOut>(`/workspaces/${ws}/observability?window=${window}`, {
+      ...(signal && { signal }),
+    }),
+  observabilityLogs: (
+    ws: string,
+    filter: { level: "info" | "warning"; requestId: string },
+    signal?: AbortSignal,
+  ) => {
+    const query = new URLSearchParams({ level: filter.level, limit: "200" });
+    if (filter.requestId) query.set("request_id", filter.requestId);
+    return apiRequest<LogsOut>(`/workspaces/${ws}/observability/logs?${query.toString()}`, {
+      ...(signal && { signal }),
+    });
+  },
+  lineage: (ws: string, recordId: string, signal?: AbortSignal) =>
+    apiRequest<LineageOut>(`/workspaces/${ws}/observability/lineage/${recordId}`, {
+      ...(signal && { signal }),
+    }),
+
   // ---- assistant (API-74 to API-77, IMP-64)
   chatSessions: (ws: string, signal?: AbortSignal) =>
     apiRequest<{ items: ChatSessionOut[] }>(`/workspaces/${ws}/chat/sessions`, {
@@ -427,11 +508,17 @@ export function reviewQuery(filters: ReviewFilters, offset: number): string {
   return params.toString();
 }
 
+/** The query string that limits a list to one import (IMP-83), or nothing. */
+function scoped(importId: string | undefined): string {
+  return importId ? `?import_id=${encodeURIComponent(importId)}` : "";
+}
+
 export function insightsQuery(filters: InsightsFilters): string {
   const query = new URLSearchParams();
   if (filters.from) query.set("from", filters.from);
   if (filters.to) query.set("to", filters.to);
   if (filters.source_type) query.set("source_type", filters.source_type);
+  if (filters.import_id) query.set("import_id", filters.import_id);
   if (filters.pain_points_only) query.set("pain_points_only", "true");
   return query.toString();
 }

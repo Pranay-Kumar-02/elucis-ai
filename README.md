@@ -97,7 +97,15 @@ flowchart LR
 | | Theme coverage and request grouping tuning (EXP-06 dev tool; needs a labelled CSV with theme/request group names) | 🚧 In progress |
 | | Theme segmentation by label with majority-true naming (behind a switch, [IMP-44](docs/architecture/FOUNDATION_NOTES.md)) | 🚧 In progress |
 | | Spam and AI-instruction rules at import and before each analysis; flagged records kept, listed with the reason and left out of themes, priorities, PRDs and the Assistant | ✅ Available |
-| | Live progress: each step shows records done of the total and the time left | ✅ Available |
+| | Live progress: each stage of an import and an analysis run shows its status, stored counts, time taken, and failure or retry state | ✅ Available |
+| | Model token usage as counted by the model server, per analysis run and stage, per PRD and report, and per Assistant answer | ✅ Available |
+| | Insights, Requests and Priorities for one import, linked from each import's report | ✅ Available |
+| | Members: roles, deactivation, invitation links and a permission matrix enforced on every API route | ✅ Available |
+| | Observability for Owners: health, queue, runs and stage times, errors, model latency, workspace logs by request ID, record lineage | ✅ Available |
+| | Global search across themes, request groups, PRDs and masked records, tolerant of misspellings | ✅ Available |
+| | Permanent deletion of a record or an import by an Owner, with the impact shown first and no copies left behind | ✅ Available |
+| | Run comparison: new, growing, shrinking and gone themes and request groups since the last analysis | ✅ Available |
+| | Incremental analysis: only new records go to the model, with a full re-analysis on demand ([results](docs/evaluation/INCREMENTAL.md)) | ✅ Available |
 | | Fast classifier before the model (calibrated on embeddings; off by default, [IMP-55](docs/architecture/FOUNDATION_NOTES.md)) | ✅ Available (opt-in) |
 | Insights | Dashboard: stats, filters by date and source, ranked themes and requests | ✅ Available |
 | | Themes and Requests pages: search, sort, linked records, and each item's rank, PRDs and roadmap lane | ✅ Available |
@@ -118,6 +126,7 @@ flowchart LR
 | | Executive summary reports: pain points and trends, feedback and usage, priorities with their framework, roadmap and milestones, risks and open questions; figures from the database, every statement cited; Markdown and PDF export | ✅ Available |
 | Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
 | | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
+| | On every page in a side panel; tolerant of typos in the workspace's names | ✅ Available |
 | Metrics | Product metric imports with a replace-or-keep choice for repeated values; charts by dimension with release markers, gaps shown as gaps | ✅ Available |
 | | Metrics linked to priorities: usage trends, feedback-versus-usage conflicts (both shown, Confidence lowered), optional usage reach | ✅ Available |
 | Platform | Accounts, workspaces, roles (Owner, Editor, Viewer), workspace isolation | ✅ Available |

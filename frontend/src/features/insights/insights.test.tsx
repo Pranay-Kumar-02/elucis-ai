@@ -9,6 +9,7 @@ import {
   mockFetch,
   renderSignedIn,
   requestPath,
+  signedInMe,
   workspaceId,
 } from "@/test/utils";
 
@@ -597,5 +598,146 @@ describe("feedback and usage on Insights (IMP-74, FR-DSH-08)", () => {
       "href",
       "/imports",
     );
+  });
+});
+
+describe("one import's view (IMP-83)", () => {
+  const scopes = [
+    {
+      id: "imp-2",
+      original_filename: "march.csv",
+      source_type: "review",
+      created_at: "2026-12-01T10:00:00Z",
+      records: 6,
+    },
+    {
+      id: "imp-1",
+      original_filename: "reviews.csv",
+      source_type: "review",
+      created_at: "2026-11-01T10:00:00Z",
+      records: 34,
+    },
+  ];
+
+  it("limits every figure to the chosen import and keeps it in the address", async () => {
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/insights/imports`]: () => json(scopes),
+    });
+    await renderSignedIn("/insights");
+    const select = await screen.findByLabelText("Import");
+    expect(
+      within(select).getByRole("option", { name: /march\.csv · .* · 6 records/ }),
+    ).toBeTruthy();
+    await userEvent.selectOptions(select, "imp-2");
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls
+        .map(([u]) => (typeof u === "string" ? u : ""))
+        .filter((u) => u.includes("/insights?"));
+      expect(urls.at(-1)).toContain("import_id=imp-2");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Import")).toHaveValue("");
+    });
+  });
+
+  it("opens on the import a link names (?import=)", async () => {
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/insights/imports`]: () => json(scopes),
+    });
+    await renderSignedIn("/insights?import=imp-1");
+    await waitFor(() => {
+      expect(screen.getByLabelText("Import")).toHaveValue("imp-1");
+    });
+    const urls = fetchMock.mock.calls
+      .map(([u]) => (typeof u === "string" ? u : ""))
+      .filter((u) => u.includes("/insights?"));
+    // The page's own unfiltered check stays; the view itself asks for the import.
+    expect(urls.some((u) => u.includes("import_id=imp-1"))).toBe(true);
+  });
+});
+
+describe("deleting a record from the drawer (IMP-89)", () => {
+  const impact = {
+    records: 1,
+    analysed: 1,
+    themes: 1,
+    request_groups: 0,
+    documents: 0,
+    milestones: 0,
+    answers: 2,
+    human_labels: 1,
+    files: 1,
+    theme_names: 1,
+    group_names: 1,
+  };
+
+  it("shows an Owner the impact, then deletes and closes the drawer", async () => {
+    const recordId = drawerRecordId;
+    let deleted = false;
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      // After the delete the page refreshes; a slow refresh must not keep the drawer open.
+      [`${WS}/insights`]: () =>
+        deleted
+          ? new Promise<Response>(() => {
+              /* never settles */
+            })
+          : json(insights),
+      [`${WS}/feedback/${recordId}`]: (_path, init) => {
+        if (init?.method !== "DELETE") return json(drawerRecord);
+        deleted = true;
+        return json({ record_id: recordId, deleted: 1 });
+      },
+      [`${WS}/feedback/${recordId}/deletion-impact`]: () => json(impact),
+    });
+    await renderSignedIn("/insights");
+    await userEvent.click(await screen.findByRole("button", { name: "Open record E-7f3c00" }));
+    const drawer = await screen.findByRole("dialog", { name: "Feedback record" });
+    await userEvent.click(
+      await within(drawer).findByRole("button", { name: "Delete this record" }),
+    );
+    expect(await within(drawer).findByText("1 feedback record deleted")).toBeInTheDocument();
+    expect(within(drawer).getByText("1 reviewed label deleted")).toBeInTheDocument();
+    expect(within(drawer).getByText(/Cited in 2 Assistant answers/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/Its row is cut out of the uploaded file/)).toBeInTheDocument();
+    expect(
+      within(drawer).getByText(/1 theme name cites this record: it reads "Theme N, renaming/),
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByText(/1 request group is titled with this record's words/),
+    ).toBeInTheDocument();
+    expect(within(drawer).getByText(/never the deleted text/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    await userEvent.click(within(drawer).getByRole("button", { name: "Delete permanently" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === "DELETE");
+    expect(requestPath(call?.[0] ?? "")).toBe(`${WS}/feedback/${recordId}`);
+  });
+
+  it("offers no delete to a Viewer", async () => {
+    const recordId = drawerRecordId;
+    mockFetch({
+      "/api/v1/auth/me": () =>
+        json({ ...signedInMe, memberships: [{ ...signedInMe.memberships[0], role: "viewer" }] }),
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/analysis`]: () => json(status),
+      [`${WS}/insights`]: () => json(insights),
+      [`${WS}/feedback/${recordId}`]: () => json(drawerRecord),
+    });
+    await renderSignedIn("/insights");
+    await userEvent.click(await screen.findByRole("button", { name: "Open record E-7f3c00" }));
+    const drawer = await screen.findByRole("dialog", { name: "Feedback record" });
+    expect(await within(drawer).findByText("reviews.csv")).toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: "Delete this record" })).toBeNull();
   });
 });

@@ -29,6 +29,7 @@ from elucis.core.errors import (
     NotFoundError,
     SessionExpiredError,
 )
+from elucis.core.logging import bind_workspace
 from elucis.db.engine import session_scope, workspace_scope
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity import repository as repo
@@ -104,6 +105,7 @@ class WorkspaceAccess:
         role = repo.membership_role(db, ws, principal.user_id)
         if role is None:
             raise NotFoundError()
+        bind_workspace(ws)
         workspace_scope(db, ws)
         context = WorkspaceContext(principal=principal, workspace_id=ws, role=role)
         if not context.allows(self.min_role):

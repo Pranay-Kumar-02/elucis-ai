@@ -216,3 +216,59 @@ describe("Requests (IMP-62)", () => {
     expect(await screen.findByText("Requests could not load")).toBeVisible();
   });
 });
+
+/** The scope statement, among the page's other status lines. */
+function scopeNote(text: RegExp) {
+  return screen.findByText(
+    (_content, el) => el?.getAttribute("role") === "status" && text.test(el.textContent),
+  );
+}
+
+describe("Requests for one import (IMP-83)", () => {
+  const scopes = [
+    {
+      id: "imp-2",
+      original_filename: "march.csv",
+      source_type: "review",
+      created_at: "2026-12-01T10:00:00Z",
+      records: 6,
+    },
+    {
+      id: "imp-1",
+      original_filename: "reviews.csv",
+      source_type: "review",
+      created_at: "2026-11-01T10:00:00Z",
+      records: 34,
+    },
+  ];
+
+  it("asks for the import's groups and ranks, says so, and goes back to all", async () => {
+    const fetchMock = mockFetch(
+      handlers({
+        [`${WS}/insights/imports`]: () => json(scopes),
+        [`${WS}/requests`]: () => json({ items: [darkMode], next_cursor: null }),
+      }),
+    );
+    await renderSignedIn("/requests?import=imp-2");
+    expect(await scopeNote(/Counting records from march\.csv · .* only\./)).toBeVisible();
+    const urls = () => fetchMock.mock.calls.map(([u]) => (typeof u === "string" ? u : ""));
+    expect(urls().some((u) => u.endsWith("/requests?import_id=imp-2"))).toBe(true);
+    expect(urls().some((u) => u.endsWith("/priorities?import_id=imp-2"))).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Show all imports" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Import")).toHaveValue("");
+    });
+    expect(urls().some((u) => u.endsWith("/requests"))).toBe(true);
+  });
+
+  it("explains an import with no requests", async () => {
+    mockFetch(
+      handlers({
+        [`${WS}/insights/imports`]: () => json(scopes),
+        [`${WS}/requests`]: () => json({ items: [], next_cursor: null }),
+      }),
+    );
+    await renderSignedIn("/requests?import=imp-2");
+    expect(await screen.findByText("No feature requests in this import")).toBeVisible();
+  });
+});

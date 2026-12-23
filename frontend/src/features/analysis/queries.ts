@@ -23,7 +23,9 @@ export function useStartAnalysis(ws: string) {
   const client = useQueryClient();
   return useMutation({
     // A fresh key per click: the server refuses a second run while one is active (409).
-    mutationFn: () => api.startAnalysis(ws, crypto.randomUUID()),
+    // Incremental by default: labels and asks of records analysed before are reused when
+    // the models and prompts are unchanged (IMP-86); a full run repeats every call.
+    mutationFn: (mode: "incremental" | "full") => api.startAnalysis(ws, crypto.randomUUID(), mode),
     onSettled: () => client.invalidateQueries({ queryKey: ["analysis", ws] }),
   });
 }

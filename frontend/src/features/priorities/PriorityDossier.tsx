@@ -183,6 +183,7 @@ export function PriorityDossier({
   formula,
   canEdit,
   onMoved,
+  importId,
 }: {
   ws: string;
   item: PriorityOut;
@@ -191,9 +192,11 @@ export function PriorityDossier({
   canEdit: boolean;
   /** Called with the items whose rank changed after the estimate was saved (FR-PRI-05). */
   onMoved: (moves: Record<string, number>) => void;
+  /** The import the ranking is limited to, if any (IMP-83). */
+  importId?: string | undefined;
 }) {
   const evidenceRef = useRef<HTMLElement>(null);
-  const save = useSetEffort(ws);
+  const save = useSetEffort(ws, importId);
   return (
     <article className="space-y-6" aria-labelledby={`priority-${item.id}`}>
       <header className="space-y-3">

@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type SubmitEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { product } from "@/config/product";
 import { AuthLayout } from "@/features/auth/AuthLayout";
-import { useMe, useRegister } from "@/features/auth/queries";
+import { safeNext, useMe, useRegister } from "@/features/auth/queries";
 import { emailProblem } from "@/features/auth/validation";
 import { ApiError } from "@/lib/api/client";
 
@@ -21,6 +21,8 @@ function fieldIssue(error: unknown, field: string): string | null {
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = safeNext(params.get("next"));
   const me = useMe();
   const register = useRegister();
   const [email, setEmail] = useState("");
@@ -32,7 +34,7 @@ export function RegisterPage() {
   const passwordRef = useRef<HTMLInputElement>(null);
   const id = useId();
 
-  if (me.isSuccess) return <Navigate to="/" replace />;
+  if (me.isSuccess) return <Navigate to={next} replace />;
 
   const tooShort = checked && password.length < MIN_PASSWORD;
   const emailIssue = checked ? emailProblem(email) : null;
@@ -51,8 +53,9 @@ export function RegisterPage() {
     }
     register.mutate(
       { email, password, ...(displayName.trim() && { display_name: displayName.trim() }) },
-      // A new account has no workspace yet: the workspaces page is the next step.
-      { onSuccess: () => void navigate("/workspaces", { replace: true }) },
+      // A new account has no workspace yet: the workspaces page is the next step, unless the
+      // person came from a link (an invitation, IMP-84).
+      { onSuccess: () => void navigate(next === "/" ? "/workspaces" : next, { replace: true }) },
     );
   };
 

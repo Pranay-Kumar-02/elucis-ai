@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   healthyResponse,
   json,
+  jsonBody,
   mockFetch,
   renderSignedIn,
   requestPath,
@@ -57,6 +58,13 @@ const rowErrors = {
   next_cursor: null,
 };
 
+/** The i-th element, or a failed test when there is none. */
+function at(list: HTMLElement[], i: number): HTMLElement {
+  const el = list[i];
+  if (!el) throw new Error(`no item ${String(i)}`);
+  return el;
+}
+
 describe("import report (UI-04)", () => {
   it("shows the reconciliation, masked personal data and the rejected rows", async () => {
     const fetchMock = mockFetch({
@@ -99,6 +107,94 @@ describe("import report (UI-04)", () => {
     await renderSignedIn("/imports/import-1");
     expect(await screen.findByText("500 of 2,000 rows")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
+  });
+
+  it("shows the time spent in each stage while the import runs", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () =>
+        json({
+          ...finished,
+          status: "processing",
+          report: null,
+          progress: {
+            processed: 500,
+            total: 2000,
+            seconds: {
+              validate: 0.2,
+              clean: 0.3,
+              mask: 12.4,
+              deduplicate: 0.1,
+              filter: 0,
+              store: 0.5,
+            },
+          },
+          attempt: 2,
+          max_attempts: 3,
+          retry_at: null,
+        }),
+    });
+    await renderSignedIn("/imports/import-1");
+    const list = await screen.findByRole("list", { name: "Import stages" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(6);
+    expect(at(items, 2)).toHaveTextContent("Mask personal details");
+    expect(at(items, 2)).toHaveTextContent("12 s");
+  });
+
+  it("says when a stopped import will be retried", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () =>
+        json({
+          ...finished,
+          status: "processing",
+          report: null,
+          progress: { processed: 500, total: 2000 },
+          attempt: 1,
+          max_attempts: 3,
+          retry_at: "2026-11-27T09:05:00Z",
+        }),
+    });
+    await renderSignedIn("/imports/import-1");
+    expect(await screen.findByText(/Attempt 1 of 3 stopped/)).toBeInTheDocument();
+  });
+
+  it("shows what each stage did once the import finished", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () =>
+        json({
+          ...finished,
+          report: {
+            ...finished.report,
+            filtered: { noise: 1, pii_failed: 0, spam: 2 },
+            stages: {
+              seconds: {
+                validate: 0.1,
+                clean: 0.2,
+                mask: 3.2,
+                deduplicate: 0.1,
+                filter: 0,
+                store: 0.4,
+              },
+              cleaned: 3,
+              masked_records: 2,
+            },
+          },
+        }),
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+    });
+    await renderSignedIn("/imports/import-1");
+    const list = await screen.findByRole("list", { name: "Import stages" });
+    const items = within(list).getAllByRole("listitem");
+    expect(at(items, 0)).toHaveTextContent("4 rows read · 1 rejected");
+    expect(at(items, 1)).toHaveTextContent("3 cleaned · 1 filtered as noise");
+    expect(at(items, 2)).toHaveTextContent("2 records masked (2 details)");
+    expect(at(items, 2)).toHaveTextContent("3.2 s");
+    expect(at(items, 3)).toHaveTextContent("1 duplicates");
+    expect(at(items, 4)).toHaveTextContent("2 flagged");
+    expect(at(items, 5)).toHaveTextContent("2 records stored");
   });
 
   it("explains a failed import", async () => {
@@ -205,5 +301,142 @@ describe("imports page roles and history", () => {
     );
     expect(await screen.findByText("This file was imported before")).toBeInTheDocument();
     expect(screen.getByText(/same content as reviews.csv/)).toBeInTheDocument();
+  });
+});
+
+describe("an import in the analysis (IMP-83)", () => {
+  const scopes = `/api/v1/workspaces/${workspaceId}/insights/imports`;
+  const scope = (records: number) => [
+    {
+      id: "import-1",
+      original_filename: "reviews.csv",
+      source_type: "review",
+      created_at: "2026-12-01T10:00:00Z",
+      records,
+    },
+  ];
+
+  it("links to Insights, Requests and Priorities limited to this import", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () => json(finished),
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+      [scopes]: () => json(scope(2)),
+    });
+    await renderSignedIn("/imports/import-1");
+    const panel = await screen.findByRole("region", { name: "In the analysis" });
+    expect(
+      within(panel).getByText(/2 records of this import are in the latest analysis/),
+    ).toBeVisible();
+    for (const [name, path] of [
+      ["Insights for this import", "/insights"],
+      ["Requests for this import", "/requests"],
+      ["Priorities for this import", "/priorities"],
+    ] as const) {
+      expect(within(panel).getByRole("link", { name })).toHaveAttribute(
+        "href",
+        `${path}?import=import-1`,
+      );
+    }
+  });
+
+  it("says when the import is not analysed yet", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () => json(finished),
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+      [scopes]: () => json(scope(0)),
+    });
+    await renderSignedIn("/imports/import-1");
+    const panel = await screen.findByRole("region", { name: "In the analysis" });
+    expect(within(panel).getByText(/not in the latest analysis yet/)).toBeVisible();
+    expect(within(panel).queryByRole("link")).toBeNull();
+  });
+});
+
+describe("removing an import (API-19, IMP-89)", () => {
+  const impact = {
+    import_id: "import-1",
+    name: "reviews.csv",
+    records: 2,
+    analysed: 2,
+    themes: 1,
+    request_groups: 0,
+    documents: 1,
+    milestones: 0,
+    answers: 0,
+    human_labels: 0,
+    files: 1,
+    theme_names: 0,
+    group_names: 0,
+    metric_observations: 0,
+  };
+
+  it("shows the impact, then removes only after the exact name is typed", async () => {
+    let removing = false;
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: (_path, init) => {
+        if (init?.method === "DELETE") {
+          removing = true;
+          return json({ job_id: "job-9", resource_id: "import-1", status: "queued" }, 202);
+        }
+        return json({ ...finished, removing });
+      },
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+      [`${IMPORTS}/import-1/deletion-impact`]: () => json(impact),
+    });
+    await renderSignedIn("/imports/import-1");
+    const panel = await screen.findByRole("region", { name: "Remove this import" });
+    expect(within(panel).getByText(/never the text/)).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Remove import…" }));
+
+    expect(await within(panel).findByText("2 feedback records deleted")).toBeInTheDocument();
+    expect(within(panel).getByText(/Cited in 1 PRD or report/)).toBeInTheDocument();
+    expect(within(panel).getByText(/because it holds the original text/)).toBeInTheDocument();
+    expect(within(panel).getByText(/This is permanent and cannot be undone/)).toBeInTheDocument();
+    const button = within(panel).getByRole("button", { name: "Remove import permanently" });
+    const confirm = within(panel).getByLabelText(/to confirm/);
+    expect(button).toBeDisabled();
+    await userEvent.type(confirm, "reviews.cs");
+    expect(button).toBeDisabled();
+    await userEvent.type(confirm, "v");
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+
+    expect(await screen.findByText("Removing this import…")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Remove this import" })).toBeNull();
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === "DELETE");
+    expect(requestPath(call?.[0] ?? "")).toBe(`${IMPORTS}/import-1`);
+    expect(jsonBody(call?.[1])).toEqual({ confirm_name: "reviews.csv" });
+    expect(new Headers(call?.[1]?.headers).get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it.each(["editor", "viewer"])("offers no removal to an %s", async (role) => {
+    const fetchMock = mockFetch({
+      "/api/v1/auth/me": () =>
+        json({
+          ...signedInMe,
+          memberships: [{ ...signedInMe.memberships[0], role }],
+        }),
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () => json(finished),
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+    });
+    await renderSignedIn("/imports/import-1");
+    expect(await screen.findByRole("heading", { name: "reviews.csv" })).toBeInTheDocument();
+    expect(screen.queryByText("Remove this import")).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => requestPath(u).endsWith("/deletion-impact"))).toBe(
+      false,
+    );
+  });
+
+  it("marks an import being removed in the history", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [IMPORTS]: () => json({ items: [{ ...finished, removing: true }], next_cursor: null }),
+    });
+    await renderSignedIn("/imports");
+    expect(await screen.findByText("Removing…")).toBeInTheDocument();
   });
 });

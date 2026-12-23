@@ -94,9 +94,27 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 ## Layout
 
 - `backend/src/elucis/`: `core/`, `db/` (models, engines, RLS), `ai/` (Ollama and Gemini clients, versioned prompts), `api/v1/`, `workers/` (queue, runtime, handlers), `modules/`: `identity`, `ingestion` (reading, mapping, validation), `imports` (API-14 to 18, ingest job), `preprocessing` (clean, noise, standardise, PII, duplicates), `analysis` (run API, orchestrator `STEPS`: embed, classify, cluster, stats, name, requests), `insights` (SQL statistics, trends, dashboard API), `evaluation` (metrics, split, sweep, synthetic plan), `prioritisation` (RICE rules, ranking, effort, carry-over between runs), `documents` (CP-06 PRD job, citation checks, edit, export), `roadmap` (lanes, moves), `review` (queue, human labels, export), `assistant` (CP-09 plan, tools, checks, SSE routes), `reports` (CP-08 executive summary job, snapshot, export), `audit`. Error envelope `{error: {code, message, details, request_id}}`; routes under `/api/v1`.
-- `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`, `check_stories.py`, `check_milestones.py`, `check_reports.py`, `check_support.py`, `evaluate_assistant.py` (question set in `scripts/assistant_eval/`). Migrations 0001–0018 in `backend/migrations/` (0017 in PR #48, 0018 for milestones).
+- `backend/scripts/`: `evaluate.py`, `benchmark_models.py`, `tune_clustering.py`, `prepare_zenodo.py`, `check_gemini.py`, `generate_synthetic_feedback.py`, `measure_throughput.py`, `check_prds.py`, `check_stories.py`, `check_milestones.py`, `check_reports.py`, `check_support.py`, `evaluate_assistant.py` (question set in `scripts/assistant_eval/`). Migrations 0001–0021 in `backend/migrations/` (0017 in PR #48, 0018 for milestones, 0019 run stages, 0020 member access, 0021 human labels cascade with their record).
 - `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `roadmap` (/roadmap), `review` (/review), `themes` (/themes), `requests` (/requests), `assistant` (/assistant), `dashboard`, `reports` (/reports), `system`.
 - `docs/evaluation/` (benchmark, accuracy, tuning), `docs/learning/CODE_WALKTHROUGH.md`. `database/`, `scripts/windows/`.
+
+## Status (21 Dec 2026)
+
+**v0.3.0 post-demo brief (owner, 17 Dec):** ten features, each an issue in milestone v0.3.0 (#125 to #134), in the order 1, 2, 6, 3, 4, 5, then 7 to 10: pipeline visibility #125, floating Assistant #126, token usage #127, per-import views #128, members and access #129, observability #130, incremental analysis #131, run comparison #132, global search #133, deletion and retention #134. Then a QA pass (QA_REPORT.md) and release v0.3.0.
+- Owner's standing approval (22 Dec) for this batch: self-merge `needs-owner-review` PRs once CI, 90-verify and evals are green; still ask before deleting data, weakening security or changing an accepted design decision.
+- **Merged:** #125 (PR #135, IMP-80, migration 0019, `elucis_dev` at 0019), #126 (PR #136, IMP-81, floating Assistant, typo tolerance, eval set now 35 with M1-M10), #127 (PR #137, IMP-82 token usage), #138 (PR #139, count phrases with a typo; Assistant eval 35/35 in 3 runs, temperature 0 and seed 42 already set).
+- **#128 per-import view** merged (PR #140, IMP-83, no migration).
+- **#129 members and access** merged (PR #141, IMP-84, migration 0020; `elucis_dev` at 0020). QA test accounts created by the invitation check: `invitee.*@example.test` in QA Fresh.
+- **#130 observability** merged (PR #142, IMP-85, no migration). `record_classifications.llm_call_id` is never set, so lineage shows the run's CP-02 model and prompt, not the single call.
+- **#131 incremental analysis** merged (PR #143, IMP-86, no migration): incremental is the default; whole CP-02 batches only (a label depends on its batch neighbours). INCREMENTAL.md: 2.1 vs 6.3 min, agreement with a full run equal to full-vs-full noise. Measurement workspace "Incremental check 2 (Zenodo validation)" under the QA owner.
+- **#132 run comparison** merged (PR #144, IMP-87, no migration). Changes count only above 5 records and 2·√(before+after): request groups regroup between runs.
+- **#133 global search** merged (PR #145, IMP-88, no migration). Model-free; masked text only; F-06 measured (43 ms at 10,000 records), no SECURITY DEFINER needed.
+- **#134 deletion** merged (PR #148, IMP-89 accepted 23 Dec, migration 0021; `elucis_dev` at 0021). Owner-only record delete and import removal (typed name), impact first, scrub-and-flag citations, orphan scan over every column. After the owner's review: one record's row is cut out of its stored file (re-parsed check, else 409 `file_rewrite_failed`), and theme names citing it read "Theme N, renaming after deletion" (request groups take the remaining shared ask, or "Request group N, …"). Browser check workspaces "Deletion check …" (3) under the QA owner: keep until v0.3.0 is released, then delete.
+- #149 (PR #150): CSV quotes are read the RFC 4180 way; only the separator comes from `csv.Sniffer` (its quoting guess differed between Python 3.12.3 on CI and 3.12.14 here).
+- QA pass of v0.3.0 done (23 Dec, QA_REPORT.md): 1 major (CSV quoting, #150) and 3 minor problems found, all fixed (#148, #153); Assistant eval 35/35 with the laptop kept awake, smoke test 0 failures. Next: release v0.3.0.
+- After the batch (owner, 22 Dec): issue for the sign-in and workspaces frontend tests that time out under load; fix the cause (not the timeout) and prove it with 5 frontend suite runs under 90-verify load, 0 failures.
+- One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
+- Frontend tests that timed out under load (#146): Vitest ran 23 workers on 24 threads, so a file's first test (which also loads its page) took up to 15 s. `maxWorkers: "50%"` in `vite.config.ts`: 5 runs under 90-verify load, 203 of 203 each, slowest test 10.3 s.
 
 ## Status (16 Dec 2026)
 
@@ -181,7 +199,7 @@ Open findings:
 - F-16 (superseded by IMP-63) an HNSW scan under RLS could return fewer rows than its LIMIT; the `hnsw.iterative_scan` setting is gone with the index.
 - F-17 (resolved by IMP-63) vectors pointing away from all other data could be unreachable in the shared HNSW graph (a search returned 0 of 5; no scan setting helped).
 - F-18 (resolved, PR #11) the unpinned CI image `pgvector/pgvector:pg18` moved to pgvector 1.0.0 and failed every build; CI uses `0.8.7-pg18`. Rule: pin every container image to an exact tag.
-- Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine), F-06 (keyword search under RLS).
+- Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine). F-06 measured 22 Dec: 43 ms at 10,000 records, no change needed.
 
 Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07 and CP-10 and their screens (CP-08 summaries built in IMP-76, without editing or approval); roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Module 3 is merged (#47, #48).
 
@@ -194,7 +212,7 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
 4. Language detection (deferred); roadmap dependencies (API-71) if wanted.
 
-Decided follow-ups: when building SVC-14, measure keyword-search latency on realistic volume; if it misses the NFR target, add a SECURITY DEFINER search function with leak tests (F-06). Before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
+Decided follow-ups: before the first free-text CP call, re-check F-01 (reasoning leakage in free text).
 
 ## Housekeeping
 

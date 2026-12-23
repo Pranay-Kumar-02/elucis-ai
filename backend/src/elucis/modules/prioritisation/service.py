@@ -45,7 +45,7 @@ from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.insights import service as insights
 from elucis.modules.insights import stats
-from elucis.modules.insights.stats import GroupStats, shown_trend
+from elucis.modules.insights.stats import Filters, GroupStats, shown_trend
 from elucis.modules.prioritisation import scoring
 from elucis.modules.prioritisation.schemas import (
     EffortOut,
@@ -60,12 +60,17 @@ from elucis.modules.prioritisation.schemas import (
 from elucis.modules.prioritisation.scoring import weeks
 
 
-def _sources(
-    db: Session, ws: uuid.UUID, run_id: uuid.UUID, membership: Any, column: Any
+def _sources(  # noqa: PLR0917 - a membership table, its group column and a filter
+    db: Session,
+    ws: uuid.UUID,
+    run_id: uuid.UUID,
+    membership: Any,
+    column: Any,
+    filters: Filters,
 ) -> dict[uuid.UUID, dict[str, int]]:
     """Classified records per source type for every group of a membership table."""
     fr, rc = FeedbackRecord, RecordClassification
-    rows = db.execute(
+    query = (
         select(column, fr.source_type, func.count())
         .select_from(membership)
         .join(fr, and_(fr.workspace_id == membership.workspace_id, fr.id == membership.record_id))
@@ -83,23 +88,23 @@ def _sources(
             rc.status == "classified",
         )
         .group_by(column, fr.source_type)
-    ).all()
+    )
+    rows = db.execute(stats._filtered(query, filters)).all()
     out: dict[uuid.UUID, dict[str, int]] = {}
     for gid, source, n in rows:
         out.setdefault(gid, {})[source] = int(n)
     return out
 
 
-def _workspace_sources(db: Session, ws: uuid.UUID, run_id: uuid.UUID) -> int:
+def _workspace_sources(db: Session, ws: uuid.UUID, run_id: uuid.UUID, filters: Filters) -> int:
     fr, rc = FeedbackRecord, RecordClassification
-    return int(
-        db.execute(
-            select(func.count(func.distinct(fr.source_type)))
-            .select_from(rc)
-            .join(fr, and_(fr.workspace_id == rc.workspace_id, fr.id == rc.record_id))
-            .where(rc.workspace_id == ws, rc.analysis_run_id == run_id, rc.status == "classified")
-        ).scalar_one()
+    query = (
+        select(func.count(func.distinct(fr.source_type)))
+        .select_from(rc)
+        .join(fr, and_(fr.workspace_id == rc.workspace_id, fr.id == rc.record_id))
+        .where(rc.workspace_id == ws, rc.analysis_run_id == run_id, rc.status == "classified")
     )
+    return int(db.execute(stats._filtered(query, filters)).scalar_one())
 
 
 def _efforts(db: Session, ws: uuid.UUID) -> dict[uuid.UUID, tuple[float, datetime]]:
@@ -417,12 +422,16 @@ def set_scoring(db: Session, ctx: WorkspaceContext, body: ScoringIn) -> ScoringO
     return scoring_config(db, ws)
 
 
-def priorities(db: Session, ctx: WorkspaceContext) -> PrioritiesOut:
-    return ranking(db, ctx.workspace_id)
+def priorities(db: Session, ctx: WorkspaceContext, filters: Filters | None = None) -> PrioritiesOut:
+    return ranking(db, ctx.workspace_id, filters)
 
 
-def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
-    """The ranked items of the workspace's current run (also used by the PRD job)."""
+def ranking(db: Session, ws: uuid.UUID, filters: Filters | None = None) -> PrioritiesOut:
+    """The ranked items of the workspace's current run (also used by the PRD job).
+
+    With a filter (IMP-83) every input is computed from the matching records only, so the
+    ranking answers "what matters in this import"; Effort stays the item's own estimate."""
+    filters = filters or Filters()
     config = scoring_config(db, ws)
     run = insights._run(db, ws, None)
     if run is None:
@@ -434,12 +443,12 @@ def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
             items=[],
         )
     tm, rm = ThemeMembership, RequestMembership
-    workspace_sources = _workspace_sources(db, ws, run.id)
+    workspace_sources = _workspace_sources(db, ws, run.id, filters)
     efforts = _efforts(db, ws)
     items: list[PriorityOut] = []
 
-    theme_stats = stats.theme_stats(db, ws, run.id)
-    theme_sources = _sources(db, ws, run.id, tm, tm.theme_id)
+    theme_stats = stats.theme_stats(db, ws, run.id, filters)
+    theme_sources = _sources(db, ws, run.id, tm, tm.theme_id, filters)
     for theme, cited in db.execute(
         select(Theme, ThemeRunStats.cited_record_ids)
         .outerjoin(
@@ -470,15 +479,18 @@ def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
             )
         )
 
-    request_stats = stats.request_stats(db, ws, run.id)
-    request_sources = _sources(db, ws, run.id, rm, rm.request_id)
+    request_stats = stats.request_stats(db, ws, run.id, filters)
+    request_sources = _sources(db, ws, run.id, rm, rm.request_id, filters)
+    fr = FeedbackRecord
+    fallback_query = (
+        select(rm.request_id, func.count().filter(rm.low_confidence), func.count())
+        .join(fr, and_(fr.workspace_id == rm.workspace_id, fr.id == rm.record_id))
+        .where(rm.workspace_id == ws, rm.analysis_run_id == run.id)
+        .group_by(rm.request_id)
+    )
     fallback = {
         gid: (int(low), int(total))
-        for gid, low, total in db.execute(
-            select(rm.request_id, func.count().filter(rm.low_confidence), func.count())
-            .where(rm.workspace_id == ws, rm.analysis_run_id == run.id)
-            .group_by(rm.request_id)
-        ).all()
+        for gid, low, total in db.execute(stats._filtered(fallback_query, filters)).all()
     }
     for request in db.execute(
         select(AggregatedRequest).where(
@@ -516,6 +528,7 @@ def ranking(db: Session, ws: uuid.UUID) -> PrioritiesOut:
     return PrioritiesOut(
         run_id=run.id,
         run_finished_at=run.finished_at,
+        import_id=filters.import_job_id,
         default_effort_weeks=scoring.DEFAULT_EFFORT_WEEKS,
         scoring=config,
         items=items,

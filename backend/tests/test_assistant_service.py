@@ -47,6 +47,11 @@ SEARCH = {
 }
 
 
+def _chat_calls(answer: dict[str, Any]) -> list[str]:
+    """The answer's chat model calls, without the embeddings of search phrases."""
+    return [c["call_id"] for c in answer["model_calls"] if c["call_id"] != "EMBED"]
+
+
 def KEEP(*kept: int) -> dict[str, Any]:  # noqa: N802 - reads like the constants above
     """A CP-09 relevance reply keeping the given records (numbered from 1)."""
     return {"subject": "checkout payment failures", "about": [n in kept for n in range(1, 5)]}
@@ -127,7 +132,7 @@ def test_a_grounded_answer_streams_checked_statements_and_is_stored_with_its_tra
         assert f'"{bar["record_count"]} records"' in gateway.seen[-1][1]
     assert {link["kind"] for link in answer["links"]} == {"theme"}
     assert answer["tools"][0]["tool_name"] == "list_themes"
-    assert [c["call_id"] for c in answer["model_calls"]] == ["CP-09/plan", "CP-09/answer"]
+    assert _chat_calls(answer) == ["CP-09/plan", "CP-09/answer"]
 
     ws = ready["ws"]
     stored = _rows(
@@ -374,11 +379,13 @@ def test_a_search_gives_only_the_records_the_relevance_check_keeps(
     results = results_of(gateway.seen[2][1])[0]["result"]["results"]
     assert [r["code"] for r in results] == ["E1", "E2"]  # records 2 and 4 of the check
     assert answer["kind"] == "answer" and answer["tools"][0]["records"] == 2
-    assert [c["call_id"] for c in answer["model_calls"]] == [
-        "CP-09/plan",
-        "CP-09/relevance",
-        "CP-09/answer",
-    ]
+    assert _chat_calls(answer) == ["CP-09/plan", "CP-09/relevance", "CP-09/answer"]
+    # IMP-82: the search's embeddings are recorded too, and every call's tokens are totalled.
+    embeds = [c for c in answer["model_calls"] if c["call_id"] == "EMBED"]
+    assert embeds and all(c["model"] != answer["model"] for c in embeds)
+    tokens = answer["tokens"]
+    assert tokens["calls"] == len(answer["model_calls"]) and tokens["uncounted"] == 0
+    assert tokens["prompt_tokens"] == sum(c["prompt_tokens"] for c in answer["model_calls"])
     assert any(e.name == "status" and e.data["label"] == "Checking the records fit" for e in events)
 
 
@@ -393,7 +400,7 @@ def test_a_search_with_no_relevant_record_is_not_enough_evidence(
     assert [call for call, _ in gateway.seen] == ["Cp09Plan", "Cp09Relevance"]
     assert answer["kind"] == "insufficient" and answer["text"] == service.INSUFFICIENT
     assert 1 <= len(answer["evidence"]) <= 3 and not any(e["cited"] for e in answer["evidence"])
-    outcome = answer["model_calls"][1]["outcome"]
+    outcome = [c for c in answer["model_calls"] if c["call_id"] != "EMBED"][1]["outcome"]
     assert outcome == ("ok" if reply else "invalid_output")
 
 
@@ -537,3 +544,83 @@ def test_a_workspace_without_an_analysis_is_refused_before_any_model_call(
     with pytest.raises(NoAnalysisError):
         next(events)
     assert gateway.seen == []
+
+
+def test_a_misspelt_name_is_offered_to_the_planner_and_shown_as_read(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """IMP-81: the planner is told which item a misspelt word may name; the question itself
+    is stored and answered as typed, and the reply says how it was read."""
+    themes = ready["owner"].call("GET", f"/workspaces/{ready['ws']}/themes").json()["items"]
+    word = next(w for t in themes for w in t["name"].split() if len(w) >= 6 and w.isalpha())
+    typo = word[0] + word[2:]  # drop the second letter, keep the first
+    question = f"What do customers say about {typo.lower()}?"
+    gateway = ScriptedGateway(plans=[LIST_THEMES], answer=lambda _c: {"status": "insufficient"})
+    answer = _final(_ask(api_engine, ready, gateway, question=question))
+    plan_message = gateway.seen[0][1]
+    assert plan_message.endswith(f"Question: {question}")  # asked as typed
+    assert f'read "{typo.lower()}" as "{word.lower()}"' in plan_message
+    assert answer["read_as"] == [{"typed": typo.lower(), "read": word.lower()}]
+
+    plain = ScriptedGateway(plans=[LIST_THEMES], answer=lambda _c: {"status": "insufficient"})
+    answer = _final(_ask(api_engine, ready, plain, question=f"What about {word}?"))
+    assert "misspelt" not in plain.seen[0][1] and answer["read_as"] == []
+
+
+def test_a_search_phrase_copied_with_the_typo_is_searched_as_read(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """IMP-81: the planner often copies a misspelt word into its search phrase; the search
+    runs with the word as read, and the reply records the search it really ran."""
+    themes = ready["owner"].call("GET", f"/workspaces/{ready['ws']}/themes").json()["items"]
+    word = next(w for t in themes for w in t["name"].split() if len(w) >= 6 and w.isalpha())
+    typo = word[0] + word[2:]
+    plan = {
+        "question_type": "about_this_feedback",
+        "calls": [{"tool": "search_records", "query": f"{typo.lower()} problems", "code": ""}],
+    }
+    gateway = ScriptedGateway(plans=[plan], answer=lambda _c: {"status": "insufficient"})
+    answer = _final(_ask(api_engine, ready, gateway, question=f"Any {typo.lower()} problems?"))
+    assert answer["tools"][0]["arguments"]["query"] == f"{word.lower()} problems"
+
+
+def test_a_count_phrase_copied_with_the_typo_counts_the_item_it_names() -> None:
+    """#138: the planner copies the typo into a count phrase ("accnt suspended no reason"),
+    which matches no record as a literal; read as the workspace's words, the phrase names
+    one offered item (two shared words, a clear best), and that item is counted."""
+    run = service._Run(None, "accnt suspended no reason complaints count?", "m", 0.0, lambda: 0.0)  # type: ignore[arg-type]
+    run.read_as = [("accnt", "account")]
+    run.hinted = [
+        ("T5", "Account suspension without clear reason"),
+        ("T2", "Account hacked and cannot recover"),
+    ]
+
+    def plan(query: str, code: str = "") -> service.Cp09Plan:
+        call = service.PlanCall(tool="count_records", query=query, code=code)
+        return service.Cp09Plan(question_type="about_this_feedback", calls=[call])
+
+    spelt = service._spelt(plan("accnt suspended no reason"), run).calls[0]
+    assert (spelt.code, spelt.query) == ("T5", "")
+    # One shared word is not enough, and a tie names no item: the phrase is only corrected.
+    assert service._spelt(plan("accnt locked"), run).calls[0].query == "account locked"
+    run.hinted.append(("G1", "Explain account suspension reason"))
+    tie = service._spelt(plan("accnt suspended no reason"), run).calls[0]
+    assert (tie.code, tie.query) == ("", "account suspended no reason")
+    # Without a typo in the question, the planner's phrase is left as written.
+    run.read_as = []
+    assert service._spelt(plan("accnt suspended"), run).calls[0].query == "accnt suspended"
+
+
+def test_a_count_of_one_named_theme_reads_that_theme_so_its_size_is_bound(
+    ready: dict[str, Any], api_engine: Engine
+) -> None:
+    """IMP-81: "how many" about one theme reads the theme's detail, whose facts carry its own
+    record count, instead of an unbound "N matching records"."""
+    plan = {
+        "question_type": "about_this_feedback",
+        "calls": [{"tool": "count_records", "query": "", "code": "T1"}],
+    }
+    gateway = ScriptedGateway(plans=[plan], answer=lambda _c: {"status": "insufficient"})
+    answer = _final(_ask(api_engine, ready, gateway, question="How many records in T1?"))
+    assert [t["tool_name"] for t in answer["tools"]] == ["get_theme"]
+    assert answer["tools"][0]["arguments"] == {"theme": "T1"}

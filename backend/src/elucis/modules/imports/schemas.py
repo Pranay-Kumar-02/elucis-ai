@@ -55,6 +55,9 @@ class ImportIn(CheckIn):
 class ImportProgressOut(BaseModel):
     processed: int
     total: int
+    seconds: dict[str, float] = Field(
+        default_factory=dict, description="Seconds spent so far in each stage (IMP-80)"
+    )
 
 
 class ImportOut(BaseModel):
@@ -72,6 +75,14 @@ class ImportOut(BaseModel):
     error: str | None = Field(description="Why the import failed, when it did")
     report: dict[str, Any] | None = Field(
         description="Reconciliation snapshot at completion (D06 §10.1)"
+    )
+    attempt: int | None = Field(default=None, description="Attempts the job has started")
+    max_attempts: int | None = None
+    retry_at: datetime | None = Field(
+        default=None, description="When a failed attempt will be retried, while it waits"
+    )
+    removing: bool = Field(
+        default=False, description="An Owner asked to remove this import and it is in progress"
     )
 
 

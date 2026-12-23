@@ -106,6 +106,12 @@ is the fixed list `STEPS = [embed, classify, cluster, stats, name, requests]`.
 - **Failed runs:** a failed run never replaces the current one.
 - **Snapshot:** every run stores the settings it used (models, batch size, concurrency, fast
   classifier version) in `analysis_runs.config`.
+- **Stage timeline (IMP-80):** the worker writes each stage's status, first start, finish,
+  attempt and stored counts to `analysis_runs.stages`, in its own short transaction, so a
+  timeline write can never hold back a result. Counts are read from the database when the
+  stage finishes. A failed attempt shows its stage as `retrying` (with the reason a person
+  sees and the retry time) or `failed`. Imports time each preprocessing stage per batch and
+  keep the totals, plus the records cleaning and masking changed, in the import report.
 
 **Embeddings** ([`embedding.py`](../../backend/src/elucis/modules/analysis/embedding.py)):
 
@@ -242,7 +248,10 @@ Every analysis and PRD call goes through `run_task(context, PromptSpec, content,
 6. **An unreachable model** is retried 2 times. Then the exception is raised, and the job
    retries later.
 7. **Logging.** Every attempt is logged in `llm_call_records`: model, prompt version, input
-   hash, tokens, milliseconds and outcome. Prompt and reply texts are not stored.
+   hash, tokens, milliseconds and outcome. Prompt and reply texts are not stored. The token
+   counts are the model server's own, and they are totalled per analysis run and stage, per
+   PRD or report, and per Assistant answer (IMP-82, `modules/usage/tokens.py`). A call
+   without counts is reported as uncounted, never estimated.
 8. **Optional Gemini backup** (IMP-38, off by default). It is tried only after the local model
    failed that call, with masked text only, when an Owner has switched it on and a key is set.
 
@@ -314,6 +323,21 @@ Code: [`elucis/modules/analysis/classify.py`](../../backend/src/elucis/modules/a
 - its probability for the sentiment.
 
 They order the Review queue (disagreements first) and never change a label.
+
+**Incremental runs (IMP-86).** "Run again" keeps the previous run's work for unchanged records;
+"Full re-analysis" asks the model about every record.
+
+- The previous run must have succeeded with the same `labels_key`: a hash of the embedding and
+  chat models, the CP-02 and CP-04 prompt versions, and the fast-classifier and fallback
+  settings. Otherwise the run is full.
+- Classifications are copied in whole CP-02 batches of 20, in the previous run's order. A label
+  depends a little on its batch neighbours, so the partial last batch is asked again with the new
+  records. Each new batch then holds the same records as in a full run.
+- CP-04 asks are copied for records that are requests again, unless they were low confidence.
+- Grouping, statistics and naming run over every record, as in a full run.
+- On 1,192 + 395 Zenodo records the incremental run took 2.1 min against 6.3 for a full run, and
+  agreed with it as closely as two full runs agree with each other
+  ([INCREMENTAL.md](../evaluation/INCREMENTAL.md)).
 
 **Limits.**
 
@@ -416,8 +440,14 @@ fixed number of groups, lets the data decide how many requests there are.
 Code: [`elucis/modules/insights/stats.py`](../../backend/src/elucis/modules/insights/stats.py), [`service.py`](../../backend/src/elucis/modules/insights/service.py).
 
 All figures come from **one SQL path** (IMP-35). The analysis job stores an unfiltered
-snapshot, and the API computes filtered figures (by date or source) with the same functions,
-so the two can never disagree. **No model is used to count.**
+snapshot, and the API computes filtered figures (by date, source or import) with the same
+functions, so the two can never disagree. **No model is used to count.**
+
+One import's view (IMP-83) is the same filter with `import_id`: Insights, Requests and
+Priorities then count, quote and rank only that import's records in the current run. Effort
+stays the item's own estimate, and the PRD job, roadmap and Assistant always use the full
+ranking. The import must be a finished feedback import of the session's workspace (404
+otherwise).
 
 | Figure | Rule |
 |---|---|
@@ -430,6 +460,25 @@ so the two can never disagree. **No model is used to count.**
 Evidence quotes for a theme show its cited records first, then the records nearest its
 centroid. Request evidence is the most recent records, read for every group in one window
 query.
+
+**What changed since the last run (IMP-87).** `GET /insights/changes` compares the current run
+with the run it replaced (or any two runs).
+
+- Themes and request groups are rebuilt by every run, so they are paired by shared records:
+  - first the carry-over pairs (Jaccard ≥ 0.5, IMP-54);
+  - then, among what is left, the pairs where the new group holds at least half of the old
+    group's records.
+- Unpaired groups are new or gone.
+- Counts come from the same statistics path as Insights.
+- A change counts only when it is at least 5 records and at least `2·√(before + after)`, about
+  two standard deviations of a difference of counts. A paired group is growing or shrinking only
+  when it also changed by 1.2 times.
+- The rule is set by measurement. Two full runs of the same 1,587 records:
+  - moved small request groups by 2-4 records and made or lost groups of up to 4;
+  - with the rule, 1 of 334 request groups and 0 of 3 themes are reported as changed;
+  - adding 395 records reports the new theme (9 records) and a new request group (6).
+- The Dashboard lists the changes ("Since the last analysis") and counts the smaller ones as
+  run-to-run variation.
 
 ---
 
@@ -450,6 +499,12 @@ Code: [`elucis/db/engine.py`](../../backend/src/elucis/db/engine.py), [`backend/
   the job row.
 - **Roles.** Migrations, the API and the worker connect as separate PostgreSQL roles. Because
   the policy is *forced*, even the table owner sees nothing without the binding.
+- **Member roles (IMP-84).** Every workspace route declares its minimum role (Viewer, Editor,
+  Owner); a lower role gets **403** and the refusal is audited. A deactivated member is treated
+  as a non-member from their next request. The Members page's permission matrix is generated
+  from these route checks, and one test calls every workspace route with each role below its
+  minimum. Invitation links store only a hash of their token, work once, expire after 14 days
+  and need an account with the invited email.
 
 ```mermaid
 sequenceDiagram
@@ -479,6 +534,47 @@ the database, and tests run as the real roles to prove it.
   ([PERFORMANCE.md](../evaluation/PERFORMANCE.md)).
 - **Limit.** Cost grows linearly with the number of rows in the workspace (about 3.3 ms per
   1,000 rows at 50,000). Very large workspaces would need a different index design.
+
+**Global search (IMP-88).** `GET /search?q=` searches the active workspace and calls no model,
+so it also works while the model server is down.
+
+- **Themes, request groups and PRDs.** Matched word by word: exactly, as the start of a word,
+  or as a near spelling (ratio 0.8 or more, 4+ letters, same first letter). Names are tried
+  first, then descriptions, asks and PRD sources. Record counts come from one SQL aggregate
+  that equals the Insights figures.
+- **Records.** Only the masked text of analysable records is searched. A misspelt word is read
+  as the nearest word of the workspace's own feedback (its 20,000 most frequent words, cached
+  per workspace and run for 10 minutes), and every word must appear (`ILIKE`). A name masked
+  at import is therefore not findable at all.
+- **Speed.** The plain `ILIKE` under RLS takes 43 ms at 10,000 records, so the GIN-under-RLS
+  limit (F-06) needs no SECURITY DEFINER function. A whole search takes 110-160 ms on
+  Evaluation and on a 10,000-record workspace.
+- **Logging.** The access log keeps the path only, so search words are never logged.
+
+**Deleting records and imports (IMP-89).** Only an Owner can delete, and every deletion is
+permanent. The audit log keeps who deleted what (an ID) and when, never the deleted text.
+
+- **Impact first.** The confirmation reads the impact from the server: records, the themes
+  and request groups that lose records, the PRDs, reports, milestones and Assistant answers
+  that cite them, reviewed labels and the uploaded file. Removing an import also requires
+  typing its name.
+- **One record** is deleted in one transaction; **an import** is removed by a `delete_import`
+  job in batches of 500, restartable from its checkpoint. Neither runs while an analysis does.
+- **No orphans.** Everything derived from a record goes with it (embedding, labels, reviewed
+  labels, memberships, review items, lineage links, duplicate links, customers left with no
+  records). Copies of its text are removed: PRDs, reports, milestones and
+  answers keep the citation marked "Record deleted" without text or ID, and the statements
+  that cited it are flagged. A test scans every column of every table afterwards.
+- **The uploaded file.** Removing an import deletes its file. Deleting one record cuts only
+  its row out of the file (`deletion/rewrite.py`), so the original text is gone and every
+  other record still traces to its own row: the cut file must parse as the old rows less
+  that one, or nothing is deleted. Later rows move up by one in every import of that file.
+- **Names.** A theme name that cites a deleted record becomes "Theme N, renaming after
+  deletion" until the next analysis, without its description or cited phrases; a request
+  group titled with a deleted record's ask takes the ask its other records share. Names a
+  person set stay.
+- **Stale analysis.** Theme figures are recomputed at once; the Dashboard says how many
+  records were deleted since the analysis and suggests running it again to regroup.
 
 ---
 
@@ -520,6 +616,11 @@ stateDiagram-v2
   `jobs.progress`. The time left is shown only once the step has run **20 s** and done **10%**
   of its work. It assumes the rate so far holds
   ([`progress.py`](../../backend/src/elucis/modules/analysis/progress.py)).
+
+- **Observability (IMP-85).** Owners see the queue, failed jobs, the latest runs with their
+  stage times, model latency percentiles from `llm_call_records`, recent log lines of their
+  workspace (an in-memory buffer; every line of a request carries the workspace once the
+  membership check passed) and a record's lineage, on Settings › Observability.
 
 **Why PostgreSQL and not a broker.** `SKIP LOCKED` gives safe concurrent claims, and jobs,
 results and checkpoints share transactions, so a job can never be marked done without its
@@ -878,10 +979,19 @@ IMP-68):
   event under 2 s;
 - on a second workspace of public reviews, 9 of 10.
 
+**On every page, and typos (IMP-81).** A button at the bottom right opens the same Assistant
+in a side panel. Before the plan call, close misspellings of the workspace's own names are
+found in code (`fuzzy.py`, `difflib` ratio 0.8, same first letter); the planner is told how
+to read them, the question gate is tried with the corrected question, and search phrases use
+the corrected word. The question is kept as typed. Measured on 21 Dec 2026 with 10 messy
+questions added: 35 of 35, median 5.6 s, slowest 9.2 s.
+
 **Limits.**
 
 - The evidence margins are thin and should be rechecked on each new workspace.
 - Searching questions cost about 2.5–3 s more because of the relevance call.
+- A typo the matcher misses ("drak", ratio 0.75) is left to the planner, which often reads it
+  right; a word that matches no name is never corrected.
 
 ---
 

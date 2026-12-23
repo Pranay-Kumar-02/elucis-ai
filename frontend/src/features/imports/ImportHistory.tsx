@@ -68,7 +68,13 @@ export function ImportHistory({ workspaceId }: { workspaceId: string }) {
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{typeLabel(item.source_type)}</TableCell>
                   <TableCell>
-                    <Badge variant={statusVariant[item.status]}>{statusLabels[item.status]}</Badge>
+                    {item.removing ? (
+                      <Badge variant="outline">Removing…</Badge>
+                    ) : (
+                      <Badge variant={statusVariant[item.status]}>
+                        {statusLabels[item.status]}
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="tabular text-right">
                     {item.report ? item.report.imported.toLocaleString() : "–"}

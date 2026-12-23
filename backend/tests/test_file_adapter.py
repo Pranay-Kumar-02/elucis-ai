@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -115,6 +116,34 @@ def test_multiline_quoted_field_is_one_record() -> None:
     parsed = parse_file(b'text,id\n"line one\nline two",1\nsecond,2\n', "m.csv")
     assert parsed.rows == [["line one\nline two", "1"], ["second", "2"]]
     assert parsed.row_numbers == [1, 2]
+
+
+QUOTED = b'id,text\n1,"first, with comma"\n\n2,"multi\nline ""quoted"""\r\n3,third row\n'
+
+
+def test_doubled_quotes_are_one_quote_whatever_the_python_version() -> None:
+    # Python 3.12.3's sniffer guessed doublequote=False for this file (3.12.14 guesses True).
+    parsed = parse_file(QUOTED, "q.csv")
+    assert parsed.rows == [
+        ["1", "first, with comma"],
+        ["2", 'multi\nline "quoted"'],
+        ["3", "third row"],
+    ]
+
+
+def test_only_the_separator_is_taken_from_the_sniffer(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Guess(csv.Dialect):
+        delimiter = ";"
+        quotechar = "'"
+        doublequote = False
+        escapechar = None
+        skipinitialspace = True
+        lineterminator = "\r\n"
+        quoting = csv.QUOTE_MINIMAL
+
+    monkeypatch.setattr(csv.Sniffer, "sniff", lambda *_a, **_k: Guess)
+    parsed = parse_file(b'id;text\n1;"said ""hi"""\n2; it\'s fine\n', "g.csv")
+    assert parsed.rows == [["1", 'said "hi"'], ["2", "it's fine"]]
 
 
 def test_empty_header_row_rejected() -> None:

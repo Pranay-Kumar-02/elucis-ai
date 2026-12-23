@@ -10,15 +10,23 @@ from fastapi import APIRouter, Header, Request, Response, status
 from elucis.api.auth import DbDep, OwnerDep, PrincipalDep, ViewerDep, client_ip
 from elucis.api.deps import SettingsDep
 from elucis.api.pagination import DEFAULT_LIMIT, CursorQuery, LimitQuery, Page
-from elucis.modules.identity import service
+from elucis.modules.identity import invitations, permissions, service
 from elucis.modules.identity.schemas import (
     DeleteWorkspaceIn,
+    InvitationCreatedOut,
+    InvitationIn,
+    InvitationOut,
+    InvitationPreviewOut,
+    InvitationTokenIn,
     JobRef,
     LoginIn,
     MemberIn,
     MemberOut,
     MemberPatch,
+    MembershipOut,
     MeOut,
+    PermissionRowOut,
+    PermissionsOut,
     RegisterIn,
     UserOut,
     WorkspaceIn,
@@ -29,6 +37,7 @@ from elucis.security.sessions import SESSION_COOKIE
 
 auth = APIRouter(prefix="/auth", tags=["authentication"])
 workspaces = APIRouter(prefix="/workspaces", tags=["workspaces"])
+invites = APIRouter(prefix="/invitations", tags=["invitations"])
 
 COOKIE_PATH = "/api"
 
@@ -140,3 +149,67 @@ def change_role(user_id: uuid.UUID, data: MemberPatch, ctx: OwnerDep, db: DbDep)
 )
 def remove_member(user_id: uuid.UUID, ctx: OwnerDep, db: DbDep) -> None:
     service.remove_member(db, ctx, user_id)
+
+
+@workspaces.post(
+    "/{ws}/members/{user_id}/deactivate", summary="Deactivate a member's access (IMP-84)"
+)
+def deactivate_member(user_id: uuid.UUID, ctx: OwnerDep, db: DbDep) -> MemberOut:
+    return service.set_member_active(db, ctx, user_id, active=False)
+
+
+@workspaces.post(
+    "/{ws}/members/{user_id}/reactivate", summary="Reactivate a member's access (IMP-84)"
+)
+def reactivate_member(user_id: uuid.UUID, ctx: OwnerDep, db: DbDep) -> MemberOut:
+    return service.set_member_active(db, ctx, user_id, active=True)
+
+
+# ---------------------------------------------------------------- invitations, IMP-84
+@workspaces.get("/{ws}/invitations", summary="Open invitations (IMP-84)")
+def list_invitations(ctx: OwnerDep, db: DbDep) -> list[InvitationOut]:
+    return invitations.pending(db, ctx)
+
+
+@workspaces.post(
+    "/{ws}/invitations",
+    status_code=status.HTTP_201_CREATED,
+    summary="Invite an email without an account; the link's token is returned once (IMP-84)",
+)
+def create_invitation(data: InvitationIn, ctx: OwnerDep, db: DbDep) -> InvitationCreatedOut:
+    return invitations.create(db, ctx, data)
+
+
+@workspaces.delete(
+    "/{ws}/invitations/{invitation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke an open invitation (IMP-84)",
+)
+def revoke_invitation(invitation_id: uuid.UUID, ctx: OwnerDep, db: DbDep) -> None:
+    invitations.revoke(db, ctx, invitation_id)
+
+
+@invites.post("/preview", summary="What an invitation link offers, for the signed-in user")
+def preview_invitation(
+    data: InvitationTokenIn, principal: PrincipalDep, db: DbDep
+) -> InvitationPreviewOut:
+    return invitations.preview(db, principal, data.token)
+
+
+@invites.post("/accept", summary="Accept an invitation with the signed-in account (IMP-84)")
+def accept_invitation(data: InvitationTokenIn, principal: PrincipalDep, db: DbDep) -> MembershipOut:
+    return invitations.accept(db, principal, data.token)
+
+
+# ---------------------------------------------------------------- permissions, IMP-84
+@workspaces.get("/{ws}/permissions", summary="What each role may do, read from the routes")
+def list_permissions(request: Request, ctx: ViewerDep) -> PermissionsOut:
+    rows = [
+        PermissionRowOut(area=area, label=label, min_role=role)  # type: ignore[arg-type]
+        for area, role, label in permissions.matrix(request.app)
+    ]
+    return PermissionsOut(
+        roles=["owner", "editor", "viewer"],
+        your_role=ctx.role,  # type: ignore[arg-type]
+        rows=rows,
+    )

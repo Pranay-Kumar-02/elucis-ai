@@ -81,7 +81,9 @@ export function useImport(ws: string | undefined, id: string | undefined) {
     enabled: Boolean(ws && id),
     refetchInterval: (query) => {
       const data = query.state.data;
-      return data && isFinal(data.status) ? false : POLL_MS;
+      // A removal in progress (IMP-89) is watched until the import is gone.
+      if (query.state.error) return false;
+      return data && isFinal(data.status) && !data.removing ? false : POLL_MS;
     },
   });
 }
