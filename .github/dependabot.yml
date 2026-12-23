@@ -1,0 +1,52 @@
+# Weekly dependency updates. Minor and patch updates come grouped in one pull request per
+# ecosystem; major updates come one by one. Releases younger than 14 days are not offered
+# (the same supply-chain cooldown as uv exclude-newer and pnpm minimumReleaseAge).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 14
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+    labels: ["area:infra", "type:chore"]
+    commit-message:
+      prefix: chore(infra)
+
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 14
+    groups:
+      frontend-minor-patch:
+        update-types: [minor, patch]
+    labels: ["area:frontend", "type:chore"]
+    commit-message:
+      prefix: chore(ui)
+
+  - package-ecosystem: uv
+    directory: /backend
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 14
+    groups:
+      backend-minor-patch:
+        update-types: [minor, patch]
+    labels: ["area:backend", "type:chore"]
+    commit-message:
+      prefix: chore(backend)

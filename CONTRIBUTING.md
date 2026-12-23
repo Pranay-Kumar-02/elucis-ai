@@ -54,3 +54,12 @@ Never push directly to `develop`, `staging` or `main`, never force-push, and nev
 - **Frontend:** Node 22 with pnpm, `pnpm verify`.
 
 Tests marked `ollama` need the local models and GPU; CI skips them, and they run locally in 90-verify.
+
+## Dependency updates
+
+Dependabot (`.github/dependabot.yml`) opens pull requests into `develop` every Monday for GitHub Actions, the frontend (pnpm) and the backend (uv):
+- minor and patch updates are grouped into one pull request per ecosystem, and majors come one by one;
+- at most 3 are open per ecosystem;
+- only releases at least 14 days old are offered.
+
+They follow the same rules as any other pull request: CI green, plus `pnpm verify` or 90-verify locally before merging. Backend updates resolve only up to `[tool.uv] exclude-newer` in `backend/pyproject.toml`, so moving that date is still a deliberate step.
