@@ -367,6 +367,8 @@ describe("removing an import (API-19, IMP-89)", () => {
     answers: 0,
     human_labels: 0,
     files: 1,
+    theme_names: 0,
+    group_names: 0,
     metric_observations: 0,
   };
 

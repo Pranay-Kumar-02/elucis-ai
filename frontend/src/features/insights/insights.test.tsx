@@ -674,6 +674,8 @@ describe("deleting a record from the drawer (IMP-89)", () => {
     answers: 2,
     human_labels: 1,
     files: 1,
+    theme_names: 1,
+    group_names: 1,
   };
 
   it("shows an Owner the impact, then deletes and closes the drawer", async () => {
@@ -695,6 +697,13 @@ describe("deleting a record from the drawer (IMP-89)", () => {
     expect(await within(drawer).findByText("1 feedback record deleted")).toBeInTheDocument();
     expect(within(drawer).getByText("1 reviewed label deleted")).toBeInTheDocument();
     expect(within(drawer).getByText(/Cited in 2 Assistant answers/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/Its row is cut out of the uploaded file/)).toBeInTheDocument();
+    expect(
+      within(drawer).getByText(/1 theme name cites this record: it reads "Theme N, renaming/),
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByText(/1 request group is titled with this record's words/),
+    ).toBeInTheDocument();
     expect(within(drawer).getByText(/never the deleted text/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
     await userEvent.click(within(drawer).getByRole("button", { name: "Delete permanently" }));

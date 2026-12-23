@@ -722,7 +722,12 @@ export interface DeletionImpactOut {
   milestones: number;
   answers: number;
   human_labels: number;
+  /** Uploads changed: a record's row is cut out of its file; an import's file is deleted. */
   files: number;
+  /** Theme names citing the records; they read "Theme N, renaming after deletion". */
+  theme_names: number;
+  /** Request group titles taken from the records' asks; another member's ask replaces them. */
+  group_names: number;
 }
 
 export interface ImportImpactOut extends DeletionImpactOut {

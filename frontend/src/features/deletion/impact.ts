@@ -19,9 +19,21 @@ export function impactLines(impact: DeletionImpactOut, extra: string[] = []): st
     );
   if (impact.files > 0)
     lines.push(
-      `The uploaded ${impact.files === 1 ? "file" : "files"} it came from ${
-        impact.files === 1 ? "is" : "are"
-      } deleted too, because ${impact.files === 1 ? "it holds" : "they hold"} the original text`,
+      "import_id" in impact
+        ? "The uploaded file is deleted too, because it holds the original text"
+        : "Its row is cut out of the uploaded file it came from, so the original text is gone; the rest of the file is kept, and the other records still trace to it",
+    );
+  if (impact.theme_names > 0)
+    lines.push(
+      `${plural(impact.theme_names, "theme name cites", "theme names cite")} ${
+        impact.records === 1 ? "this record" : "these records"
+      }: it reads "Theme N, renaming after deletion" until the next analysis names it again`,
+    );
+  if (impact.group_names > 0)
+    lines.push(
+      `${plural(impact.group_names, "request group is", "request groups are")} titled with ${
+        impact.records === 1 ? "this record's" : "these records'"
+      } words: the title changes to the ask its other records share`,
     );
   if (impact.human_labels > 0)
     lines.push(`${plural(impact.human_labels, "reviewed label", "reviewed labels")} deleted`);
