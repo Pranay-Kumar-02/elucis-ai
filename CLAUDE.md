@@ -73,6 +73,12 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
   - Regression on `2d8ce47` (tree equal to `develop` at `1718dfe`): 90-verify 13 of 13, 804 backend tests, 162 frontend tests. Smoke test (`tmp/smoke.py`, 12 pages, scoring, stories, milestones, reports and export, metrics on a metrics workspace, one Assistant answer): 0 failures (recorded in #84).
   - Migrations 0016-0018 shipped; each was owner-approved in its own PR.
 - **v0.2.1, 16 Dec 2026.** The QA fixes of v0.2.0; no migration. Regression and smoke results are in the `develop` → `staging` PR.
+- **v0.3.0, 23 Dec 2026** (#156).
+  - PRs: #155 (QA report), #157 (release notes, version 0.3.0), #158 (`develop` → `staging`), #159 (`staging` → `main`) and #160 (back-merge).
+  - Tag `v0.3.0` on `main` (`07da101`), GitHub release notes from `CHANGELOG.md`.
+  - Regression on `5aeaf55`: 90-verify 13 of 13, 918 backend tests, 216 frontend tests. Smoke test on Evaluation: 0 failures (recorded in #158).
+  - Migrations 0019-0021 shipped; each was owner-approved in its own PR.
+  - Keep the laptop awake during long runs: `SetThreadExecutionState(0x80000001)` in the PowerShell process that runs them (pass it as an unsigned value).
 - **Next release:** same steps (CONTRIBUTING "Releases"). Before the PR to `staging`, move `[Unreleased]` under the new version.
 
 ## Stack
@@ -98,7 +104,7 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - `frontend/src/features/`: `auth`, `workspaces`, `sources` (Imports), `imports` (report page), `analysis` (run panel), `insights` (dashboard), `priorities` (/priorities), `documents` (/prds), `roadmap` (/roadmap), `review` (/review), `themes` (/themes), `requests` (/requests), `assistant` (/assistant), `dashboard`, `reports` (/reports), `system`.
 - `docs/evaluation/` (benchmark, accuracy, tuning), `docs/learning/CODE_WALKTHROUGH.md`. `database/`, `scripts/windows/`.
 
-## Status (21 Dec 2026)
+## Status (23 Dec 2026)
 
 **v0.3.0 post-demo brief (owner, 17 Dec):** ten features, each an issue in milestone v0.3.0 (#125 to #134), in the order 1, 2, 6, 3, 4, 5, then 7 to 10: pipeline visibility #125, floating Assistant #126, token usage #127, per-import views #128, members and access #129, observability #130, incremental analysis #131, run comparison #132, global search #133, deletion and retention #134. Then a QA pass (QA_REPORT.md) and release v0.3.0.
 - Owner's standing approval (22 Dec) for this batch: self-merge `needs-owner-review` PRs once CI, 90-verify and evals are green; still ask before deleting data, weakening security or changing an accepted design decision.
@@ -109,9 +115,9 @@ Database tests need `TEST_DATABASE_URL`; without it they are skipped.
 - **#131 incremental analysis** merged (PR #143, IMP-86, no migration): incremental is the default; whole CP-02 batches only (a label depends on its batch neighbours). INCREMENTAL.md: 2.1 vs 6.3 min, agreement with a full run equal to full-vs-full noise. Measurement workspace "Incremental check 2 (Zenodo validation)" under the QA owner.
 - **#132 run comparison** merged (PR #144, IMP-87, no migration). Changes count only above 5 records and 2·√(before+after): request groups regroup between runs.
 - **#133 global search** merged (PR #145, IMP-88, no migration). Model-free; masked text only; F-06 measured (43 ms at 10,000 records), no SECURITY DEFINER needed.
-- **#134 deletion** merged (PR #148, IMP-89 accepted 23 Dec, migration 0021; `elucis_dev` at 0021). Owner-only record delete and import removal (typed name), impact first, scrub-and-flag citations, orphan scan over every column. After the owner's review: one record's row is cut out of its stored file (re-parsed check, else 409 `file_rewrite_failed`), and theme names citing it read "Theme N, renaming after deletion" (request groups take the remaining shared ask, or "Request group N, …"). Browser check workspaces "Deletion check …" (3) under the QA owner: keep until v0.3.0 is released, then delete.
+- **#134 deletion** merged (PR #148, IMP-89 accepted 23 Dec, migration 0021; `elucis_dev` at 0021). Owner-only record delete and import removal (typed name), impact first, scrub-and-flag citations, orphan scan over every column. After the owner's review: one record's row is cut out of its stored file (re-parsed check, else 409 `file_rewrite_failed`), and theme names citing it read "Theme N, renaming after deletion" (request groups take the remaining shared ask, or "Request group N, …"). The four "Deletion check …" browser check workspaces were deleted after the release (23 Dec).
 - #149 (PR #150): CSV quotes are read the RFC 4180 way; only the separator comes from `csv.Sniffer` (its quoting guess differed between Python 3.12.3 on CI and 3.12.14 here).
-- QA pass of v0.3.0 done (23 Dec, QA_REPORT.md): 1 major (CSV quoting, #150) and 3 minor problems found, all fixed (#148, #153); Assistant eval 35/35 with the laptop kept awake, smoke test 0 failures. Next: release v0.3.0.
+- QA pass of v0.3.0 done (23 Dec, QA_REPORT.md): 1 major (CSV quoting, #150) and 3 minor problems found, all fixed (#148, #153); Assistant eval 35/35 with the laptop kept awake, smoke test 0 failures. **v0.3.0 released 23 Dec** (see Releases).
 - After the batch (owner, 22 Dec): issue for the sign-in and workspaces frontend tests that time out under load; fix the cause (not the timeout) and prove it with 5 frontend suite runs under 90-verify load, 0 failures.
 - One Assistant test (`test_a_search_gives_only_the_records_the_relevance_check_keeps`) failed once under full-suite load and passed on rerun.
 - Frontend tests that timed out under load (#146): Vitest ran 23 workers on 24 threads, so a file's first test (which also loads its page) took up to 15 s. `maxWorkers: "50%"` in `vite.config.ts`: 5 runs under 90-verify load, 203 of 203 each, slowest test 10.3 s.
