@@ -226,7 +226,16 @@ def _sniff_dialect(text: str, parsed: ParsedFile) -> csv.Dialect:
 
         _FromHeader.delimiter = best
         return _StrictDialect(_FromHeader)
-    return _StrictDialect(sniffed)
+    # Only the separator (and spaces after it) is taken from the sniffer. Its quoting guess
+    # (quote character, and whether "" escapes a quote) changes between Python patch releases
+    # (3.12.3 read "said ""hi""" as said "hi""), so quotes are read the RFC 4180 way.
+
+    class _Sniffed(csv.excel):
+        pass
+
+    _Sniffed.delimiter = sniffed.delimiter
+    _Sniffed.skipinitialspace = sniffed.skipinitialspace
+    return _StrictDialect(_Sniffed)
 
 
 def _parse_csv(text: str, parsed: ParsedFile) -> None:
