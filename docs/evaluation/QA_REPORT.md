@@ -1,5 +1,35 @@
 # QA reports
 
+## Several people at once, 24 December 2026
+
+Use by several people at once had been untested since v0.2.0. I signed in 9 people on one new
+workspace (1 Owner, 5 Editors, 3 Viewers, each with their own session) and sent their requests at
+the same moment, against the API and worker on this laptop. The first run found 3 races. All 3
+are fixed ([#174]), and the run then passed every check with 0 server errors.
+
+| Check (at the same moment) | Before the fix | After |
+|---|---|---|
+| 5 Editors import files (the reviews file 3 times, the tickets file twice) | Pass: 52 records stored, 92 rows flagged as duplicates, 144 rows sent | Same |
+| 3 Editors start an analysis | **3 runs queued** | 1 run, 2 told one is running (409) |
+| 5 Editors set Effort on the same new item | **4 of 5 failed (500)** | 5 of 5 saved, one current value, the last one kept |
+| 3 Editors save the same PRD from one version | **2 of 3 failed (500)** | 1 saved, 2 asked to reload (409) |
+| 3 Editors start a PRD for the same item; 2 start a report | Not hit in this run; the same gap in the code | 1 draft, the rest 409 |
+| 5 Editors move the same roadmap card | Pass | Same: positions stay contiguous in every lane |
+| 3 Editors label the same record from one version | Pass | Same: 1 saved, 2 asked to reload |
+| 8 people ask the Assistant while an Editor imports | Pass | 8 of 8 answered, median 19.4 s, slowest 25.2 s; the import finished |
+| The Owner makes an Editor a Viewer during 20 of their edits | Pass | Edits accepted until the change, refused (403) from the next request on |
+
+**Why:** each of these routes checks "is one running?" or "is this the newest version?" and then
+writes. Two requests can both pass the check before either writes. Each route now takes a lock
+for its workspace, item or document before the check, so the second request waits a moment and
+then sees the first one's result (IMP-90). Unrelated work still runs in parallel.
+
+**What it means:** answers are slower when many people ask at once. The single GPU runs 4 model
+calls at a time, so 8 questions took about 2.5 times as long as one question, and all stayed
+within the 60 s limit. The test ran on one machine, against one API process and one worker.
+
+[#174]: https://github.com/Pranay-Kumar-02/elucis-ai/pull/174
+
 ## v0.3.0, 23 December 2026
 
 I tested the v0.3.0 code on `develop` as v0.2.0 was tested: real Chrome against the production
@@ -12,7 +42,7 @@ added since v0.2.1 and repeats the security, accessibility and speed checks.
 **v0.3.0 is ready for a small team on one machine.** All ten features work in the browser on
 desktop and at 390 px wide, roles and workspace isolation hold on every new route, and the
 Assistant passed 35 of 35 questions with every citation valid. I found 1 major and 3 minor
-problems, and all 4 are fixed. **Use by several people at once is still untested.**
+problems, and all 4 are fixed. Use by several people at once was still untested that day; the section above covers it.
 
 ### Results
 
@@ -51,7 +81,7 @@ web app tests; the web app suite passed 216 of 216 after [#153].
 
 ### Still open
 
-- **Several people at once is untested.**
+- **Several people at once was untested here;** see the section above.
 - **The laptop going to sleep stops long jobs** (finding F-13). One Assistant question in the
   first evaluation run sat for 4.7 min while the laptop slept, then ended with a clear "model
   unavailable" message. Keep the machine awake during analyses and demos.
