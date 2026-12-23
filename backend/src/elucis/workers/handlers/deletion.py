@@ -34,9 +34,6 @@ def delete_import(ctx: JobContext, upload_dir: Path | None = None) -> str:
             batch = service.remove_import_step(db, ws, import_id)
             removed += batch.records
             queue.checkpoint(ctx.job, {"removed": removed}, {"removed": removed})
-        if upload_dir is not None:  # after the commit
-            for path in batch.files:
-                remove_file(upload_dir, path)
         if batch.records == 0:
             break
     with ctx.step() as (db, _queue):

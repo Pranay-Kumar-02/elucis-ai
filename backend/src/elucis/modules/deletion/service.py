@@ -23,6 +23,8 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass, field
+from hashlib import sha256
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import bindparam, delete, func, select, text
@@ -41,6 +43,7 @@ from elucis.db.models import (
     Workspace,
 )
 from elucis.modules.audit.recorder import record
+from elucis.modules.deletion.rewrite import RewriteError, without_row
 from elucis.modules.deletion.schemas import (
     DeletionImpactOut,
     ImportImpactOut,
@@ -50,6 +53,7 @@ from elucis.modules.deletion.schemas import (
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.identity.repository import enqueue_job
 from elucis.modules.identity.schemas import JobRef
+from elucis.modules.imports import storage
 from elucis.modules.insights.stats import theme_stats
 
 IDS = bindparam("ids", type_=ARRAY(UUID(as_uuid=True)))
@@ -64,8 +68,8 @@ class Deleted:
 BUSY_RUN = ("queued", "running")
 
 
-def _sql(db: Session, sql: str, ws: uuid.UUID, ids: list[uuid.UUID]) -> Any:
-    return db.execute(text(sql).bindparams(IDS), {"ws": ws, "ids": ids})
+def _sql(db: Session, sql: str, ws: uuid.UUID, ids: list[uuid.UUID], **extra: Any) -> Any:
+    return db.execute(text(sql).bindparams(IDS), {"ws": ws, "ids": ids, **extra})
 
 
 def _count(db: Session, sql: str, ws: uuid.UUID, ids: list[uuid.UUID]) -> int:
@@ -146,14 +150,9 @@ def impact(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> DeletionImpactOu
         ),
         milestones=_count(db, _cited_in("roadmap_milestones", "evidence_pack", "items"), ws, ids),
         answers=_count(db, _cited_in("chat_messages", "answer", "evidence"), ws, ids),
-        files=_count(
-            db,
-            "SELECT count(DISTINCT i.source_file_id) FROM feedback_records r"
-            " JOIN import_jobs i ON i.workspace_id = r.workspace_id AND i.id = r.import_job_id"
-            " WHERE r.workspace_id = :ws AND r.id = ANY(:ids) AND i.source_file_id IS NOT NULL",
-            ws,
-            ids,
-        ),
+        files=sum(1 for row in _source_rows(db, ws, ids) if not row.shared),
+        theme_names=len(_named_by(db, ws, ids)),
+        group_names=len(_titled_by(db, ws, ids)),
         human_labels=_count(
             db,
             "SELECT count(DISTINCT record_id) FROM human_labels"
@@ -247,9 +246,11 @@ _ARRAY_MINUS = "ARRAY(SELECT x FROM unnest({col}) x WHERE x <> ALL(:ids))"
 
 def delete_records(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> Deleted:
     """Delete the records and scrub their copies, in the caller's transaction. Records already
-    gone are skipped, so a retry is harmless. The stored uploads the records came from hold
-    their original text, so they are returned for removal after the commit; the imports and
-    their other records stay. Customers left with no record are deleted."""
+    gone are skipped, so a retry is harmless. Theme names that cite a deleted record become a
+    placeholder until the next analysis, and request groups titled with a deleted record's ask
+    take the ask most of their remaining records share. Customers left with no record are
+    deleted. The stored upload is the caller's: one record cuts its row out
+    (``rewrite_source``), an import removes the whole file."""
     ids = [
         r
         for (r,) in _sql(
@@ -262,18 +263,8 @@ def delete_records(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> Deleted:
     ]
     if not ids:
         return Deleted()
-    files = [
-        str(p)
-        for (p,) in _sql(
-            db,
-            "SELECT DISTINCT f.storage_path FROM feedback_records r"
-            " JOIN import_jobs i ON i.workspace_id = r.workspace_id AND i.id = r.import_job_id"
-            " JOIN source_files f ON f.workspace_id = i.workspace_id AND f.id = i.source_file_id"
-            " WHERE r.workspace_id = :ws AND r.id = ANY(:ids)",
-            ws,
-            ids,
-        ).all()
-    ]
+    named = _named_by(db, ws, ids)
+    titled = _titled_by(db, ws, ids)
     customers = [
         c
         for (c,) in _sql(
@@ -347,6 +338,8 @@ def delete_records(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> Deleted:
             customers,
         )
     _refresh_theme_stats(db, ws, themed)
+    _rename_themes(db, ws, named)
+    _retitle_groups(db, ws, titled)
     for run, n in runs:
         if n:
             db.execute(
@@ -357,7 +350,210 @@ def delete_records(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> Deleted:
                 ),
                 {"ws": ws, "run": run, "n": int(n)},
             )
-    return Deleted(records=len(ids), files=files)
+    return Deleted(records=len(ids))
+
+
+# ---------------------------------------------------------------- names from deleted records
+RENAMING = ", renaming after deletion"
+
+
+def _named_by(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    """Themes whose name (CP-03) cites one of the records; a name a person set stays."""
+    return [
+        t
+        for (t,) in _sql(
+            db,
+            "SELECT DISTINCT t.id FROM theme_run_stats s JOIN themes t ON t.workspace_id ="
+            " s.workspace_id AND t.id = s.theme_id WHERE s.workspace_id = :ws"
+            " AND s.cited_record_ids && :ids AND NOT t.name_locked",
+            ws,
+            ids,
+        ).all()
+    ]
+
+
+def _titled_by(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    """Request groups titled with one of the records' asks, unless a record that stays has the
+    same ask (the title is then that record's too); a title a person set stays."""
+    return [
+        g
+        for (g,) in _sql(
+            db,
+            "SELECT DISTINCT a.id FROM request_memberships m JOIN aggregated_requests a"
+            " ON a.workspace_id = m.workspace_id AND a.id = m.request_id"
+            " WHERE m.workspace_id = :ws AND m.record_id = ANY(:ids) AND a.title = m.canonical_ask"
+            " AND NOT a.title_locked AND NOT EXISTS (SELECT 1 FROM request_memberships o"
+            " WHERE o.workspace_id = a.workspace_id AND o.request_id = a.id"
+            " AND o.canonical_ask = a.title AND o.record_id <> ALL(:ids))",
+            ws,
+            ids,
+        ).all()
+    ]
+
+
+def _rename_themes(db: Session, ws: uuid.UUID, themes: list[uuid.UUID]) -> None:
+    """ "Theme N, renaming after deletion" (N: its place by records in its run) until the next
+    analysis names it again. Its description and the phrases its name cited go too: they
+    supported a name that is no longer shown."""
+    if not themes:
+        return
+    _sql(
+        db,
+        "WITH ranked AS (SELECT s.theme_id, row_number() OVER (PARTITION BY s.analysis_run_id"
+        " ORDER BY s.record_count DESC, s.theme_id) AS n FROM theme_run_stats s JOIN themes t"
+        " ON t.workspace_id = s.workspace_id AND t.id = s.theme_id"
+        " AND t.last_run_id = s.analysis_run_id WHERE s.workspace_id = :ws)"
+        " UPDATE themes t SET name = 'Theme ' || r.n || :renaming, description = NULL"
+        " FROM ranked r WHERE t.workspace_id = :ws AND t.id = r.theme_id AND t.id = ANY(:ids)",
+        ws,
+        themes,
+        renaming=RENAMING,
+    )
+    _sql(
+        db,
+        "UPDATE theme_run_stats SET cited_record_ids = '{}', cited_phrases = '{}'::jsonb"
+        " WHERE workspace_id = :ws AND theme_id = ANY(:ids)",
+        ws,
+        themes,
+    )
+    _sql(
+        db,
+        "UPDATE opportunities o SET title = t.name FROM themes t WHERE o.workspace_id = :ws"
+        " AND t.workspace_id = o.workspace_id AND t.id = o.theme_id AND o.theme_id = ANY(:ids)",
+        ws,
+        themes,
+    )
+
+
+def _retitle_groups(db: Session, ws: uuid.UUID, groups: list[uuid.UUID]) -> None:
+    """The ask most remaining records share (confident asks first), as the analysis would pick
+    a member's ask; a group left with none reads "Request group N, renaming after deletion"."""
+    if not groups:
+        return
+    _sql(
+        db,
+        "WITH ranked AS (SELECT a.id, row_number() OVER (PARTITION BY a.first_run_id ORDER BY"
+        " (SELECT count(*) FROM request_memberships m WHERE m.workspace_id = a.workspace_id"
+        " AND m.request_id = a.id) DESC, a.id) AS n FROM aggregated_requests a"
+        " WHERE a.workspace_id = :ws)"
+        " UPDATE aggregated_requests a SET title = COALESCE((SELECT m.canonical_ask"
+        " FROM request_memberships m WHERE m.workspace_id = a.workspace_id"
+        " AND m.request_id = a.id GROUP BY m.canonical_ask ORDER BY bool_or(NOT m.low_confidence)"
+        " DESC, count(*) DESC, m.canonical_ask LIMIT 1),"
+        " 'Request group ' || r.n || :renaming) FROM ranked r"
+        " WHERE a.workspace_id = :ws AND a.id = r.id AND a.id = ANY(:ids)",
+        ws,
+        groups,
+        renaming=RENAMING,
+    )
+    _sql(
+        db,
+        "UPDATE opportunities o SET title = a.title FROM aggregated_requests a"
+        " WHERE o.workspace_id = :ws AND a.workspace_id = o.workspace_id"
+        " AND a.id = o.request_id AND o.request_id = ANY(:ids)",
+        ws,
+        groups,
+    )
+
+
+# ---------------------------------------------------------------- the stored upload, less a row
+@dataclass(frozen=True, slots=True)
+class SourceRow:
+    record_id: uuid.UUID
+    file_id: uuid.UUID
+    storage_path: str
+    filename: str
+    row_number: int
+    segment_index: int
+    shared: bool  # a record of another import of the same file comes from this row
+
+
+def _source_rows(db: Session, ws: uuid.UUID, ids: list[uuid.UUID]) -> list[SourceRow]:
+    rows = _sql(
+        db,
+        "SELECT r.id, f.id, f.storage_path, f.original_filename, r.row_number, r.segment_index,"
+        " EXISTS (SELECT 1 FROM feedback_records o JOIN import_jobs oi ON oi.workspace_id ="
+        " o.workspace_id AND oi.id = o.import_job_id WHERE o.workspace_id = r.workspace_id"
+        " AND oi.source_file_id = f.id AND o.row_number = r.row_number"
+        " AND o.segment_index = r.segment_index AND o.id <> ALL(:ids))"
+        " FROM feedback_records r JOIN import_jobs i ON i.workspace_id = r.workspace_id"
+        " AND i.id = r.import_job_id JOIN source_files f ON f.workspace_id = i.workspace_id"
+        " AND f.id = i.source_file_id WHERE r.workspace_id = :ws AND r.id = ANY(:ids)",
+        ws,
+        ids,
+    ).all()
+    return [SourceRow(*row) for row in rows]
+
+
+def rewrite_source(
+    db: Session, ws: uuid.UUID, row: SourceRow, upload_dir: Path
+) -> tuple[str, str] | None:
+    """Cut the record's row out of its stored upload and shift the row numbers after it, in
+    every import of that file, so the remaining records still point at their own rows. The
+    new file is written under a new path before the commit and the old one is returned for
+    removal after it; a rollback leaves the old file in place. Returns (new, old) paths, or
+    None when another import still has a record from the row (its text is that record's)."""
+    if row.shared:
+        return None
+    try:
+        data, encoding = without_row(
+            storage.read_file(upload_dir, row.storage_path),
+            row.filename,
+            row.row_number,
+            row.segment_index,
+        )
+    except FileNotFoundError:
+        return None  # nothing stored to rewrite
+    except RewriteError as exc:
+        raise ConflictError(
+            "The record's row could not be removed from its uploaded file, so nothing was "
+            "deleted. Remove the whole import instead.",
+            code="file_rewrite_failed",
+        ) from exc
+    new_path = f"{ws}/{uuid.uuid4()}"
+    storage.write_file(upload_dir, new_path, data)
+    db.execute(
+        text(
+            "UPDATE source_files SET storage_path = :path, size_bytes = :size, sha256 = :sha,"
+            " detected_encoding = :enc WHERE workspace_id = :ws AND id = :id"
+        ),
+        {
+            "path": new_path,
+            "size": len(data),
+            "sha": sha256(data).digest(),
+            "enc": encoding,
+            "ws": ws,
+            "id": row.file_id,
+        },
+    )
+    params = {"ws": ws, "file": row.file_id, "n": row.row_number, "s": row.segment_index}
+    imports = "SELECT id FROM import_jobs WHERE workspace_id = :ws AND source_file_id = :file"
+    if row.filename.lower().endswith(".txt"):  # one transcript: later segments move up
+        shifts = [
+            ("segment_index = -(segment_index - 1)", "row_number = :n AND segment_index > :s"),
+            ("segment_index = -segment_index", "row_number = :n AND segment_index < 0"),
+        ]
+    else:  # two steps: the row numbers are unique per import at every moment
+        shifts = [
+            ("row_number = -(row_number - 1)", "row_number > :n"),
+            ("row_number = -row_number", "row_number < 0"),
+        ]
+        db.execute(
+            text(
+                "UPDATE import_row_errors SET row_number = row_number - 1"  # noqa: S608 - constant SQL pieces, values are bound
+                f" WHERE workspace_id = :ws AND import_job_id IN ({imports}) AND row_number > :n"
+            ),
+            params,
+        )
+    for set_part, where in shifts:
+        db.execute(
+            text(
+                f"UPDATE feedback_records SET {set_part} WHERE workspace_id = :ws"  # noqa: S608 - constant SQL pieces, values are bound
+                f" AND import_job_id IN ({imports}) AND {where}"
+            ),
+            params,
+        )
+    return new_path, row.storage_path
 
 
 def _refresh_theme_stats(db: Session, ws: uuid.UUID, runs: set[uuid.UUID]) -> None:
@@ -397,14 +593,28 @@ def record_impact(db: Session, ctx: WorkspaceContext, record_id: uuid.UUID) -> D
 
 
 def delete_record(
-    db: Session, ctx: WorkspaceContext, record_id: uuid.UUID
+    db: Session, ctx: WorkspaceContext, record_id: uuid.UUID, upload_dir: Path
 ) -> tuple[RecordDeletedOut, list[str]]:
+    """Returns the stored file to remove after the commit: the upload as it was, now replaced
+    by a copy without the record's row."""
     ws = ctx.workspace_id
     _record_or_404(db, ws, record_id)
     refuse_while_busy(db, ws)
     refuse_removal_pending(db, ws)
     refuse_evaluation(db, ws, [record_id])
+    sources = _source_rows(db, ws, [record_id])
     result = delete_records(db, ws, [record_id])
+    written: list[str] = []
+    try:
+        for row in sources:
+            paths = rewrite_source(db, ws, row, upload_dir)
+            if paths is not None:
+                written.append(paths[0])
+                result.files.append(paths[1])
+    except Exception:
+        for path in written:  # not committed: the new copy must not linger
+            storage.remove_file(upload_dir, path)
+        raise
     record(
         db,
         action="feedback.deleted",
@@ -506,7 +716,10 @@ def import_impact(db: Session, ctx: WorkspaceContext, import_id: uuid.UUID) -> I
         .where(MetricObservation.workspace_id == ws, MetricObservation.import_job_id == import_id)
     ).scalar_one()
     return ImportImpactOut(
-        **{**base.model_dump(), "files": 1 if job.source_file_id else 0},
+        **{
+            **base.model_dump(),
+            "files": int(job.source_file_id is not None and not _file_shared(db, ws, job)),
+        },
         import_id=import_id,
         name=import_name(db, ws, job),
         metric_observations=int(observations),

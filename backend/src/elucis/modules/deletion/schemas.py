@@ -25,8 +25,18 @@ class DeletionImpactOut(BaseModel):
     answers: int = Field(description="Assistant answers that cite them")
     human_labels: int = Field(description="Records with review labels, which are deleted too")
     files: int = Field(
-        description="Stored uploads deleted because they hold the records' original text; "
-        "the imports and their other records stay"
+        description="Stored uploads changed: a record's row is cut out of its file and the "
+        "rest kept; an import's file is deleted"
+    )
+    theme_names: int = Field(
+        default=0,
+        description="Theme names that cite these records; they read 'Theme N, renaming after "
+        "deletion' until the next analysis",
+    )
+    group_names: int = Field(
+        default=0,
+        description="Request group titles taken from these records' asks; another member's "
+        "ask replaces them, or a placeholder",
     )
 
 

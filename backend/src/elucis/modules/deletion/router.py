@@ -39,9 +39,10 @@ def delete_record(
     settings: SettingsDep,
     tasks: BackgroundTasks,
 ) -> RecordDeletedOut:
-    """Permanent. The stored upload the record came from is removed too, after the commit
-    (background tasks run once the response is sent, so after the transaction)."""
-    out, files = service.delete_record(db, ctx, record_id)
+    """Permanent. The record's row is cut out of its stored upload: the copy without it is
+    written now, and the old file is removed after the commit (background tasks run once the
+    response is sent, so after the transaction)."""
+    out, files = service.delete_record(db, ctx, record_id, settings.upload_dir)
     forget(ctx.workspace_id)
     for path in files:
         tasks.add_task(remove_file, settings.upload_dir, path)

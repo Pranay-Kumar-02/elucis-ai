@@ -4,6 +4,7 @@ after fake-gateway runs (``test_themes.FEEDBACK``)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from functools import partial
@@ -14,7 +15,9 @@ import pytest
 from sqlalchemy import Engine, text
 
 from elucis.core.config import Settings
+from elucis.modules.deletion.service import RENAMING
 from elucis.modules.documents import prd
+from elucis.modules.ingestion.adapters.file_adapter import parse_file
 from elucis.workers.handlers.deletion import delete_import
 from elucis.workers.runtime import Worker
 from tests.fakes import FakeGateway
@@ -81,6 +84,73 @@ def _unique_record(owner_engine: Engine, ws: str, theme_id: str) -> tuple[str, s
         t=theme_id,
     )
     return str(rows[0][0]), str(rows[0][1])
+
+
+def _source(owner_engine: Engine, ws: str, record_id: str) -> tuple[str, str, str]:
+    """The record's import, its stored upload and its original text."""
+    row = _rows(
+        owner_engine,
+        ws,
+        "SELECT i.id, f.storage_path, r.raw_text FROM feedback_records r JOIN import_jobs i"
+        " ON i.id = r.import_job_id JOIN source_files f ON f.id = i.source_file_id"
+        " WHERE r.id = :r",
+        r=record_id,
+    )[0]
+    return str(row[0]), str(row[1]), str(row[2])
+
+
+def _stored(owner_engine: Engine, ws: str, import_id: str) -> str:
+    return str(
+        _rows(
+            owner_engine,
+            ws,
+            "SELECT f.storage_path FROM import_jobs i JOIN source_files f"
+            " ON f.id = i.source_file_id WHERE i.id = :i",
+            i=import_id,
+        )[0][0]
+    )
+
+
+def _rows_point_at_their_own_text(
+    owner_engine: Engine, ws: str, import_id: str, data: bytes
+) -> int:
+    """Every record of the import still reads its own row of the stored file."""
+    parsed = parse_file(data, "f.csv")
+    col = parsed.columns.index("review")
+    by_row = {n: parsed.rows[i][col] for i, n in enumerate(parsed.row_numbers)}
+    records = _rows(
+        owner_engine,
+        ws,
+        "SELECT row_number, raw_text FROM feedback_records WHERE import_job_id = :i",
+        i=import_id,
+    )
+    assert records and all(by_row.get(n) == raw for n, raw in records), records
+    return len(records)
+
+
+def _row_cut_out(
+    owner_engine: Engine,
+    ws: str,
+    *,
+    import_id: str,
+    upload_dir: Path,
+    original: bytes,
+    raw: str,
+    body: str,
+) -> None:
+    new_file = _stored(owner_engine, ws, import_id)
+    rewritten = (upload_dir / new_file).read_bytes()
+    assert raw.encode() not in rewritten and body.encode() not in rewritten
+    line = next(x for x in original.split(b"\n") if raw.encode() in x) + b"\n"
+    assert rewritten == original.replace(line, b"", 1)
+    assert _rows_point_at_their_own_text(owner_engine, ws, import_id, rewritten) == 36
+    size, digest = _rows(
+        owner_engine,
+        ws,
+        "SELECT size_bytes, sha256 FROM source_files WHERE storage_path = :p",
+        p=new_file,
+    )[0]
+    assert size == len(rewritten) and bytes(digest) == hashlib.sha256(rewritten).digest()
 
 
 def _theme_count(owner: Any, ws: str, theme_id: str) -> int:
@@ -166,14 +236,9 @@ def test_an_owner_sees_the_impact_then_deletes_a_record_everywhere(
     record_id, body = _unique_record(owner_engine, ws, theme["id"])
     before = _theme_count(owner, ws, theme["id"])
     _copies(owner_engine, ws, record_id)
-    stored_file = _rows(
-        owner_engine,
-        ws,
-        "SELECT f.storage_path FROM feedback_records r JOIN import_jobs i ON i.id ="
-        " r.import_job_id JOIN source_files f ON f.id = i.source_file_id WHERE r.id = :r",
-        r=record_id,
-    )[0][0]
-    assert (api_settings.upload_dir / stored_file).exists()
+    import_id, stored_file, raw = _source(owner_engine, ws, record_id)
+    original = (api_settings.upload_dir / stored_file).read_bytes()
+    assert raw.encode() in original
     # The scan sees the record before: it is spread over many tables.
     seen = set(_traces(owner_engine, ws, [record_id, body]))
     assert {
@@ -197,6 +262,8 @@ def test_an_owner_sees_the_impact_then_deletes_a_record_everywhere(
         "answers": 1,
         "human_labels": 0,
         "files": 1,
+        "theme_names": impact.json()["theme_names"],
+        "group_names": 0,
     }
     # Nothing was deleted by reading the impact.
     assert owner.call("GET", f"/workspaces/{ws}/feedback/{record_id}").status_code == 200
@@ -227,8 +294,18 @@ def test_an_owner_sees_the_impact_then_deletes_a_record_everywhere(
     assert _traces(owner_engine, ws, [record_id, body]) == []
     audit_text = _rows(owner_engine, ws, "SELECT details::text FROM audit_logs")
     assert all(body not in a[0] for a in audit_text)
-    # The upload held the original text: it is gone, the import and its other records stay.
+    # The upload held the original text: its row is cut out, and the rest of the file is kept
+    # byte for byte, so the other 36 records still point at their own rows.
     assert not (api_settings.upload_dir / stored_file).exists()
+    _row_cut_out(
+        owner_engine,
+        ws,
+        import_id=import_id,
+        upload_dir=api_settings.upload_dir,
+        original=original,
+        raw=raw,
+        body=body,
+    )
     assert _rows(owner_engine, ws, "SELECT count(*) FROM feedback_records")[0][0] == 36
     # The citations stay, marked deleted.
     pack = _rows(owner_engine, ws, "SELECT evidence_pack FROM document_versions")[0][0]
@@ -342,6 +419,175 @@ def test_a_reviewed_label_goes_with_its_record(
     assert owner.call("DELETE", f"/workspaces/{ws}/feedback/{rid}").status_code == 200
     left = _rows(owner_engine, ws, "SELECT count(*) FROM human_labels WHERE record_id = :r", r=rid)
     assert left[0][0] == 0
+
+
+@pytest.mark.db
+def test_names_and_cited_phrases_from_a_deleted_record_are_not_kept(
+    analysed: dict[str, Any],  # noqa: F811
+    worker_engine: Engine,
+    owner_engine: Engine,
+    api_settings: Settings,
+) -> None:
+    owner, ws = analysed["owner"], analysed["ws"]
+    run_id = _run(owner, ws)
+    _work(worker_engine, api_settings, FakeGateway())
+    # The record a theme's name cites, with the phrase the name highlights.
+    theme_id, cited, phrases = _rows(
+        owner_engine,
+        ws,
+        "SELECT theme_id, cited_record_ids, cited_phrases FROM theme_run_stats"
+        " WHERE analysis_run_id = :run AND cardinality(cited_record_ids) > 0"
+        " ORDER BY record_count DESC LIMIT 1",
+        run=run_id,
+    )[0]
+    named_by = str(cited[0])
+    old_name, old_description = _rows(
+        owner_engine, ws, "SELECT name, description FROM themes WHERE id = :t", t=theme_id
+    )[0]
+    phrase = phrases[named_by]
+    # A request group titled with one member's own ask, as when the analysis picks it.
+    group_id, titled_by = _rows(
+        owner_engine,
+        ws,
+        "SELECT request_id, record_id FROM request_memberships ORDER BY record_id LIMIT 1",
+    )[0]
+    own_ask = "Let me switch the app to a darker look at night"
+    with owner_engine.begin() as conn:
+        bind(conn, uuid.UUID(ws))
+        conn.execute(
+            text("UPDATE request_memberships SET canonical_ask = :a WHERE record_id = :r"),
+            {"a": own_ask, "r": titled_by},
+        )
+        conn.execute(
+            text("UPDATE aggregated_requests SET title = :a WHERE id = :g"),
+            {"a": own_ask, "g": group_id},
+        )
+    others = _rows(
+        owner_engine,
+        ws,
+        "SELECT DISTINCT canonical_ask FROM request_memberships WHERE request_id = :g"
+        " AND record_id <> :r",
+        g=group_id,
+        r=titled_by,
+    )
+    for kind, item in (("theme", theme_id), ("request", group_id)):  # copies of the names
+        path = f"/workspaces/{ws}/priorities/{kind}/{item}/effort"
+        assert owner.call("PUT", path, json={"weeks": 3}).status_code == 200
+
+    for record_id, field in ((named_by, "theme_names"), (str(titled_by), "group_names")):
+        impact = owner.call("GET", f"/workspaces/{ws}/feedback/{record_id}/deletion-impact")
+        assert impact.json()[field] == 1, impact.text
+        deleted = owner.call("DELETE", f"/workspaces/{ws}/feedback/{record_id}")
+        assert deleted.status_code == 200, deleted.text
+
+    # The theme reads as a neutral placeholder until the next analysis names it again, and
+    # its description and cited phrases are gone with the name they supported.
+    name, description = _rows(
+        owner_engine, ws, "SELECT name, description FROM themes WHERE id = :t", t=theme_id
+    )[0]
+    assert name.startswith("Theme ") and name.endswith(RENAMING) and description is None
+    stats = _rows(
+        owner_engine,
+        ws,
+        "SELECT cited_record_ids, cited_phrases FROM theme_run_stats WHERE theme_id = :t",
+        t=theme_id,
+    )
+    assert stats and all(ids == [] and cp == {} for ids, cp in stats)
+    listed = owner.call("GET", f"/workspaces/{ws}/themes").json()["items"]
+    shown = next(t for t in listed if t["id"] == str(theme_id))
+    assert shown["name"] == name and old_name not in json.dumps(listed)
+    # The group takes the ask its remaining records share.
+    title = _rows(
+        owner_engine, ws, "SELECT title FROM aggregated_requests WHERE id = :g", g=group_id
+    )[0][0]
+    assert (title,) in others and title != own_ask
+    # Copies of the names follow, and neither old name nor the record's ask is kept anywhere.
+    copies = _rows(
+        owner_engine,
+        ws,
+        "SELECT theme_id, request_id, title FROM opportunities"
+        " WHERE theme_id = :t OR request_id = :g",
+        t=theme_id,
+        g=group_id,
+    )
+    assert copies and all(c[2] == (name if c[0] else title) for c in copies)
+    assert _traces(owner_engine, ws, [old_name, old_description, own_ask]) == []
+    stored_phrases = _rows(owner_engine, ws, "SELECT cited_phrases::text FROM theme_run_stats")
+    assert all(phrase not in p[0] for p in stored_phrases if p[0] != "{}")
+    assert all(
+        uuid.UUID(named_by) not in ids
+        for (ids,) in _rows(owner_engine, ws, "SELECT cited_record_ids FROM theme_run_stats")
+    )
+    # A name a person set is theirs: it stays even if it cites a deleted record.
+    with owner_engine.begin() as conn:
+        bind(conn, uuid.UUID(ws))
+        locked, cites = conn.execute(
+            text(
+                "SELECT s.theme_id, s.cited_record_ids[1] FROM theme_run_stats s"
+                " WHERE s.analysis_run_id = :run AND cardinality(s.cited_record_ids) > 0"
+                " LIMIT 1"
+            ),
+            {"run": run_id},
+        ).one()
+        conn.execute(
+            text("UPDATE themes SET name = 'Checkout trouble', name_locked = true WHERE id = :t"),
+            {"t": locked},
+        )
+    assert owner.call("DELETE", f"/workspaces/{ws}/feedback/{cites}").status_code == 200
+    kept = _rows(owner_engine, ws, "SELECT name FROM themes WHERE id = :t", t=locked)[0][0]
+    assert kept == "Checkout trouble"
+
+
+@pytest.mark.db
+def test_a_row_another_import_still_uses_stays_in_the_file(
+    analysed: dict[str, Any],  # noqa: F811
+    worker_engine: Engine,
+    owner_engine: Engine,
+    api_settings: Settings,
+) -> None:
+    owner, ws = analysed["owner"], analysed["ws"]
+    first = owner.call("GET", f"/workspaces/{ws}/imports").json()["items"][0]["id"]
+    file_id = _rows(
+        owner_engine, ws, "SELECT source_file_id FROM import_jobs WHERE id = :i", i=first
+    )[0][0]
+    mapping = {"text": "review", "customer_id": "user", "occurred_at": "date"}
+    body = {"source_file_id": str(file_id), "source_type": "review", "column_mapping": mapping}
+    assert owner.call("POST", f"/workspaces/{ws}/imports", json=body).status_code == 202
+    _work(worker_engine, api_settings, FakeGateway())
+    second = next(
+        i["id"]
+        for i in owner.call("GET", f"/workspaces/{ws}/imports").json()["items"]
+        if i["id"] != first
+    )
+    row = 5
+    a, b = (
+        str(
+            _rows(
+                owner_engine,
+                ws,
+                "SELECT id FROM feedback_records WHERE import_job_id = :i AND row_number = :n",
+                i=i,
+                n=row,
+            )[0][0]
+        )
+        for i in (first, second)
+    )
+    _imp, path, raw = _source(owner_engine, ws, a)
+    original = (api_settings.upload_dir / path).read_bytes()
+    impact = owner.call("GET", f"/workspaces/{ws}/feedback/{a}/deletion-impact").json()
+    assert impact["files"] == 0  # the other import's record is the same row
+    assert owner.call("DELETE", f"/workspaces/{ws}/feedback/{a}").status_code == 200
+    assert _stored(owner_engine, ws, first) == path
+    assert (api_settings.upload_dir / path).read_bytes() == original
+
+    # Once no record uses the row, it leaves the file, and both imports move up together.
+    assert owner.call("DELETE", f"/workspaces/{ws}/feedback/{b}").status_code == 200
+    new_path = _stored(owner_engine, ws, second)
+    assert new_path != path and _stored(owner_engine, ws, first) == new_path
+    rewritten = (api_settings.upload_dir / new_path).read_bytes()
+    assert raw.encode() not in rewritten and not (api_settings.upload_dir / path).exists()
+    for imp in (first, second):
+        assert _rows_point_at_their_own_text(owner_engine, ws, imp, rewritten) == 36
 
 
 def _remove_work(engine: Engine, upload_dir: Path) -> None:
