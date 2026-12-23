@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useParams } from "react-router";
 
@@ -31,13 +31,17 @@ import {
   statusLabels,
   statusVariant,
 } from "@/features/imports/labels";
+import { RemoveImport } from "@/features/deletion/RemoveImport";
 import { isFinal, useImport, useImportErrors } from "@/features/imports/queries";
 import { importStages } from "@/features/imports/stages";
 import { useImportScopes } from "@/features/insights/queries";
 import { issueLabels } from "@/features/sources/fields";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { NoWorkspace } from "@/features/workspaces/NoWorkspace";
+import { ApiError } from "@/lib/api/client";
 import type { ImportOut, ImportReport } from "@/lib/api/types";
+
+const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 function Progress({ item }: { item: ImportOut }) {
   const total = item.progress?.total ?? 0;
@@ -421,6 +425,21 @@ export function ImportDetailPage() {
       </div>
     );
   }
+  if (item.isError && item.data?.removing && isNotFound(item.error)) {
+    return (
+      <>
+        <PageHeader title={item.data.original_filename ?? "Import"} actions={back} />
+        <Alert>
+          <CheckCircle2 aria-hidden />
+          <AlertTitle>This import was removed</AlertTitle>
+          <AlertDescription>
+            Its records and uploaded file were permanently deleted. The audit log keeps who removed
+            it and when.
+          </AlertDescription>
+        </Alert>
+      </>
+    );
+  }
   if (item.isError) {
     return (
       <>
@@ -457,6 +476,16 @@ export function ImportDetailPage() {
         }
       />
       <div className="space-y-6">
+        {data.removing && (
+          <Alert>
+            <Loader2 className="animate-spin" aria-hidden />
+            <AlertTitle>Removing this import…</AlertTitle>
+            <AlertDescription>
+              Its records are being deleted everywhere they were used. This page updates when it
+              finishes.
+            </AlertDescription>
+          </Alert>
+        )}
         {!isFinal(data.status) && <Progress item={data} />}
         {data.status === "failed" && (
           <Alert variant="destructive">
@@ -483,6 +512,9 @@ export function ImportDetailPage() {
         )}
         {isFinal(data.status) && ws && importId && (
           <RowErrors ws={ws} id={importId} report={data.report} />
+        )}
+        {isFinal(data.status) && !data.removing && active.role === "owner" && ws && importId && (
+          <RemoveImport ws={ws} importId={importId} />
         )}
       </div>
     </>

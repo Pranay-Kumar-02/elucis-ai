@@ -12,6 +12,7 @@ import { categoryLabels } from "@/features/analysis/queries";
 import { filteredLabels, formatDay, piiLabels } from "@/features/imports/labels";
 import { useRecordDetail } from "@/features/insights/queries";
 import { sourceTypes } from "@/features/sources/fields";
+import { DeleteRecord } from "@/features/deletion/DeleteRecord";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import type { RecordDetailOut } from "@/lib/api/types";
 
@@ -239,6 +240,11 @@ export function RecordDrawer({
             />
           )}
           {record.data && <RecordBody record={record.data} />}
+          {record.data && owner && recordId && (
+            <div className="mt-8 border-t pt-5">
+              <DeleteRecord key={recordId} ws={ws} recordId={recordId} onDeleted={onClose} />
+            </div>
+          )}
         </div>
       </div>
     </dialog>

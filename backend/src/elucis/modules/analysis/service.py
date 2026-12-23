@@ -107,6 +107,11 @@ def start_run(
     ).first()
     if running is not None:
         raise RunInProgressError()
+    from elucis.modules.deletion.service import (  # noqa: PLC0415 - deletion imports insights
+        refuse_removal_pending,
+    )
+
+    refuse_removal_pending(db, ctx.workspace_id)
     if db.execute(_analysable(db, ctx.workspace_id)).scalar_one() == 0:
         raise NoAnalysableRecordsError()
     check_models(settings)

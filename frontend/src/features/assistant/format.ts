@@ -1,8 +1,13 @@
 import type { ChatEvidence, RequestOut, ThemeOut } from "@/lib/api/types";
 
+/** The key a citation and its evidence share; a deleted record has only its code (IMP-89). */
+export function evidenceKey(e: { code: string; record_id: string | null }): string {
+  return e.record_id ?? `deleted:${e.code}`;
+}
+
 /** Each cited record gets a number, in the order the answer first cites it. */
 export function quoteNumbers(evidence: ChatEvidence[]): Map<string, number> {
-  return new Map(evidence.map((e, i) => [e.record_id, i + 1]));
+  return new Map(evidence.map((e, i) => [evidenceKey(e), i + 1]));
 }
 
 /** Starter questions from the workspace's real top themes and request groups. */

@@ -81,6 +81,9 @@ class ImportOut(BaseModel):
     retry_at: datetime | None = Field(
         default=None, description="When a failed attempt will be retried, while it waits"
     )
+    removing: bool = Field(
+        default=False, description="An Owner asked to remove this import and it is in progress"
+    )
 
 
 class StoredRowErrorOut(BaseModel):

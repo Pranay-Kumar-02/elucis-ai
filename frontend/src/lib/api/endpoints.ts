@@ -73,6 +73,9 @@ import type {
   ValidationReportOut,
   WorkspaceOut,
   WorkspacePatch,
+  DeletionImpactOut,
+  ImportImpactOut,
+  RecordDeletedOut,
 } from "@/lib/api/types";
 
 /** Feedback comes from an uploaded file or from pasted text (FR-ING-10). */
@@ -259,6 +262,23 @@ export const api = {
     apiRequest<InsightsOut>(`/workspaces/${ws}/insights?${insightsQuery(filters)}`, {
       ...(signal && { signal }),
       timeoutMs: 60_000,
+    }),
+  // ---- deletion (IMP-89, Owner only)
+  recordDeletionImpact: (ws: string, recordId: string, signal?: AbortSignal) =>
+    apiRequest<DeletionImpactOut>(`/workspaces/${ws}/feedback/${recordId}/deletion-impact`, {
+      ...(signal && { signal }),
+    }),
+  deleteRecord: (ws: string, recordId: string) =>
+    apiRequest<RecordDeletedOut>(`/workspaces/${ws}/feedback/${recordId}`, { method: "DELETE" }),
+  importDeletionImpact: (ws: string, importId: string, signal?: AbortSignal) =>
+    apiRequest<ImportImpactOut>(`/workspaces/${ws}/imports/${importId}/deletion-impact`, {
+      ...(signal && { signal }),
+    }),
+  removeImport: (ws: string, importId: string, confirmName: string, idempotencyKey: string) =>
+    apiRequest<JobRef>(`/workspaces/${ws}/imports/${importId}`, {
+      method: "DELETE",
+      body: { confirm_name: confirmName },
+      headers: { "Idempotency-Key": idempotencyKey },
     }),
   search: (ws: string, q: string, signal?: AbortSignal) =>
     apiRequest<SearchOut>(`/workspaces/${ws}/search?${new URLSearchParams({ q }).toString()}`, {

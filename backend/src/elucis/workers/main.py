@@ -18,6 +18,7 @@ from elucis.modules.analysis.orchestrator import run_analysis
 from elucis.modules.documents.job import run_generate_document
 from elucis.modules.imports.pipeline import run_ingest
 from elucis.modules.roadmap.milestones import run_suggest_milestones
+from elucis.workers.handlers.deletion import delete_import
 from elucis.workers.handlers.workspaces import delete_workspace
 from elucis.workers.maintenance import MAINTENANCE_INTERVAL_S, purge_expired
 from elucis.workers.runtime import Handler, Worker
@@ -28,6 +29,7 @@ logger = logging.getLogger("elucis.worker")
 def build_handlers(settings: Settings) -> dict[str, Handler]:
     return {
         "delete_workspace": partial(delete_workspace, upload_dir=settings.upload_dir),
+        "delete_import": partial(delete_import, upload_dir=settings.upload_dir),
         "ingest": partial(run_ingest, settings=settings),
         "analysis": partial(run_analysis, settings=settings),
         "generate_document": partial(run_generate_document, settings=settings),

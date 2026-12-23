@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { PainBadge } from "@/components/evidence/Chips";
 import { sourceNoun } from "@/components/evidence/citations";
 import { SectionBody, Statement } from "@/components/evidence/CitedText";
+import { DeletedQuote } from "@/components/evidence/DeletedQuote";
 import { PullQuote } from "@/components/evidence/PullQuote";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
@@ -224,32 +225,36 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
           <p className="text-small text-ink-3">
             The records the model was given, as it saw them (personal data masked).
           </p>
-          {doc.evidence.map((e) => (
-            <PullQuote
-              key={e.code}
-              compact
-              clamp
-              text={e.text}
-              caption={
-                <>
-                  <span className="font-semibold text-ink-2">{e.code}</span> ·{" "}
-                  {sourceNoun[e.source_type] ?? "Customer feedback"}
-                  {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
-                </>
-              }
-              action={
-                <button
-                  type="button"
-                  className="rounded font-medium text-lagoon underline-offset-4 hover:underline"
-                  onClick={() => {
-                    setOpenRecord(e.record_id);
-                  }}
-                >
-                  Open record E-{e.record_id.slice(0, 6)}
-                </button>
-              }
-            />
-          ))}
+          {doc.evidence.map((e) => {
+            const recordId = e.record_id;
+            if (e.deleted || recordId === null) return <DeletedQuote key={e.code} label={e.code} />;
+            return (
+              <PullQuote
+                key={e.code}
+                compact
+                clamp
+                text={e.text}
+                caption={
+                  <>
+                    <span className="font-semibold text-ink-2">{e.code}</span> ·{" "}
+                    {sourceNoun[e.source_type] ?? "Customer feedback"}
+                    {e.occurred_at && <> · {formatDay(e.occurred_at)}</>}
+                  </>
+                }
+                action={
+                  <button
+                    type="button"
+                    className="rounded font-medium text-lagoon underline-offset-4 hover:underline"
+                    onClick={() => {
+                      setOpenRecord(recordId);
+                    }}
+                  >
+                    Open record E-{recordId.slice(0, 6)}
+                  </button>
+                }
+              />
+            );
+          })}
         </section>
       </article>
     </>

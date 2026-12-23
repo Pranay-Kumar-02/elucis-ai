@@ -103,6 +103,7 @@ flowchart LR
 | | Members: roles, deactivation, invitation links and a permission matrix enforced on every API route | ✅ Available |
 | | Observability for Owners: health, queue, runs and stage times, errors, model latency, workspace logs by request ID, record lineage | ✅ Available |
 | | Global search across themes, request groups, PRDs and masked records, tolerant of misspellings | ✅ Available |
+| | Permanent deletion of a record or an import by an Owner, with the impact shown first and no copies left behind | ✅ Available |
 | | Run comparison: new, growing, shrinking and gone themes and request groups since the last analysis | ✅ Available |
 | | Incremental analysis: only new records go to the model, with a full re-analysis on demand ([results](docs/evaluation/INCREMENTAL.md)) | ✅ Available |
 | | Fast classifier before the model (calibrated on embeddings; off by default, [IMP-55](docs/architecture/FOUNDATION_NOTES.md)) | ✅ Available (opt-in) |

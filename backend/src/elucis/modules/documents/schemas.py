@@ -37,16 +37,17 @@ class SectionOut(BaseModel):
 
 class IssueOut(BaseModel):
     section: str
-    kind: Literal["unknown_citation", "uncited_statement"]
+    kind: Literal["unknown_citation", "uncited_statement", "deleted_evidence"]
     detail: str
 
 
 class EvidenceItemOut(BaseModel):
     code: str = Field(description="The marker used in the text, e.g. E3")
-    record_id: uuid.UUID
+    record_id: uuid.UUID | None = Field(description="None once the record was deleted")
     text: str = Field(description="Masked customer text, as the model saw it")
     source_type: str
     occurred_at: datetime | None
+    deleted: bool = Field(default=False, description="The record was deleted (IMP-89); no text")
 
 
 class Criterion(BaseModel):

@@ -104,10 +104,11 @@ class MilestoneItemOut(BaseModel):
 
 class MilestoneEvidenceOut(BaseModel):
     code: str
-    record_id: uuid.UUID
+    record_id: uuid.UUID | None = Field(description="None once the record was deleted")
     text: str = Field(description="Masked text, as the model saw it")
     source_type: str
     occurred_at: str | None
+    deleted: bool = Field(default=False, description="The record was deleted (IMP-89); no text")
 
 
 class MilestoneIssueOut(BaseModel):

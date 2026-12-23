@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   healthyResponse,
   json,
+  jsonBody,
   mockFetch,
   renderSignedIn,
   requestPath,
@@ -350,5 +351,92 @@ describe("an import in the analysis (IMP-83)", () => {
     const panel = await screen.findByRole("region", { name: "In the analysis" });
     expect(within(panel).getByText(/not in the latest analysis yet/)).toBeVisible();
     expect(within(panel).queryByRole("link")).toBeNull();
+  });
+});
+
+describe("removing an import (API-19, IMP-89)", () => {
+  const impact = {
+    import_id: "import-1",
+    name: "reviews.csv",
+    records: 2,
+    analysed: 2,
+    themes: 1,
+    request_groups: 0,
+    documents: 1,
+    milestones: 0,
+    answers: 0,
+    human_labels: 0,
+    files: 1,
+    theme_names: 0,
+    group_names: 0,
+    metric_observations: 0,
+  };
+
+  it("shows the impact, then removes only after the exact name is typed", async () => {
+    let removing = false;
+    const fetchMock = mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: (_path, init) => {
+        if (init?.method === "DELETE") {
+          removing = true;
+          return json({ job_id: "job-9", resource_id: "import-1", status: "queued" }, 202);
+        }
+        return json({ ...finished, removing });
+      },
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+      [`${IMPORTS}/import-1/deletion-impact`]: () => json(impact),
+    });
+    await renderSignedIn("/imports/import-1");
+    const panel = await screen.findByRole("region", { name: "Remove this import" });
+    expect(within(panel).getByText(/never the text/)).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Remove import…" }));
+
+    expect(await within(panel).findByText("2 feedback records deleted")).toBeInTheDocument();
+    expect(within(panel).getByText(/Cited in 1 PRD or report/)).toBeInTheDocument();
+    expect(within(panel).getByText(/because it holds the original text/)).toBeInTheDocument();
+    expect(within(panel).getByText(/This is permanent and cannot be undone/)).toBeInTheDocument();
+    const button = within(panel).getByRole("button", { name: "Remove import permanently" });
+    const confirm = within(panel).getByLabelText(/to confirm/);
+    expect(button).toBeDisabled();
+    await userEvent.type(confirm, "reviews.cs");
+    expect(button).toBeDisabled();
+    await userEvent.type(confirm, "v");
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+
+    expect(await screen.findByText("Removing this import…")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Remove this import" })).toBeNull();
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === "DELETE");
+    expect(requestPath(call?.[0] ?? "")).toBe(`${IMPORTS}/import-1`);
+    expect(jsonBody(call?.[1])).toEqual({ confirm_name: "reviews.csv" });
+    expect(new Headers(call?.[1]?.headers).get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it.each(["editor", "viewer"])("offers no removal to an %s", async (role) => {
+    const fetchMock = mockFetch({
+      "/api/v1/auth/me": () =>
+        json({
+          ...signedInMe,
+          memberships: [{ ...signedInMe.memberships[0], role }],
+        }),
+      "/api/v1/health": () => json(healthyResponse),
+      [`${IMPORTS}/import-1`]: () => json(finished),
+      [`${IMPORTS}/import-1/errors`]: () => json(rowErrors),
+    });
+    await renderSignedIn("/imports/import-1");
+    expect(await screen.findByRole("heading", { name: "reviews.csv" })).toBeInTheDocument();
+    expect(screen.queryByText("Remove this import")).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => requestPath(u).endsWith("/deletion-impact"))).toBe(
+      false,
+    );
+  });
+
+  it("marks an import being removed in the history", async () => {
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [IMPORTS]: () => json({ items: [{ ...finished, removing: true }], next_cursor: null }),
+    });
+    await renderSignedIn("/imports");
+    expect(await screen.findByText("Removing…")).toBeInTheDocument();
   });
 });

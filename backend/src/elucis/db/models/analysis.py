@@ -415,7 +415,7 @@ class HumanLabel(StdColumns, Base):
         ),
         check_in(HL, "sentiment", "positive", "neutral", "negative", "mixed"),
         check_in(HL, "decision", "accepted", "corrected"),
-        tenant_fk(HL, "record_id", "feedback_records"),
+        tenant_fk(HL, "record_id", "feedback_records", ondelete="CASCADE"),
         user_fk(HL, "created_by"),
     )
 

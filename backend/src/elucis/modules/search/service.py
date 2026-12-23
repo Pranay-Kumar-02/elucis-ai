@@ -66,9 +66,8 @@ which who why with
 STOP = frozenset(_STOP_WORDS.split())
 VOCABULARY_TTL = 600.0  # seconds; new imports change the words a little
 VOCABULARY_SIZE = 20_000
-_vocabularies: OrderedDict[tuple[uuid.UUID, uuid.UUID | None], tuple[float, frozenset[str]]] = (
-    OrderedDict()
-)
+_Key = tuple[uuid.UUID, uuid.UUID | None, int]  # workspace, run, records (a deletion changes it)
+_vocabularies: OrderedDict[_Key, tuple[float, frozenset[str]]] = OrderedDict()
 _CACHE_SIZE = 64
 _VOCABULARY = text(
     """
@@ -132,8 +131,12 @@ def _ranked(hits: list[tuple[NameHit, int]]) -> list[NameHit]:
 
 
 def vocabulary(db: Session, ws: uuid.UUID, run_id: uuid.UUID | None) -> frozenset[str]:
-    """The workspace's most frequent feedback words of 4+ letters, cached for a while."""
-    key = (ws, run_id)
+    """The workspace's most frequent feedback words of 4+ letters, cached for a while. The key
+    holds the record count, so words of a deleted record are not kept (IMP-89)."""
+    records = db.execute(
+        select(func.count()).select_from(FeedbackRecord).where(FeedbackRecord.workspace_id == ws)
+    ).scalar_one()
+    key = (ws, run_id, int(records))
     now = time.monotonic()
     cached = _vocabularies.get(key)
     if cached and now - cached[0] < VOCABULARY_TTL:
@@ -148,6 +151,12 @@ def vocabulary(db: Session, ws: uuid.UUID, run_id: uuid.UUID | None) -> frozense
     while len(_vocabularies) > _CACHE_SIZE:
         _vocabularies.popitem(last=False)
     return found
+
+
+def forget(ws: uuid.UUID) -> None:
+    """Drop a workspace's cached words (after a deletion in this process)."""
+    for key in [k for k in _vocabularies if k[0] == ws]:
+        del _vocabularies[key]
 
 
 def correct(qwords: list[str], vocab: frozenset[str]) -> tuple[list[str], bool]:
