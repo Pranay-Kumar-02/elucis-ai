@@ -562,9 +562,17 @@ permanent. The audit log keeps who deleted what (an ID) and when, never the dele
   job in batches of 500, restartable from its checkpoint. Neither runs while an analysis does.
 - **No orphans.** Everything derived from a record goes with it (embedding, labels, reviewed
   labels, memberships, review items, lineage links, duplicate links, customers left with no
-  records, the stored upload). Copies of its text are removed: PRDs, reports, milestones and
+  records). Copies of its text are removed: PRDs, reports, milestones and
   answers keep the citation marked "Record deleted" without text or ID, and the statements
   that cited it are flagged. A test scans every column of every table afterwards.
+- **The uploaded file.** Removing an import deletes its file. Deleting one record cuts only
+  its row out of the file (`deletion/rewrite.py`), so the original text is gone and every
+  other record still traces to its own row: the cut file must parse as the old rows less
+  that one, or nothing is deleted. Later rows move up by one in every import of that file.
+- **Names.** A theme name that cites a deleted record becomes "Theme N, renaming after
+  deletion" until the next analysis, without its description or cited phrases; a request
+  group titled with a deleted record's ask takes the ask its other records share. Names a
+  person set stay.
 - **Stale analysis.** Theme figures are recomputed at once; the Dashboard says how many
   records were deleted since the analysis and suggests running it again to regroup.
 
