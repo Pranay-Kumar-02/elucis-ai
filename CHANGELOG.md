@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Assistant reads misspelt names of themes, request groups, PRDs and metric areas as the names they are close to, and says how it read the question (#126).
 
 ### Fixed
+- CSV imports read doubled quotes (`""`) as one quote on every Python release; older releases kept both when the sniffer guessed the quoting wrongly (#149).
 - The Assistant reads a typo in a count the same way as in a search, so "accnt suspended no reason, how many?" counts the matching theme (#138).
 - "How many" about one theme or request group now answers with that item's own count (#126).
 
