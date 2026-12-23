@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from elucis.ai.prompts import CP08
 from elucis.core.config import Settings
 from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedError
+from elucis.db.locks import Scope, lock
 from elucis.db.models import Document, DocumentVersion
 from elucis.modules.analysis import service as analysis
 from elucis.modules.audit.recorder import record
@@ -33,6 +34,7 @@ TYPE = "executive_summary"
 
 def start(db: Session, settings: Settings, ctx: WorkspaceContext) -> JobRef:
     ws = ctx.workspace_id
+    lock(db, Scope.DOCUMENTS, ws)  # one report start at a time per workspace
     busy = db.execute(
         select(Document.id).where(
             Document.workspace_id == ws, Document.doc_type == TYPE, Document.status == "generating"

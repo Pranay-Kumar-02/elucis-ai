@@ -17,6 +17,7 @@ from elucis.core.errors import (
     RunInProgressError,
     ValidationFailedError,
 )
+from elucis.db.locks import Scope, lock
 from elucis.db.models import AnalysisRun, FeedbackRecord, Job, RecordClassification, Workspace
 from elucis.db.models._common import CURRENT_EMBEDDING_MODEL
 from elucis.modules.analysis.config import config_hash, labels_key, run_config
@@ -100,6 +101,9 @@ def start_run(
         ).one_or_none()
         if repeat is not None:
             return JobRef(job_id=repeat[1], resource_id=repeat[0])
+    # Two starts at the same moment would both find no active run; the second waits here
+    # until the first commits, then sees its run and gets 409.
+    lock(db, Scope.PIPELINE, ctx.workspace_id)
     running = db.execute(
         select(AnalysisRun.id).where(
             AnalysisRun.workspace_id == ctx.workspace_id, AnalysisRun.status.in_(ACTIVE)
