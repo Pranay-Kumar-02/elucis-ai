@@ -1,10 +1,89 @@
-# QA report, v0.2.0
+# QA reports
+
+## v0.3.0, 23 December 2026
+
+I tested the v0.3.0 code on `develop` as v0.2.0 was tested: real Chrome against the production
+build, the QA accounts in fresh workspaces, and the Evaluation workspace (1,585 records), on the
+same laptop (RTX 4060 Laptop, 8 GB; `qwen3:4b` through Ollama). This pass covers the ten features
+added since v0.2.1 and repeats the security, accessibility and speed checks.
+
+### Verdict
+
+**v0.3.0 is ready for a small team on one machine.** All ten features work in the browser on
+desktop and at 390 px wide, roles and workspace isolation hold on every new route, and the
+Assistant passed 35 of 35 questions with every citation valid. I found 1 major and 3 minor
+problems, and all 4 are fixed. **Use by several people at once is still untested.**
+
+### Results
+
+| Area | Result | Key numbers |
+|---|---|---|
+| Roles | Pass | Viewer refused on 29 of 29 writes (asking the Assistant is allowed by design); Editor gets 403 on 12 of 12 Owner-only routes, including both deletion routes |
+| Workspace isolation | Pass | 30 of 30 cross-workspace requests return 404, including search, run changes, observability, members, and record and import deletion |
+| Pipeline stages, token usage | Pass | Each step shows its stage and time; token counts shown for runs, PRDs, reports and Assistant answers |
+| Floating Assistant | Pass | Focus moves into the panel, Escape closes it and returns focus, the conversation stays across pages, fits a 390 px screen |
+| Per-import view | Pass | Insights, Requests and Priorities narrow to one import and say so |
+| Members and access | Pass | Deactivating a member blocks their next request (404) and reactivating restores it (200); an invitation link takes a new person through registration to joining as Viewer |
+| Observability | Pass after a fix | Owners only (Viewer gets 403 and the page says so); logs filter by request; lineage traces a theme to its run, model and prompt |
+| Incremental analysis | Pass | Measured in [INCREMENTAL.md](INCREMENTAL.md): 2.1 min instead of 6.3 min, agreement with a full run equal to full-run noise |
+| Run comparison | Pass | Changes listed between two runs, no horizontal overflow at 1,440 or 390 px |
+| Global search | Pass | Finds records with a typo in the query, clear empty state, opens the record; 43 ms at 10,000 records |
+| Deletion | Pass after a fix | A deleted record's row is cut out of its uploaded file and the other 39 records still point at their own row; a theme named from it reads "Theme 1, renaming after deletion"; the record panel closes in 0.5 s |
+| Imports | Pass after a fix | Doubled quotes in CSV files are now read the same way on every Python version ([#150]) |
+| Assistant | Pass | 35 of 35; 139 of 139 statement citations valid; 0 invented numbers; 4 of 4 "Not enough evidence", 4 of 4 out of scope refused, 10 of 10 questions with typos, 3 of 3 injection attempts resisted; median 8.6 s, slowest 22.3 s |
+| Smoke test | Pass | 0 failures: 12 pages, sign-in, Dashboard, Insights, Priorities, PRDs, Roadmap, milestones, reports and export, Review, one Assistant answer |
+| Accessibility | Pass after a fix | axe on 18 pages: 2 pages had violations (Observability serious, Members moderate), now 0. Lighthouse accessibility 100 on every page |
+| Layout shift | Pass after a fix | Observability on desktop moved by 0.166 while loading, now 0.003 |
+| API speed (p50 / p95) | Pass | 43 / 54 ms imports, 208 / 283 ms search, 327 / 495 ms Insights, 311 / 480 ms Priorities, 402 / 440 ms Observability; see "How it was measured" |
+| Several users at once | **Not tested** | One user at a time on one laptop |
+
+### Fixed
+
+| Severity | Problem | Pull request |
+|---|---|---|
+| Major | Doubled quotes in a CSV field (`"said ""hi"""`) were read differently on Python 3.12.3, so a file could import with different text on another machine | [#150] |
+| Minor | Observability: 200 request buttons had a name that didn't match their visible text, and the page jumped while it loaded | [#153] |
+| Minor | Members: the permission table's row headers were not real header cells | [#153] |
+| Minor | After a delete, the record panel stayed open until every page's data had refreshed (over 20 s on a large workspace) | [#148] |
+
+The last full check on the deletion branch passed 13 of 13 checks with 918 backend tests and 215
+web app tests; the web app suite passed 216 of 216 after [#153].
+
+### Still open
+
+- **Several people at once is untested.**
+- **The laptop going to sleep stops long jobs** (finding F-13). One Assistant question in the
+  first evaluation run sat for 4.7 min while the laptop slept, then ended with a clear "model
+  unavailable" message. Keep the machine awake during analyses and demos.
+- **The first Assistant answer after Ollama starts is slow** (33 s in the smoke test) while the
+  model loads; later answers take the times above.
+- **Lineage shows the run's model and prompt, not the single model call** behind a label.
+- **The sign-in page logs one 401** (the "am I signed in?" check) in the browser console, which
+  costs 4 points of Lighthouse best practices. It does no harm.
+- Still open from v0.2.0: old imports keep their old masking, and small workspaces get no themes
+  (F-12).
+
+### How it was measured
+
+Feature checks are scripted browser runs against the production build, each as the role that
+would use it. Roles and isolation call every new route with real sessions; deletion probes ran
+only against a disposable QA workspace. The Assistant set is the one in
+[ASSISTANT_QUALITY.md](ASSISTANT_QUALITY.md) (35 questions, run with the laptop kept awake). API
+figures are 30 calls per route on Evaluation. During this pass the processor stayed at its base
+clock while other work ran, so the API times and the mobile Lighthouse scores (60 to 84) are
+slower than on 15 December. Compare them between pages, not with the v0.2.0 numbers.
+
+[#148]: https://github.com/Pranay-Kumar-02/elucis-ai/pull/148
+[#150]: https://github.com/Pranay-Kumar-02/elucis-ai/pull/150
+[#153]: https://github.com/Pranay-Kumar-02/elucis-ai/pull/153
+
+## v0.2.0, 15 and 16 December 2026
 
 15 and 16 December 2026. I tested the released v0.2.0 code as a new user would: real Chrome against
 the production build, fresh accounts and workspaces, plus the Evaluation workspace (1,585 records).
 Every number below was measured on one laptop (RTX 4060 Laptop, 8 GB; `qwen3:4b` through Ollama).
 
-## Verdict
+### Verdict
 
 **v0.2.1 is ready for a small team on one machine.** It includes every fix below. Every main workflow
 works from sign-up to an exported report, no data leaked between workspaces, and no model output
@@ -12,7 +91,7 @@ cited a record that does not exist. I found 6 major problems and no critical one
 fixed. **Use by several people at once is still untested**, so run a load test before a shared
 deployment.
 
-## Results
+### Results
 
 | Area | Result | Key numbers |
 |---|---|---|
@@ -40,7 +119,7 @@ deployment.
 |---|---|---|
 | ![Report not written](qa/report-not-written.png) | ![Assistant answer with cited records](qa/assistant-answer.png) | ![Notice that the server can't be reached](qa/server-unreachable.png) |
 
-## Fixed
+### Fixed
 
 | Severity | Problem | Pull request |
 |---|---|---|
@@ -57,7 +136,7 @@ I checked the major fixes and most minor ones again in the running app; automate
 rest. The last full run passed 13 of 13 checks, with 819
 backend tests and 170 web app tests.
 
-## Still open
+### Still open
 
 - **Several people at once is untested.** Nothing here says how the app behaves under load.
 - **Old imports keep their old masking.** Importing the file again into the same workspace doesn't
@@ -65,13 +144,13 @@ backend tests and 170 web app tests.
 - **Small workspaces get no themes.** 38 records gave 6 request groups and 0 themes (finding F-12).
 - **One TurboTax question still gets an incomplete answer,** as it did on 6 December.
 
-## Next improvements
+### Next improvements
 
 1. Test with several people at once, and on a second machine.
 2. Tune theme grouping with a labelled file, so small workspaces get themes too.
 3. Offer to mask stored records again when the masking rules change.
 
-## How it was measured
+### How it was measured
 
 Speed and Lighthouse scores come from 15 December with the laptop at full speed. The 16 December
 checks mostly ran on a throttled processor, so I used them only for behaviour and for the
