@@ -34,7 +34,9 @@ export function useDeleteRecord(ws: string) {
       // The record and its impact are gone: drop them rather than ask again (a 404).
       client.removeQueries({ queryKey: insightsKeys.record(ws, recordId) });
       client.removeQueries({ queryKey: ["deletion", ws] });
-      return client.invalidateQueries();
+      // Not awaited: the panel closes at once and the views refresh behind it (awaiting every
+      // refetch kept a heavy page's panel open for many seconds).
+      void client.invalidateQueries();
     },
   });
 }

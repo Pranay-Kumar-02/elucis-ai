@@ -680,12 +680,17 @@ describe("deleting a record from the drawer (IMP-89)", () => {
 
   it("shows an Owner the impact, then deletes and closes the drawer", async () => {
     const recordId = drawerRecordId;
+    let deleted = false;
     const fetchMock = mockFetch({
       "/api/v1/health": () => json(healthyResponse),
       [`${WS}/analysis`]: () => json(status),
-      [`${WS}/insights`]: () => json(insights),
-      [`${WS}/feedback/${recordId}`]: (_path, init) =>
-        init?.method === "DELETE" ? json({ record_id: recordId, deleted: 1 }) : json(drawerRecord),
+      // After the delete the page refreshes; a slow refresh must not keep the drawer open.
+      [`${WS}/insights`]: () => (deleted ? new Promise<Response>(() => {}) : json(insights)),
+      [`${WS}/feedback/${recordId}`]: (_path, init) => {
+        if (init?.method !== "DELETE") return json(drawerRecord);
+        deleted = true;
+        return json({ record_id: recordId, deleted: 1 });
+      },
       [`${WS}/feedback/${recordId}/deletion-impact`]: () => json(impact),
     });
     await renderSignedIn("/insights");
