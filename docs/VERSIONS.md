@@ -60,6 +60,8 @@ Pinning policy: direct dependencies are pinned exactly; the lockfiles pin every 
 | shadcn CLI (for adding components) | 4.23.0 | jsdom | 31.0.0 |
 | @fontsource-variable/ibm-plex-sans | 5.3.0 | | |
 | @fontsource/ibm-plex-serif (customer quotes only) | 5.3.0 | | |
+| three, @types/three (sign-in hero only, IMP-92) | 0.187.0 | @react-three/fiber | 9.8.2 |
+| @react-three/drei | 10.7.9 | | |
 
 ## Verified environments
 
