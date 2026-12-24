@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils";
 const pill =
   "inline-flex items-center gap-1 rounded-full px-3 py-1 text-small whitespace-nowrap tabular-nums";
 
-/** A citation inside a sentence: a small marigold chip that opens the record it stands on. */
+/** A citation inside a sentence: a small pink chip that opens the record it stands on. */
 export function CitationChip({ className, children, ...props }: ComponentProps<"button">) {
   return (
     <button
       type="button"
       className={cn(
-        "mx-0.5 inline-flex min-w-6 items-center justify-center rounded-md bg-marigold px-1.5 align-baseline text-caption font-semibold whitespace-nowrap text-marigold-ink tabular-nums transition-colors hover:bg-marigold-hover",
+        "mx-0.5 inline-flex min-w-6 items-center justify-center rounded-md bg-pink px-1.5 align-baseline text-caption font-semibold whitespace-nowrap text-pink-ink tabular-nums transition-colors hover:bg-pink-hover",
         className,
       )}
       {...props}
@@ -87,7 +87,7 @@ export function PainBadge({
   );
 }
 
-/** A thin share bar: marigold for what stands out, teal otherwise. Grows in once on first render. */
+/** A thin share bar: pink for what stands out, teal otherwise. Grows in once on first render. */
 export function ShareBar({
   share,
   max,

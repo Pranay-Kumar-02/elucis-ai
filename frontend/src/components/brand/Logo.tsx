@@ -1,7 +1,7 @@
 import { product } from "@/config/product";
 import { cn } from "@/lib/utils";
 
-/** Brand mark: a lens that gathers many voices into one marigold beam. `rail` is for dark panels. */
+/** Brand mark: a lens that gathers many voices into one pink beam. `rail` is for dark panels. */
 export function LogoMark({ className, rail = false }: { className?: string; rail?: boolean }) {
   return (
     <svg
@@ -11,7 +11,7 @@ export function LogoMark({ className, rail = false }: { className?: string; rail
     >
       <circle cx="16" cy="16" r="13" strokeWidth="1.5" />
       <path d="M5 16h7" strokeWidth="1.5" className={rail ? "stroke-rail-text" : "stroke-ink-3"} />
-      <path d="M19 16h9" strokeWidth="2.5" strokeLinecap="round" className="stroke-marigold" />
+      <path d="M19 16h9" strokeWidth="2.5" strokeLinecap="round" className="stroke-pink" />
       <ellipse cx="16" cy="16" rx="3" ry="8" strokeWidth="1.5" />
     </svg>
   );

@@ -13,56 +13,56 @@
  * "The Evidence Room" design tokens. shadcn/ui variable names are kept and mapped onto the
  * palette; the named tokens below them are the design's own vocabulary. The design is dark
  * first; the light theme keeps the same structure with its own values.
- * Marigold is reserved for what matters: pain points ("ember"), the highlighted evidence
- * phrase, the active navigation marker, the Assistant and citation chips. Teal ("lagoon")
- * is for links and selection, and everything else stays neutral.
+ * Pink is reserved for what matters: the primary action, pain points ("ember"), the
+ * highlighted evidence phrase, the active navigation marker, Ask Elucis and citation chips.
+ * Teal ("lagoon") is for links and selection, and everything else stays neutral.
  */
 :root {
   --radius: 0.625rem;
 
   /* Palette */
-  --mist: #f3f5f4;
+  --mist: #f8f8f9;
   --surface: #ffffff;
-  --surface-2: #f1f6f5;
+  --surface-2: #f2f0ea;
   --field: #ffffff;
-  --ink: #0f1e26;
-  --ink-2: #3e4d55;
-  --ink-3: #5b6a72;
-  --hairline: #dde3e2;
-  --hairline-strong: #c3cecd;
-  --lagoon: #0e6f7c;
-  --lagoon-hover: #0b5d68;
-  --lagoon-tint: #e8f3f4;
-  --bar: #0e8c9b;
-  /* The primary action: teal on light pages, a light button on dark ones. */
-  --action: #0e6f7c;
-  --action-hover: #0b5d68;
-  --action-foreground: #ffffff;
+  --ink: #111439;
+  --ink-2: #323232;
+  --ink-3: #5a5c72;
+  --hairline: #e0dfe4;
+  --hairline-strong: #c6c6d4;
+  --lagoon: #1b6378;
+  --lagoon-hover: #134e60;
+  --lagoon-tint: #e4f1f5;
+  --bar: #3f8ea5;
+  /* The primary action: pink with dark text in both themes. */
+  --action: #ff78ac;
+  --action-hover: #ff9cc3;
+  --action-foreground: #111439;
   /* The navigation rail is dark in both themes. */
-  --rail: #0a2229;
-  --rail-raised: #12303a;
-  --rail-border: #1e3a44;
-  --rail-text: #9fb3b8;
-  --rail-muted: #9fb3b8;
-  --rail-heading: #7e9499;
-  --signal: #5cc6d2;
-  --teal: #0e6f7c;
+  --rail: #0d1033;
+  --rail-raised: #22275c;
+  --rail-border: #2a2f66;
+  --rail-text: #b9bcdb;
+  --rail-muted: #b9bcdb;
+  --rail-heading: #9599c4;
+  --signal: #a8d5e3;
   --rail-ok: #4fb98b;
-  --rail-warn: #f0a583;
-  --rail-alert: #f07a70;
-  --marigold: #e3a51a;
-  --marigold-hover: #f4c35a;
-  --marigold-ink: #0b1820;
-  --highlight: #f7dd9b;
-  --quote-paper: #f1f6f5;
-  --quote-border: #dde3e2;
-  --ember: #7a5200;
-  --ember-bar: #b97f00;
-  --ember-soft: #fbf1d9;
+  --rail-warn: #f2b56b;
+  --rail-alert: #ff8a6b;
+  --pink: #ff78ac;
+  --pink-hover: #ff9cc3;
+  --pink-ink: #111439;
+  --highlight: rgb(255 120 172 / 45%);
+  --quote-paper: #f2f0ea;
+  --quote-ink: #111439;
+  --quote-border: #e0dfe4;
+  --ember: #a81d5a;
+  --ember-bar: #ff78ac;
+  --ember-soft: #ffe6ef;
   --success: #156b45; /* 4.5:1 on its own 15% tint over mist (WCAG AA, QA) */
-  --warning: #9a4a1c;
-  --track: #e8edec;
-  /* Chart series, fixed order (dataviz validator: light on #ffffff, dark on #0f1e26). */
+  --warning: #8a4b08;
+  --track: #e9e8ee;
+  /* Chart series, fixed order (dataviz validator: light on #ffffff, dark on #181c4a). */
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
@@ -84,11 +84,11 @@
   --accent: var(--lagoon-tint);
   --accent-foreground: var(--lagoon-hover);
   --destructive: #b3261e;
-  --evidence: var(--marigold);
-  --evidence-soft: #fbf1d9;
-  --evidence-foreground: #7a5200;
+  --evidence: var(--pink);
+  --evidence-soft: var(--ember-soft);
+  --evidence-foreground: var(--ember);
   --border: var(--hairline);
-  --input: #879599;
+  --input: #85869c;
   --ring: var(--lagoon);
   --sidebar: var(--rail);
   --sidebar-foreground: var(--rail-text);
@@ -96,42 +96,37 @@
 }
 
 .dark {
-  --mist: #0b1820;
-  --surface: #0f1e26;
-  --surface-2: #0c2730;
-  --field: #0b1820;
-  --ink: #f3f5f4;
-  --ink-2: #9fb3b8;
-  --ink-3: #7e9499;
-  --hairline: #1e3a44;
-  --hairline-strong: #2a4a54;
-  --lagoon: #5cc6d2;
-  --lagoon-hover: #86d8e1;
-  --lagoon-tint: #12303a;
-  --action: #f3f5f4;
-  --action-hover: #ffffff;
-  --action-foreground: #0b1820;
-  --highlight: rgb(227 165 26 / 38%);
-  --quote-paper: #0c2730;
-  --quote-border: #1e3a44;
-  --ember: #e3a51a;
-  --ember-bar: #e3a51a;
-  --ember-soft: rgb(227 165 26 / 12%);
+  --mist: #111439;
+  --surface: #181c4a;
+  --surface-2: #1c2152;
+  --field: #111439;
+  --ink: #f8f8f9;
+  --ink-2: #b9bcdb;
+  --ink-3: #9599c4;
+  --hairline: #2a2f66;
+  --hairline-strong: #3a3f7e;
+  --lagoon: #a8d5e3;
+  --lagoon-hover: #c6e6ef;
+  --lagoon-tint: #22275c;
+  --bar: #6fb0c4;
+  --highlight: rgb(255 120 172 / 42%);
+  --quote-paper: #1c2152;
+  --quote-ink: #f2f0ea;
+  --quote-border: #2a2f66;
+  --ember: #ff78ac;
+  --ember-soft: rgb(255 120 172 / 14%);
   --success: #4fb98b;
-  --warning: #f0a583;
-  --track: #1a323c;
+  --warning: #f2b56b;
+  --track: #282d63;
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
   --series-4: #d28e05;
 
-  --primary-foreground: #06252a;
+  --primary-foreground: #111439;
   --muted-foreground: var(--ink-2);
-  --destructive: #f58b82;
-  --evidence-soft: rgb(227 165 26 / 12%);
-  --evidence-foreground: #e3a51a;
-  --input: #2a4a54;
-  --ring: #f4c35a;
+  --destructive: #ff8a6b;
+  --input: #3a3f7e;
 }
 
 /*
@@ -204,9 +199,8 @@
   --color-action-hover: var(--action-hover);
   --color-action-foreground: var(--action-foreground);
   --color-rail-heading: var(--rail-heading);
-  --color-teal: var(--teal);
-  --color-marigold-hover: var(--marigold-hover);
-  --color-marigold-ink: var(--marigold-ink);
+  --color-pink-hover: var(--pink-hover);
+  --color-pink-ink: var(--pink-ink);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -230,9 +224,10 @@
   --color-rail-ok: var(--rail-ok);
   --color-rail-warn: var(--rail-warn);
   --color-rail-alert: var(--rail-alert);
-  --color-marigold: var(--marigold);
+  --color-pink: var(--pink);
   --color-highlight: var(--highlight);
   --color-quote-paper: var(--quote-paper);
+  --color-quote-ink: var(--quote-ink);
   --color-quote-border: var(--quote-border);
   --color-ember: var(--ember);
   --color-ember-bar: var(--ember-bar);

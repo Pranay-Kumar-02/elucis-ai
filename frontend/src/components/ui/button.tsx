@@ -18,9 +18,6 @@ const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/70 disabled:text-muted-foreground",
         ghost: "hover:bg-accent hover:text-accent-foreground disabled:text-muted-foreground",
-        /** The Assistant only: marigold is reserved for what matters. */
-        assistant:
-          "bg-marigold font-semibold text-marigold-ink hover:bg-marigold-hover disabled:bg-muted disabled:text-muted-foreground",
         link: "text-primary underline-offset-4 hover:underline disabled:text-muted-foreground",
       },
       size: {

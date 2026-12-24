@@ -59,7 +59,7 @@ function Row({
         onClick={onSelect}
         className={cn(
           "grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-3 py-3 text-left transition-colors duration-150",
-          selected ? "bg-lagoon-tint shadow-[inset_2px_0_0_var(--marigold)]" : "hover:bg-mist",
+          selected ? "bg-lagoon-tint shadow-[inset_2px_0_0_var(--pink)]" : "hover:bg-mist",
         )}
       >
         <span

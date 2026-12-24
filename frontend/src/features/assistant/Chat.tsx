@@ -176,12 +176,7 @@ export function Composer({
         <p className="text-caption text-ink-3">
           Answers use only this workspace’s records, each claim cited.
         </p>
-        <Button
-          type="submit"
-          variant="assistant"
-          size="sm"
-          disabled={disabled || question.length < 2}
-        >
+        <Button type="submit" size="sm" disabled={disabled || question.length < 2}>
           <SendHorizontal className="size-4" aria-hidden /> Ask
         </Button>
       </div>

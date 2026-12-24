@@ -30,7 +30,7 @@ export function WorkspaceSwitcher() {
     <>
       <div className="relative rounded-lg border border-rail-border bg-rail-raised transition-colors hover:border-rail-muted/60 has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-ring">
         <div aria-hidden className="flex items-center gap-3 px-3 py-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-teal text-body font-semibold text-white">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-signal text-body font-semibold text-rail">
             {letter}
           </span>
           <span className="min-w-0 flex-1 leading-tight">

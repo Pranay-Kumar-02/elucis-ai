@@ -31,9 +31,9 @@ function NavEntry({ item }: { item: NavItem }) {
       className={({ isActive }) =>
         cn(
           "relative flex items-center gap-3 rounded-lg px-3 py-2 text-body text-rail-text transition-colors duration-150 hover:bg-rail-raised hover:text-white short:py-1.5",
-          // Active: raised surface plus the marigold marker on its left edge.
+          // Active: raised surface plus the pink marker on its left edge.
           isActive &&
-            "bg-rail-raised font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-marigold",
+            "bg-rail-raised font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-pink",
         )
       }
     >
@@ -47,7 +47,7 @@ function Sidebar({ className }: { className?: string }) {
   return (
     <aside
       className={cn(
-        "flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-rail text-rail-text [--ring:var(--marigold-hover)]",
+        "flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-rail text-rail-text [--ring:var(--signal)]",
         className,
       )}
     >
