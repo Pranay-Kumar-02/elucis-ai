@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from elucis.ai.ollama import OllamaClient
 from elucis.ai.prompts import CP06, CP06_STORIES, Cp06Out, Cp06StoriesOut
 from elucis.core.config import Settings
+from elucis.db.locks import Scope, lock
 from elucis.db.models import (
     Document,
     DocumentVersion,
@@ -273,6 +274,7 @@ def _write_stories(
         if out is None:
             logger.warning("user stories broke the rules after retries", extra={"doc": str(doc_id)})
             return False
+        lock(db, Scope.DOCUMENTS, doc_id)  # an edit saved at this moment goes first or after
         found = _current(db, doc_id)
         if found is None:
             return None

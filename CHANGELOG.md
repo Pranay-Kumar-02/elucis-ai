@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Weekly Dependabot updates for GitHub Actions, the frontend and the backend, grouped and with a 14-day cooldown (#164).
+
+### Fixed
+- Several people at once: two analysis starts at the same moment queue one run (the other gets "already running"), simultaneous Effort edits on a new item no longer fail, two saves of a PRD from the same version keep one and ask the other to reload, and PRD, story and report starts no longer write two drafts (#172).
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
