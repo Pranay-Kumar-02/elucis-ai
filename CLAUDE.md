@@ -81,6 +81,7 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
   - Migrations 0019-0021 shipped; each was owner-approved in its own PR.
   - Keep the laptop awake during long runs: `SetThreadExecutionState(0x80000001)` in the PowerShell process that runs them (pass it as an unsigned value).
 - **Next release:** same steps (CONTRIBUTING "Releases"). Before the PR to `staging`, move `[Unreleased]` under the new version.
+- **Each release:** move `[tool.uv] exclude-newer` in `backend/pyproject.toml` (and the `[options]` line in `uv.lock`) to 14 days before that day, in its own PR with full 90-verify, so Dependabot's backend updates keep flowing. Last moved 24 Dec 2026 to `2026-12-10`.
 
 ## Stack
 
