@@ -78,7 +78,7 @@ export function Statements({
             return (
               <CitationChip
                 key={recordId}
-                className="mr-1 px-2 py-0 align-baseline text-caption"
+                className="mr-1"
                 aria-label={`Open quote ${n ? String(n) : c.code}`}
                 onClick={() => {
                   openRecord(recordId);
@@ -316,7 +316,7 @@ function Feedback({
         size="sm"
         aria-pressed={value === "incorrect"}
         disabled={busy}
-        className={cn(value === "incorrect" && "text-ember")}
+        className={cn(value === "incorrect" && "text-warning")}
         onClick={() => {
           onChange("incorrect");
         }}
@@ -356,7 +356,7 @@ export function AnswerCard({
       )}
       {answer.kind === "out_of_scope" && <p className="text-body text-ink-2">{answer.text}</p>}
       {answer.kind === "error" && (
-        <p className="text-body text-ember" role="alert">
+        <p className="text-body text-destructive" role="alert">
           {answer.text}
         </p>
       )}

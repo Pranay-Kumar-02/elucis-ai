@@ -5,9 +5,9 @@ import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AnswerCard, Statements } from "@/features/assistant/AnswerCard";
-import { evidenceKey } from "@/features/assistant/format";
+import { evidenceKey, readQuestion } from "@/features/assistant/format";
 import { useChatFeedback, type LiveAnswer } from "@/features/assistant/queries";
-import type { ChatMessageOut } from "@/lib/api/types";
+import type { ChatAnswer, ChatMessageOut } from "@/lib/api/types";
 
 /** The conversation pieces shared by the Assistant page and the side panel (IMP-81). */
 const MAX_QUESTION = 500;
@@ -61,10 +61,23 @@ export function LiveCard({ live, onRetry }: { live: LiveAnswer; onRetry: () => v
   );
 }
 
-export function Turn({ question, children }: { question: string; children: ReactNode }) {
+/** A question as the person typed it and, when a name was misspelt, how it was read. */
+export function Turn({
+  question,
+  readAs,
+  children,
+}: {
+  question: string;
+  readAs?: ChatAnswer["read_as"];
+  children: ReactNode;
+}) {
+  const read = readQuestion(question, readAs);
   return (
     <section className="space-y-3">
-      <h2 className="text-heading font-semibold text-ink">{question}</h2>
+      <h2 className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm border border-hairline-strong bg-lagoon-tint px-4 py-2.5 text-body font-normal break-words text-ink">
+        {question}
+      </h2>
+      {read && <p className="text-small text-ink-3">Read as: {read}</p>}
       {children}
     </section>
   );
@@ -95,7 +108,7 @@ export function Conversation({
   return (
     <>
       {turns.map((t) => (
-        <Turn key={t.key} question={t.question}>
+        <Turn key={t.key} question={t.question} readAs={t.answer?.answer?.read_as}>
           {t.answer?.answer ? (
             <AnswerCard
               answer={t.answer.answer}
@@ -143,7 +156,7 @@ export function Composer({
     }
   };
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-card p-3 shadow-sm">
+    <form onSubmit={submit} className="rounded-xl border bg-card p-3 focus-within:border-ink-3">
       <label htmlFor={id} className="sr-only">
         Ask about this workspace
       </label>
@@ -152,7 +165,7 @@ export function Composer({
         rows={2}
         maxLength={MAX_QUESTION}
         placeholder="Ask about this workspace’s feedback, themes, requests, priorities or PRDs"
-        className="resize-none border-0 shadow-none focus-visible:ring-0"
+        className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -163,7 +176,12 @@ export function Composer({
         <p className="text-caption text-ink-3">
           Answers use only this workspace’s records, each claim cited.
         </p>
-        <Button type="submit" size="sm" disabled={disabled || question.length < 2}>
+        <Button
+          type="submit"
+          variant="assistant"
+          size="sm"
+          disabled={disabled || question.length < 2}
+        >
           <SendHorizontal className="size-4" aria-hidden /> Ask
         </Button>
       </div>
