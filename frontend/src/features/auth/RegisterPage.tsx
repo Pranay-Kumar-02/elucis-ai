@@ -137,7 +137,12 @@ export function RegisterPage() {
               : `At least ${MIN_PASSWORD} characters. A short phrase is easy to remember and hard to guess.`}
           </p>
         </div>
-        <Button type="submit" size="lg" className="w-full" disabled={register.isPending}>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full rounded-full"
+          disabled={register.isPending}
+        >
           {register.isPending ? "Creating account…" : "Create account"}
         </Button>
         <p className="text-center text-small text-muted-foreground">

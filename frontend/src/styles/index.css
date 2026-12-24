@@ -321,22 +321,3 @@
 @utility animate-slide-panel {
   animation: slide-panel 350ms var(--ease-out-quart);
 }
-
-/* The sign-in lens: slips drift towards the glass and the beam breathes. */
-@keyframes slip-drift {
-  from {
-    transform: translateX(-26px);
-    opacity: 0.35;
-  }
-}
-@utility animate-slip {
-  animation: slip-drift 3.6s ease-in-out infinite alternate;
-}
-@keyframes beam-glow {
-  50% {
-    opacity: 0.6;
-  }
-}
-@utility animate-beam {
-  animation: beam-glow 4.8s ease-in-out infinite;
-}
