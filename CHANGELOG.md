@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - Weekly Dependabot updates for GitHub Actions, the frontend and the backend, grouped and with a 14-day cooldown (#164).
 
+### Changed
+- A dark-first interface across the whole app, with the light theme kept: grouped navigation, search with Ctrl K, a new sign-in page, a dashboard that opens on the loudest pain point and shows the pipeline in eight steps, a clearer theme list and detail, and "Ask Elucis" on every page (#183).
+
 ### Fixed
 - Several people at once: two analysis starts at the same moment queue one run (the other gets "already running"), simultaneous Effort edits on a new item no longer fail, two saves of a PRD from the same version keep one and ask the other to reload, and PRD, story and report starts no longer write two drafts (#172).
 
