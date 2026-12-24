@@ -214,7 +214,7 @@ This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until 
 
 ## Next tasks, in order
 
-1. Test with several people at once (untested in the QA). Next release: same steps; move `[Unreleased]` under the new version first.
+1. Several people at once: tested 24 Dec with 9 people on one workspace (QA_REPORT.md, IMP-90, #172); the 3 races found are fixed with advisory locks (`db/locks.py`). Next release: same steps; move `[Unreleased]` under the new version first.
 2. Clustering tuning with `scripts/tune_clustering.py` (IMP-40, a dev tool): it needs a labelled CSV with theme/request group names. Change the job only after the owner approves.
 3. When `GEMINI_API_KEY` is set: run `scripts/check_gemini.py` and record the result in IMP-38.
 4. Language detection (deferred); roadmap dependencies (API-71) if wanted.

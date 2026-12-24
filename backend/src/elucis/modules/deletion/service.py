@@ -32,6 +32,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Session
 
 from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedError
+from elucis.db.locks import Scope, lock
 from elucis.db.models import (
     AnalysisRun,
     FeedbackRecord,
@@ -79,6 +80,7 @@ def _count(db: Session, sql: str, ws: uuid.UUID, ids: list[uuid.UUID]) -> int:
 # ---------------------------------------------------------------- guards
 def refuse_while_busy(db: Session, ws: uuid.UUID) -> None:
     """A running analysis reads the records; deleting under it would fail its writes."""
+    lock(db, Scope.PIPELINE, ws)  # an analysis starting now waits for this deletion
     busy = db.execute(
         select(AnalysisRun.id)
         .where(AnalysisRun.workspace_id == ws, AnalysisRun.status.in_(BUSY_RUN))
