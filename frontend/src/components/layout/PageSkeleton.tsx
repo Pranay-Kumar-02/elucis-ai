@@ -22,7 +22,7 @@ export function AuthSkeleton() {
       aria-label="Loading the page"
       aria-busy="true"
     >
-      <div className="hidden bg-rail lg:block" />
+      <div className="hidden bg-rail lg:block dark:bg-mist" />
       <div className="flex justify-center bg-mist px-6 pt-[18vh]">
         <div className="w-full max-w-sm space-y-4">
           <Skeleton className="h-10 w-56" />

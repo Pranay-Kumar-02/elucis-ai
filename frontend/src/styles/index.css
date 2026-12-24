@@ -11,10 +11,11 @@
 
 /*
  * "The Evidence Room" design tokens. shadcn/ui variable names are kept and mapped onto the
- * palette; the named tokens below them are the design's own vocabulary.
- * Three surfaces only: mist (page), white panels (surface) and quote paper.
- * Lagoon is for actions, links and selection; ember means "pain point"; marigold and the
- * highlighter belong to customer evidence. Everything else stays neutral.
+ * palette; the named tokens below them are the design's own vocabulary. The design is dark
+ * first; the light theme keeps the same structure with its own values.
+ * Marigold is reserved for what matters: pain points ("ember"), the highlighted evidence
+ * phrase, the active navigation marker, the Assistant and citation chips. Teal ("lagoon")
+ * is for links and selection, and everything else stays neutral.
  */
 :root {
   --radius: 0.625rem;
@@ -22,34 +23,46 @@
   /* Palette */
   --mist: #f3f5f4;
   --surface: #ffffff;
+  --surface-2: #f1f6f5;
+  --field: #ffffff;
   --ink: #0f1e26;
   --ink-2: #3e4d55;
   --ink-3: #5b6a72;
   --hairline: #dde3e2;
+  --hairline-strong: #c3cecd;
   --lagoon: #0e6f7c;
   --lagoon-hover: #0b5d68;
-  --lagoon-tint: #eef6f7;
-  --rail: #0a2f36;
-  --rail-raised: #134a53;
-  --rail-border: #1b5560;
-  --rail-text: #cfe3e6;
-  --rail-muted: #9bb9be;
+  --lagoon-tint: #e8f3f4;
+  --bar: #0e8c9b;
+  /* The primary action: teal on light pages, a light button on dark ones. */
+  --action: #0e6f7c;
+  --action-hover: #0b5d68;
+  --action-foreground: #ffffff;
+  /* The navigation rail is dark in both themes. */
+  --rail: #0a2229;
+  --rail-raised: #12303a;
+  --rail-border: #1e3a44;
+  --rail-text: #9fb3b8;
+  --rail-muted: #9fb3b8;
+  --rail-heading: #7e9499;
   --signal: #5cc6d2;
-  /* Status dots on the rail: bright enough for the dark rail in both modes. */
-  --rail-ok: #45c08a;
-  --rail-warn: #e0a94a;
+  --teal: #0e6f7c;
+  --rail-ok: #4fb98b;
+  --rail-warn: #f0a583;
   --rail-alert: #f07a70;
   --marigold: #e3a51a;
+  --marigold-hover: #f4c35a;
+  --marigold-ink: #0b1820;
   --highlight: #f7dd9b;
-  --quote-paper: #fbfaf6;
-  --quote-border: #ece6d6;
-  --ember: #a8432a;
-  --ember-bar: #c4553a;
-  --ember-soft: #f9e6df;
+  --quote-paper: #f1f6f5;
+  --quote-border: #dde3e2;
+  --ember: #7a5200;
+  --ember-bar: #b97f00;
+  --ember-soft: #fbf1d9;
   --success: #156b45; /* 4.5:1 on its own 15% tint over mist (WCAG AA, QA) */
-  --warning: #8a5a0e;
+  --warning: #9a4a1c;
   --track: #e8edec;
-  /* Chart series, fixed order (dataviz validator: light on #ffffff, dark on #121e23). */
+  /* Chart series, fixed order (dataviz validator: light on #ffffff, dark on #0f1e26). */
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
@@ -83,43 +96,42 @@
 }
 
 .dark {
-  --mist: #0c1519;
-  --surface: #121e23;
-  --ink: #e6eef0;
-  --ink-2: #b5c4c8;
-  --ink-3: #8fa2a8;
-  --hairline: #22343a;
-  --lagoon: #4fb8c4;
-  --lagoon-hover: #72c8d2;
-  --lagoon-tint: #133239;
-  /* A touch lighter than the page, with a visible edge, so the sidebar reads as its own
-   * surface; rail text stays AA on rail and on rail-raised. */
-  --rail: #0f2b32;
-  --rail-raised: #123e47;
-  --rail-border: #2a5a64;
-  --rail-text: #cfe3e6;
-  --rail-muted: #9bb9be;
-  --signal: #5cc6d2;
-  --marigold: #f2c14e;
-  --highlight: #5a4512;
-  --quote-paper: #17221f;
-  --quote-border: #2c3a33;
-  --ember: #e57a5e;
-  --ember-bar: #d8694d;
-  --ember-soft: #3a211a;
-  --success: #45c08a;
-  --warning: #e0a94a;
-  --track: #1c2b31;
+  --mist: #0b1820;
+  --surface: #0f1e26;
+  --surface-2: #0c2730;
+  --field: #0b1820;
+  --ink: #f3f5f4;
+  --ink-2: #9fb3b8;
+  --ink-3: #7e9499;
+  --hairline: #1e3a44;
+  --hairline-strong: #2a4a54;
+  --lagoon: #5cc6d2;
+  --lagoon-hover: #86d8e1;
+  --lagoon-tint: #12303a;
+  --action: #f3f5f4;
+  --action-hover: #ffffff;
+  --action-foreground: #0b1820;
+  --highlight: rgb(227 165 26 / 38%);
+  --quote-paper: #0c2730;
+  --quote-border: #1e3a44;
+  --ember: #e3a51a;
+  --ember-bar: #e3a51a;
+  --ember-soft: rgb(227 165 26 / 12%);
+  --success: #4fb98b;
+  --warning: #f0a583;
+  --track: #1a323c;
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
   --series-4: #d28e05;
 
   --primary-foreground: #06252a;
-  --destructive: #f07a70;
-  --evidence-soft: #2b2414;
-  --evidence-foreground: #f3c25a;
-  --input: #5a7178;
+  --muted-foreground: var(--ink-2);
+  --destructive: #f58b82;
+  --evidence-soft: rgb(227 165 26 / 12%);
+  --evidence-foreground: #e3a51a;
+  --input: #2a4a54;
+  --ring: #f4c35a;
 }
 
 /*
@@ -139,14 +151,14 @@
   --text-section--line-height: 1.625rem;
   --text-title: 1.625rem;
   --text-title--line-height: 2.125rem;
-  --text-page: 2.125rem;
-  --text-page--line-height: 2.625rem;
+  --text-page: 1.875rem;
+  --text-page--line-height: 2.375rem;
   --text-display: 2.375rem;
   --text-display--line-height: 2.875rem;
   --text-hero: 3.5rem;
   --text-hero--line-height: 1.04;
-  --text-stat: 2.5rem;
-  --text-stat--line-height: 2.75rem;
+  --text-stat: 2rem;
+  --text-stat--line-height: 2.375rem;
   --text-voice: 1.25rem;
   --text-voice--line-height: 1.875rem;
   --text-voice-sm: 1.0625rem;
@@ -162,7 +174,7 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 6px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -184,6 +196,17 @@
   --color-evidence-soft: var(--evidence-soft);
   --color-evidence-foreground: var(--evidence-foreground);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-field: var(--field);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-bar: var(--bar);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-foreground: var(--action-foreground);
+  --color-rail-heading: var(--rail-heading);
+  --color-teal: var(--teal);
+  --color-marigold-hover: var(--marigold-hover);
+  --color-marigold-ink: var(--marigold-ink);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -250,15 +273,19 @@
   }
   /* The evidence phrase: a highlighter stroke under the words, never a filled box. */
   mark {
-    background: linear-gradient(transparent 56%, var(--highlight) 56%);
+    background: linear-gradient(transparent 68%, var(--highlight) 68%);
     color: inherit;
     padding: 0 0.08em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -273,4 +300,48 @@
 @utility animate-bar-grow {
   transform-origin: left center;
   animation: bar-grow 700ms var(--ease-out-quart) both;
+}
+
+/*
+ * The entrance of a page's main blocks: a short rise. It starts dimmed, never hidden, so the
+ * content is readable from the first frame and without animation support.
+ */
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0.4;
+  }
+}
+@utility animate-rise {
+  animation: rise 450ms var(--ease-out-quart);
+}
+
+/* The Assistant panel and the record drawer slide in from the right edge. */
+@keyframes slide-panel {
+  from {
+    transform: translateX(28px);
+    opacity: 0.4;
+  }
+}
+@utility animate-slide-panel {
+  animation: slide-panel 350ms var(--ease-out-quart);
+}
+
+/* The sign-in lens: slips drift towards the glass and the beam breathes. */
+@keyframes slip-drift {
+  from {
+    transform: translateX(-26px);
+    opacity: 0.35;
+  }
+}
+@utility animate-slip {
+  animation: slip-drift 3.6s ease-in-out infinite alternate;
+}
+@keyframes beam-glow {
+  50% {
+    opacity: 0.6;
+  }
+}
+@utility animate-beam {
+  animation: beam-glow 4.8s ease-in-out infinite;
 }

@@ -32,7 +32,6 @@ export function Inline({
         return item && recordId ? (
           <CitationChip
             key={i}
-            className="mx-0.5 px-2 py-0 align-baseline text-caption"
             aria-label={`Open evidence ${code}`}
             title={`${code}: “${item.text.length > 280 ? `${item.text.slice(0, 280)}…` : item.text}”`}
             onClick={() => {
@@ -44,7 +43,7 @@ export function Inline({
         ) : (
           <span
             key={i}
-            className="mx-0.5 rounded-full bg-ember-soft px-2 text-caption font-medium text-ember"
+            className="mx-0.5 rounded-full bg-warning/15 px-2 text-caption font-medium text-warning"
           >
             {code} not found
           </span>

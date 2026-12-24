@@ -10,14 +10,17 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-lagoon text-primary-foreground hover:bg-lagoon-hover disabled:bg-muted disabled:text-muted-foreground",
+          "bg-action font-semibold text-action-foreground hover:bg-action-hover disabled:bg-muted disabled:text-muted-foreground",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground dark:bg-destructive/25 dark:text-ink dark:hover:bg-destructive/35",
         outline:
-          "border border-hairline bg-card text-ink hover:border-input hover:bg-mist disabled:text-muted-foreground",
+          "border border-hairline-strong bg-transparent text-ink hover:border-ink-3 hover:bg-surface-2 disabled:text-muted-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/70 disabled:text-muted-foreground",
         ghost: "hover:bg-accent hover:text-accent-foreground disabled:text-muted-foreground",
+        /** The Assistant only: marigold is reserved for what matters. */
+        assistant:
+          "bg-marigold font-semibold text-marigold-ink hover:bg-marigold-hover disabled:bg-muted disabled:text-muted-foreground",
         link: "text-primary underline-offset-4 hover:underline disabled:text-muted-foreground",
       },
       size: {

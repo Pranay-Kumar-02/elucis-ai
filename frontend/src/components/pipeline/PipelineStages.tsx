@@ -80,7 +80,7 @@ export function PipelineStages({
   const now = useNow(running);
   return (
     <div className="space-y-2">
-      <ol aria-label={label} className="divide-y rounded-lg border bg-card">
+      <ol aria-label={label} className="divide-y rounded-xl border bg-card">
         {stages.map((stage) => {
           const elapsed =
             stage.status === "running" && stage.startedAt

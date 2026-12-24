@@ -6,8 +6,24 @@ import { cn } from "@/lib/utils";
 const pill =
   "inline-flex items-center gap-1 rounded-full px-3 py-1 text-small whitespace-nowrap tabular-nums";
 
-/** A cited number: a lagoon pill that opens the evidence behind it. */
+/** A citation inside a sentence: a small marigold chip that opens the record it stands on. */
 export function CitationChip({ className, children, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "mx-0.5 inline-flex min-w-6 items-center justify-center rounded-md bg-marigold px-1.5 align-baseline text-caption font-semibold whitespace-nowrap text-marigold-ink tabular-nums transition-colors hover:bg-marigold-hover",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A counted figure: a teal pill that opens the evidence behind it. */
+export function EvidenceChip({ className, children, ...props }: ComponentProps<"button">) {
   return (
     <button
       type="button"
@@ -52,20 +68,26 @@ export function MissingDataChip({ children }: { children: ReactNode }) {
   );
 }
 
-export function PainBadge({ className }: { className?: string }) {
+export function PainBadge({
+  className,
+  children = "Pain point",
+}: {
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full bg-ember-soft px-2.5 py-0.5 text-caption font-medium whitespace-nowrap text-ember",
+        "inline-flex items-center rounded-full bg-ember-soft px-2.5 py-0.5 text-caption font-semibold whitespace-nowrap text-ember",
         className,
       )}
     >
-      Pain point
+      {children}
     </span>
   );
 }
 
-/** A 6 px share bar: ember for pain points, lagoon otherwise. Grows in once on first render. */
+/** A thin share bar: marigold for what stands out, teal otherwise. Grows in once on first render. */
 export function ShareBar({
   share,
   max,
@@ -79,14 +101,11 @@ export function ShareBar({
 }) {
   const width = max > 0 ? Math.max(2, (share / max) * 100) : 0;
   return (
-    <span
-      aria-hidden
-      className={cn("block h-1.5 overflow-hidden rounded-full bg-track", className)}
-    >
+    <span aria-hidden className={cn("block h-1 overflow-hidden rounded-full bg-track", className)}>
       <span
         className={cn(
           "block h-full animate-bar-grow rounded-full",
-          pain ? "bg-ember-bar" : "bg-lagoon",
+          pain ? "bg-ember-bar" : "bg-bar",
         )}
         style={{ width: `${String(width)}%` }}
       />

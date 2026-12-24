@@ -1,9 +1,9 @@
-import { ChevronRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatches } from "react-router";
 
 import { Logo } from "@/components/brand/Logo";
-import { footerNav, mainNav, UNAVAILABLE_HINT, type NavItem } from "@/components/layout/nav";
+import { footerNav, mainNav, type NavItem } from "@/components/layout/nav";
 import { PageSkeleton } from "@/components/layout/PageSkeleton";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -24,79 +24,59 @@ export interface RouteHandle {
 
 function NavEntry({ item }: { item: NavItem }) {
   const { label, icon: Icon, to, end } = item;
-  const base =
-    "relative flex items-center gap-3 rounded-md px-3 py-2 text-body transition-colors duration-150";
-  if (!to) {
-    return (
-      <span
-        aria-disabled="true"
-        title={UNAVAILABLE_HINT}
-        className={cn(base, "cursor-default py-1.5 text-small text-rail-muted")}
-      >
-        <Icon className="size-4 opacity-80" aria-hidden />
-        {label}
-      </span>
-    );
-  }
   return (
     <NavLink
       to={to}
       end={end ?? false}
       className={({ isActive }) =>
         cn(
-          base,
-          "text-rail-text hover:bg-rail-raised/60 hover:text-white",
-          // Active: raised surface plus a signal marker inset inside the item.
+          "relative flex items-center gap-3 rounded-lg px-3 py-2 text-body text-rail-text transition-colors duration-150 hover:bg-rail-raised hover:text-white short:py-1.5",
+          // Active: raised surface plus the marigold marker on its left edge.
           isActive &&
-            "bg-rail-raised font-medium text-white before:absolute before:inset-y-2 before:left-1 before:w-[3px] before:rounded-full before:bg-signal",
+            "bg-rail-raised font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-marigold",
         )
       }
     >
-      <Icon className="size-4" aria-hidden />
+      <Icon className="size-4 shrink-0" aria-hidden />
       {label}
     </NavLink>
   );
 }
 
 function Sidebar({ className }: { className?: string }) {
-  const available = mainNav.filter((item) => item.to);
-  const upcoming = mainNav.filter((item) => !item.to);
   return (
     <aside
       className={cn(
-        "flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-rail text-rail-text",
+        "flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-rail text-rail-text [--ring:var(--marigold-hover)]",
         className,
       )}
     >
       <div className="flex h-16 items-center px-5">
         <Logo rail />
       </div>
-      <div className="px-3 pb-2">
+      <div className="px-3 pb-1">
         <WorkspaceSwitcher />
       </div>
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-4">
-        <ul className="space-y-0.5">
-          {available.map((item) => (
-            <li key={item.label}>
-              <NavEntry item={item} />
-            </li>
-          ))}
-        </ul>
-        {upcoming.length > 0 && (
-          <div className="mt-7">
-            <p className="px-3 pb-1.5 text-caption font-medium text-rail-muted">Coming next</p>
-            <ul>
-              {upcoming.map((item) => (
+      <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4 short:space-y-3">
+        {mainNav.map((group) => (
+          <div key={group.label ?? "overview"}>
+            {group.label && (
+              <p className="px-3 pb-1.5 text-small text-rail-heading" aria-hidden>
+                {group.label}
+              </p>
+            )}
+            <ul className="space-y-0.5" aria-label={group.label ?? "Overview"}>
+              {group.items.map((item) => (
                 <li key={item.label}>
                   <NavEntry item={item} />
                 </li>
               ))}
             </ul>
           </div>
-        )}
+        ))}
       </nav>
-      <div className="space-y-1 border-t border-rail-border px-3 py-3">
-        <ul className="space-y-0.5">
+      <div className="space-y-0.5 px-3 pt-2 pb-4">
+        <ul>
           {footerNav.map((item) => (
             <li key={item.label}>
               <NavEntry item={item} />
@@ -145,7 +125,7 @@ export function AppShell() {
           <button
             type="button"
             aria-label="Close navigation"
-            className="flex-1 bg-ink/40"
+            className="flex-1 bg-black/60"
             onClick={() => {
               setMenuOpen(false);
             }}
@@ -153,7 +133,7 @@ export function AppShell() {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-mist px-4 md:px-10 print:hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-mist px-4 md:px-8 lg:px-10 print:hidden">
           <Button
             variant="ghost"
             size="icon"
@@ -166,11 +146,11 @@ export function AppShell() {
             {menuOpen ? <X /> : <Menu />}
           </Button>
           <nav aria-label="Breadcrumb" className="min-w-0">
-            <ol className="flex min-w-0 items-center gap-1.5 text-small">
+            <ol className="flex min-w-0 items-center gap-2 text-small">
               {active && (
-                <li className="hidden min-w-0 items-center gap-1.5 text-ink-3 sm:flex">
+                <li className="hidden min-w-0 items-center gap-2 text-ink-2 sm:flex">
                   <span className="truncate">{active.workspace_name}</span>
-                  <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+                  <span aria-hidden>/</span>
                 </li>
               )}
               <li aria-current="page" className="truncate font-medium text-ink">
@@ -178,7 +158,7 @@ export function AppShell() {
               </li>
             </ol>
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {active && <HeaderSearch />}
             <ModelPill />
             <ThemeToggle />
@@ -191,7 +171,7 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none md:px-10 md:py-10 print:max-w-none print:p-0"
+          className="mx-auto w-full max-w-7xl flex-1 px-4 pt-7 pb-28 outline-none md:px-8 md:pt-9 lg:px-10 print:max-w-none print:p-0"
         >
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />

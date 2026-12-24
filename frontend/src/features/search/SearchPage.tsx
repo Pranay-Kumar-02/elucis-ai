@@ -90,9 +90,7 @@ function RecordRow({
   const term = terms.find((t) => hit.snippet.toLowerCase().includes(t));
   return (
     <li className="space-y-2 px-6 py-4">
-      <p className="font-serif text-voice-sm text-ink-2 [&_mark]:rounded-sm [&_mark]:bg-evidence-soft [&_mark]:px-0.5 [&_mark]:text-ink">
-        {withHighlight(hit.snippet, term)}
-      </p>
+      <p className="font-serif text-voice-sm text-ink-2">{withHighlight(hit.snippet, term)}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-3">
         <span>{sourceLabel(hit.source_type)}</span>
         <span>{hit.occurred_at ? formatDay(hit.occurred_at) : "No date"}</span>

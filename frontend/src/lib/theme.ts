@@ -1,4 +1,4 @@
-/** Light / dark / system theme, remembered per browser. */
+/** Light / dark / system theme, remembered per browser. Dark until someone chooses. */
 export type ThemeChoice = "system" | "light" | "dark";
 
 const STORAGE_KEY = "pmc.theme";
@@ -7,9 +7,9 @@ const media = () => window.matchMedia("(prefers-color-scheme: dark)");
 export function readTheme(): ThemeChoice {
   try {
     const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === "light" || value === "dark" ? value : "system";
+    return value === "light" || value === "system" ? value : "dark";
   } catch {
-    return "system";
+    return "dark";
   }
 }
 
@@ -21,8 +21,7 @@ export function applyTheme(choice: ThemeChoice): void {
 
 export function saveTheme(choice: ThemeChoice): void {
   try {
-    if (choice === "system") window.localStorage.removeItem(STORAGE_KEY);
-    else window.localStorage.setItem(STORAGE_KEY, choice);
+    window.localStorage.setItem(STORAGE_KEY, choice);
   } catch {
     // Storage can be unavailable (private mode); the choice then lasts for this page only.
   }
