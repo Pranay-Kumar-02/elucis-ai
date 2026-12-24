@@ -25,7 +25,7 @@ export function WarningList({ warnings, title }: { warnings: string[]; title?: s
   if (warnings.length === 0) return null;
   return (
     <Alert>
-      <AlertTriangle className="text-evidence-foreground" aria-hidden />
+      <AlertTriangle className="text-warning" aria-hidden />
       <AlertTitle>
         {title ??
           (warnings.length === 1 ? "1 thing to check" : `${warnings.length} things to check`)}

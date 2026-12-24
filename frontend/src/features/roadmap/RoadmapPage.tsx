@@ -304,7 +304,7 @@ function Board({ ws, roadmap, canEdit }: { ws: string; roadmap: RoadmapOut; canE
                 <h2 id={`lane-${lane}`} className="text-section font-semibold">
                   {laneName[lane]}
                 </h2>
-                <p className={cn("text-caption", over ? "font-medium text-ember" : "text-ink-3")}>
+                <p className={cn("text-caption", over ? "font-medium text-warning" : "text-ink-3")}>
                   {lane === "later" || lane === "unscheduled"
                     ? weeks(total)
                     : `${weeks(total)} of ${weeks(capacity)}`}

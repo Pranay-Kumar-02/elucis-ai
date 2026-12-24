@@ -219,13 +219,13 @@ function MilestoneCard({
               </>
             ) : (
               <p className="flex items-start gap-2 rounded-lg bg-mist px-3 py-2 text-small text-ink-2">
-                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-ember" />
+                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
                 The model&apos;s goal for this group did not pass the evidence checks, so none is
                 shown. The grouping below is computed and still holds; an Editor can write the goal.
               </p>
             )}
             {milestone.issues.length > 0 && (
-              <ul className="space-y-1 rounded-lg bg-ember-soft px-3 py-2 text-small text-ember">
+              <ul className="space-y-1 rounded-lg bg-warning/10 px-3 py-2 text-small text-warning">
                 {milestone.issues.map((issue, i) => (
                   <li key={i}>{issue.detail}</li>
                 ))}
@@ -236,7 +236,7 @@ function MilestoneCard({
               <ul className="space-y-1.5 text-small text-ink-2">
                 {milestone.reasons.map((r, i) => (
                   <li key={i} className="flex flex-wrap items-baseline gap-2">
-                    <FactChip className={r.kind === "risk" ? "text-ember" : ""}>
+                    <FactChip className={r.kind === "risk" ? "text-warning" : ""}>
                       {reasonLabel[r.kind]}
                     </FactChip>
                     {r.text}
@@ -392,7 +392,7 @@ export function Milestones({
               </p>
             )}
             {!data.generating && data.last_run === "failed" && (
-              <p className="rounded-lg bg-ember-soft px-3 py-2 text-small text-ember">
+              <p className="rounded-lg bg-warning/10 px-3 py-2 text-small text-warning">
                 The last suggestion run failed. Nothing was changed; try again.
               </p>
             )}

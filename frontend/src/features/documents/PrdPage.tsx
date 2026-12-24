@@ -169,11 +169,11 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
         {doc.issues_list.length > 0 ? (
           <section
             aria-labelledby="flags-heading"
-            className="rounded-xl border border-ember/30 bg-ember-soft/50 p-4"
+            className="rounded-xl border border-warning/30 bg-warning/5 p-4"
           >
             <h2
               id="flags-heading"
-              className="flex items-center gap-2 text-body font-semibold text-ember"
+              className="flex items-center gap-2 text-body font-semibold text-warning"
             >
               <AlertTriangle className="size-4" aria-hidden />
               {doc.issues_list.length} citation flag{doc.issues_list.length === 1 ? "" : "s"}

@@ -24,7 +24,7 @@ function Row({ report }: { report: ReportOut }) {
         <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 sm:justify-end">
           <StatusChip status={report.status} />
           {report.status === "draft" && (
-            <span className={cn(report.issues > 0 && "font-medium text-ember")}>
+            <span className={cn(report.issues > 0 && "font-medium text-warning")}>
               {report.issues === 0
                 ? "Citations checked"
                 : `${String(report.issues)} citation flag${report.issues === 1 ? "" : "s"}`}

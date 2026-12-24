@@ -175,7 +175,7 @@ function MemberRow({
           </div>
         )}
       </TableCell>
-      <TableCell className="w-44">
+      <TableCell className="w-44 min-w-32">
         {manage ? (
           <NativeSelect
             aria-label={`Role of ${member.email}`}

@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type SubmitEvent } from "react";
 
-import { CitationChip, FactChip, PainBadge } from "@/components/evidence/Chips";
+import { EvidenceChip, FactChip, PainBadge } from "@/components/evidence/Chips";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { GeneratePrdButton } from "@/features/documents/GeneratePrdButton";
 import { Button } from "@/components/ui/button";
@@ -235,14 +235,14 @@ export function PriorityDossier({
                 {sourceLabel(source)} {n.toLocaleString()}
               </FactChip>
             ))}
-            <CitationChip
+            <EvidenceChip
               onClick={() => {
                 evidenceRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
                 evidenceRef.current?.focus();
               }}
             >
               See the evidence
-            </CitationChip>
+            </EvidenceChip>
           </div>
         </InputCard>
         <InputCard

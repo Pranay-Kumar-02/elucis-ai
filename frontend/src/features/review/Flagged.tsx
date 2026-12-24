@@ -27,7 +27,7 @@ export function FlaggedRecords({ ws }: { ws: string }) {
     <section aria-labelledby="flagged-heading" className="mb-4 rounded-xl border bg-card">
       <details>
         <summary className="flex cursor-pointer items-center gap-2 p-4 select-none">
-          <ShieldAlert className="size-4 text-marigold" aria-hidden />
+          <ShieldAlert className="size-4 text-warning" aria-hidden />
           <h2 id="flagged-heading" className="font-semibold">
             Flagged as spam or AI instructions ({total.toLocaleString()})
           </h2>

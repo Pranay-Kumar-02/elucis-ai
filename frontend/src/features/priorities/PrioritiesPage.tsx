@@ -59,13 +59,20 @@ function Row({
         onClick={onSelect}
         className={cn(
           "grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-3 py-3 text-left transition-colors duration-150",
-          selected ? "bg-lagoon-tint" : "hover:bg-mist",
+          selected ? "bg-lagoon-tint shadow-[inset_2px_0_0_var(--marigold)]" : "hover:bg-mist",
         )}
       >
-        <span className="text-heading font-semibold text-ink-3 tabular-nums">{item.rank}</span>
+        <span
+          className={cn(
+            "text-heading font-semibold tabular-nums",
+            selected ? "text-ember" : "text-ink-3",
+          )}
+        >
+          {item.rank}
+        </span>
         <span className="min-w-0">
           <span className="block text-body font-semibold text-ink">{item.title}</span>
-          <span className="mt-1 flex flex-wrap items-center gap-2 text-small text-ink-3">
+          <span className="mt-1 flex flex-wrap items-center gap-2 text-small text-ink-2">
             <KindBadge item={item} />
             {item.record_count.toLocaleString()} {item.record_count === 1 ? "record" : "records"}
             {item.carried_over && (

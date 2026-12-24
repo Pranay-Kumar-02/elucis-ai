@@ -25,7 +25,7 @@ export function StatusChip({ status }: { status: DocStatus }) {
       className={cn(
         "inline-flex items-center rounded-full px-2.5 py-0.5 text-caption font-medium whitespace-nowrap",
         status === "generation_failed"
-          ? "bg-ember-soft text-ember"
+          ? "bg-warning/10 text-warning"
           : status === "generating"
             ? "bg-mist text-ink-2"
             : "bg-lagoon-tint text-lagoon",
@@ -67,7 +67,7 @@ function Row({ doc }: { doc: DocumentOut }) {
         <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 sm:justify-end">
           <StatusChip status={doc.status} />
           {doc.status === "draft" && (
-            <span className={cn(doc.issues > 0 && "font-medium text-ember")}>
+            <span className={cn(doc.issues > 0 && "font-medium text-warning")}>
               {doc.issues === 0
                 ? "Citations checked"
                 : `${String(doc.issues)} citation flag${doc.issues === 1 ? "" : "s"}`}

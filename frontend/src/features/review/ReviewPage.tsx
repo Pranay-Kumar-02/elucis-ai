@@ -290,11 +290,11 @@ export function ReviewPage() {
                     aria-current={item === current ? "true" : undefined}
                     className={cn(
                       "w-full px-4 py-3 text-left hover:bg-mist/60",
-                      item === current && "bg-mist",
+                      item === current && "bg-lagoon-tint shadow-[inset_2px_0_0_var(--marigold)]",
                     )}
                   >
                     <p className="line-clamp-2 text-small">{item.text}</p>
-                    <p className="mt-1.5 flex flex-wrap items-center gap-2 text-caption text-ink-3">
+                    <p className="mt-1.5 flex flex-wrap items-center gap-2 text-caption text-ink-2">
                       <span>{categoryLabel(item.model.category)}</span>
                       <span aria-hidden>·</span>
                       <span>
