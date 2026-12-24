@@ -4,8 +4,15 @@ Start here to find the right document.
 
 ## Using the app
 - [User guide](USER_GUIDE.md): how to use each page
-- [Glossary](GLOSSARY.md): key terms explained
 - [FAQ](FAQ.md): common questions answered
+- [Glossary](GLOSSARY.md): key terms explained
+- [Importing product metrics](METRICS_GUIDE.md): preparing usage data
+- [Demo script](DEMO_SCRIPT.md): a walkthrough for presentations
+
+## Project
+- [Project roadmap](PROJECT_ROADMAP.md): what's done and what's next
+- [Known limitations](KNOWN_LIMITATIONS.md): what doesn't work well yet
+- [Testing guide](TESTING.md): how we check everything works
 
 ## How it works
 - [Technical report](TECHNICAL_REPORT.md): the whole project in one formal report, with its evaluation results
