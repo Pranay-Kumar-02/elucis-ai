@@ -62,4 +62,4 @@ Dependabot (`.github/dependabot.yml`) opens pull requests into `develop` every M
 - at most 3 are open per ecosystem;
 - only releases at least 14 days old are offered.
 
-They follow the same rules as any other pull request: CI green, plus `pnpm verify` or 90-verify locally before merging. Backend updates resolve only up to `[tool.uv] exclude-newer` in `backend/pyproject.toml`, so moving that date is still a deliberate step.
+They follow the same rules as any other pull request: CI green, plus `pnpm verify` or 90-verify locally before merging. Backend updates resolve only up to `[tool.uv] exclude-newer` in `backend/pyproject.toml`, so moving that date is still a deliberate step: at each release, move it to 14 days before that day, in its own pull request with a full 90-verify.

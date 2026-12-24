@@ -56,7 +56,7 @@ packages = ["src/elucis"]
 required-version = ">=0.9"
 # Supply-chain cooldown: resolve only releases published at least 14 days before the lock
 # was made (also for transitive packages). Move this date forward deliberately when updating.
-exclude-newer = "2026-11-10T00:00:00Z"
+exclude-newer = "2026-12-10T00:00:00Z"
 # Everyone uses a uv-managed CPython 3.12 build, not whatever python.exe is on PATH.
 python-preference = "managed"
 
