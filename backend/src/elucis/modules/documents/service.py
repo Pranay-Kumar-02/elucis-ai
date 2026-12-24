@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from elucis.core.config import Settings
 from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedError
+from elucis.db.locks import Scope, lock
 from elucis.db.models import (
     AggregatedRequest,
     Document,
@@ -64,6 +65,7 @@ def start_prd(
     ws = ctx.workspace_id
     item = prioritisation.find(prioritisation.ranking(db, ws), kind, item_id)
     opportunity = prioritisation.opportunity_for(db, ws, item)
+    lock(db, Scope.DOCUMENTS, opportunity.id)  # a second start waits, then sees "generating"
     busy = db.execute(
         select(Document.id).where(
             Document.workspace_id == ws,
@@ -131,6 +133,7 @@ def start_stories(
 ) -> JobRef:
     """Write user stories for a finished draft; they are saved as its next version."""
     ws = ctx.workspace_id
+    lock(db, Scope.DOCUMENTS, doc_id)
     doc = _one(db, ws, doc_id)[0]
     if doc.status != "draft":
         raise ConflictError(
@@ -267,6 +270,8 @@ def save_edit(
     """Save an Editor's text as the next version (FR-DOC-10); the citations are checked
     again against the same evidence pack."""
     ws = ctx.workspace_id
+    # Two saves from the same version: the second waits, then gets version_conflict.
+    lock(db, Scope.DOCUMENTS, doc_id)
     doc, _kind, _title, _live, version = _one(db, ws, doc_id)
     if doc.status != "draft" or version is None:
         raise ConflictError("Only a finished draft can be edited.", code="not_editable")

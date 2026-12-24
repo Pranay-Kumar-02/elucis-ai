@@ -24,9 +24,11 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import and_, func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from elucis.core.errors import NotFoundError
+from elucis.db.locks import Scope, lock
 from elucis.db.models import (
     AggregatedRequest,
     FeedbackRecord,
@@ -543,21 +545,27 @@ def find(out: PrioritiesOut, kind: Kind, item_id: uuid.UUID) -> PriorityOut:
 
 
 def opportunity_for(db: Session, ws: uuid.UUID, item: PriorityOut) -> Opportunity:
-    """The item's ``opportunities`` row, created the first time anyone acts on the item."""
+    """The item's ``opportunities`` row, created the first time anyone acts on the item.
+
+    Two people acting on a new item at once would both find no row; the insert skips on the
+    unique constraint, so both read the one row instead of the second failing.
+    """
     column = Opportunity.theme_id if item.kind == "theme" else Opportunity.request_id
-    opportunity = db.execute(
-        select(Opportunity).where(Opportunity.workspace_id == ws, column == item.id)
-    ).scalar_one_or_none()
+    find_row = select(Opportunity).where(Opportunity.workspace_id == ws, column == item.id)
+    opportunity = db.execute(find_row).scalar_one_or_none()
     if opportunity is None:
-        opportunity = Opportunity(
-            workspace_id=ws,
-            source_kind=item.kind,
-            theme_id=item.id if item.kind == "theme" else None,
-            request_id=item.id if item.kind == "request" else None,
-            title=item.title,
+        db.execute(
+            pg_insert(Opportunity)
+            .values(
+                workspace_id=ws,
+                source_kind=item.kind,
+                theme_id=item.id if item.kind == "theme" else None,
+                request_id=item.id if item.kind == "request" else None,
+                title=item.title,
+            )
+            .on_conflict_do_nothing()
         )
-        db.add(opportunity)
-        db.flush()
+        opportunity = db.execute(find_row).scalar_one()
     return opportunity
 
 
@@ -568,6 +576,8 @@ def set_effort(
     ws = ctx.workspace_id
     current = find(priorities(db, ctx), kind, item_id)
     opportunity = opportunity_for(db, ws, current)
+    # One current Effort per item: concurrent edits take turns, and the last one wins.
+    lock(db, Scope.SCORE_INPUTS, opportunity.id)
     si = ScoreInput
     db.execute(
         update(si)
