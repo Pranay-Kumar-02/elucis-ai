@@ -201,7 +201,7 @@ export function RecordDrawer({
       onClick={(e) => {
         if (e.target === ref.current) onClose(); // a click on the backdrop
       }}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[32rem] max-w-full border-l bg-card p-0 text-card-foreground backdrop:bg-ink/35 open:animate-in open:fade-in-0 open:slide-in-from-right-8 dark:backdrop:bg-black/60"
+      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[32rem] max-w-full border-l bg-card p-0 text-card-foreground backdrop:bg-ink/35 open:animate-slide-panel dark:backdrop:bg-black/60"
     >
       <div className="flex h-full flex-col">
         <header className="flex items-start justify-between gap-4 border-b px-6 py-5">
