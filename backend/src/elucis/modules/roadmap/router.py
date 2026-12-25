@@ -1,6 +1,6 @@
 """Roadmap API (IMP-52, proposed): propose, list, read and reorder (D09 API-68 to API-70),
-and milestone suggestions (IMP-75, proposed). Dependencies (API-71), approval (API-72) and
-export (API-73) are not built yet."""
+and milestone suggestions (IMP-75, proposed). Dependencies (API-71) and export (API-73)
+are not built yet."""
 
 from __future__ import annotations
 
@@ -19,7 +19,9 @@ from elucis.modules.roadmap.schemas import (
     MilestonesOut,
     MoveIn,
     ProposeIn,
+    RoadmapApproveIn,
     RoadmapOut,
+    RoadmapSendBackIn,
     RoadmapSummaryOut,
 )
 
@@ -53,6 +55,23 @@ def move_item(
     *, roadmap_id: uuid.UUID, item_id: uuid.UUID, body: MoveIn, ctx: EditorDep, db: DbDep
 ) -> RoadmapOut:
     return service.move_item(db, ctx, roadmap_id, item_id, body)
+
+
+@router.post("/roadmaps/{roadmap_id}/approve", summary="API-72 Approve the version that was read")
+def approve(
+    *, roadmap_id: uuid.UUID, body: RoadmapApproveIn, ctx: EditorDep, db: DbDep
+) -> RoadmapOut:
+    return service.decide(db, ctx, roadmap_id, body.version)
+
+
+@router.post(
+    "/roadmaps/{roadmap_id}/send-back",
+    summary="Send the version that was read back with a reason (IMP-94, proposed)",
+)
+def send_back(
+    *, roadmap_id: uuid.UUID, body: RoadmapSendBackIn, ctx: EditorDep, db: DbDep
+) -> RoadmapOut:
+    return service.decide(db, ctx, roadmap_id, body.version, reason=body.reason)
 
 
 @router.post(

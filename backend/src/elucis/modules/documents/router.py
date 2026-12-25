@@ -10,8 +10,13 @@ from fastapi import APIRouter, Query, Response, status
 from elucis.api.auth import DbDep, EditorDep, ViewerDep
 from elucis.api.deps import SettingsDep
 from elucis.api.pagination import Page
+from elucis.modules.approvals import ApproveIn, SendBackIn
 from elucis.modules.documents import service
-from elucis.modules.documents.schemas import DocumentDetailOut, DocumentEditIn, DocumentOut
+from elucis.modules.documents.schemas import (
+    DocumentDetailOut,
+    DocumentEditIn,
+    DocumentOut,
+)
 from elucis.modules.identity.schemas import JobRef
 from elucis.modules.prioritisation.schemas import Kind
 
@@ -59,6 +64,24 @@ def save_edit(
     *, doc_id: uuid.UUID, body: DocumentEditIn, ctx: EditorDep, db: DbDep
 ) -> DocumentDetailOut:
     return service.save_edit(db, ctx, doc_id, body)
+
+
+@router.post(
+    "/documents/{doc_id}/approve",
+    summary="API-66 Approve the version that was read; every flagged claim must be acknowledged",
+)
+def approve(*, doc_id: uuid.UUID, body: ApproveIn, ctx: EditorDep, db: DbDep) -> DocumentDetailOut:
+    return service.approve(db, ctx, doc_id, body)
+
+
+@router.post(
+    "/documents/{doc_id}/send-back",
+    summary="Send the version that was read back with a reason (IMP-94, proposed)",
+)
+def send_back(
+    *, doc_id: uuid.UUID, body: SendBackIn, ctx: EditorDep, db: DbDep
+) -> DocumentDetailOut:
+    return service.send_back(db, ctx, doc_id, body)
 
 
 @router.get("/documents/{doc_id}/export", summary="API-67 Markdown export")

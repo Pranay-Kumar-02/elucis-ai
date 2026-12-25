@@ -36,6 +36,8 @@ from elucis.db.models import (
     Opportunity,
     RecordClassification,
     RequestMembership,
+    Roadmap,
+    RoadmapItem,
     ScoreInput,
     ScoringConfig,
     Theme,
@@ -602,6 +604,18 @@ def set_effort(
                 set_by=ctx.principal.user_id,
             )
         )
+    # Efforts are part of a roadmap (IMP-94). Locking every one, not only the
+    # approved ones, waits for an approval being saved right now.
+    on_roadmaps = select(RoadmapItem.roadmap_id).where(
+        RoadmapItem.workspace_id == ws, RoadmapItem.opportunity_id == opportunity.id
+    )
+    for roadmap in db.execute(
+        select(Roadmap)
+        .where(Roadmap.workspace_id == ws, Roadmap.id.in_(on_roadmaps))
+        .order_by(Roadmap.id)
+        .with_for_update()
+    ).scalars():
+        roadmap.status = "draft"
     db.flush()
     record(
         db,

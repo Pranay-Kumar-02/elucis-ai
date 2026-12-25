@@ -552,7 +552,7 @@ def update(
     body: MilestoneIn,
 ) -> MilestoneOut:
     ws = ctx.workspace_id
-    roadmaps._roadmap(db, ws, roadmap_id, lock=True)
+    roadmap = roadmaps._roadmap(db, ws, roadmap_id, lock=True)
     row = db.execute(
         select(RoadmapMilestone)
         .where(
@@ -569,6 +569,7 @@ def update(
             "A newer suggestion run replaced this milestone.", code="milestone_superseded"
         )
     now = datetime.now(UTC)
+    before = row.status
     actions = ["milestone.edited"] if _apply_edits(db, ws, roadmap_id, row, body) else []
     if body.status is not None and body.status != row.status:
         row.status = body.status
@@ -580,6 +581,8 @@ def update(
         )
     if actions:
         row.updated_at = now
+        if "accepted" in {before, row.status}:  # part of the agreed plan (IMP-94)
+            roadmap.status = "draft"
         db.flush()
     for action in actions:
         record(

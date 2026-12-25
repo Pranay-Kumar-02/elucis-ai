@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from elucis.modules.approvals import DecisionOut, Reason
 from elucis.modules.prioritisation.schemas import Kind
 from elucis.modules.prioritisation.scoring import MAX_EFFORT_WEEKS
 
@@ -72,6 +73,22 @@ class RoadmapOut(BaseModel):
     created_at: datetime
     lanes: dict[Lane, list[RoadmapItemOut]]
     lane_weeks: dict[Lane, float] = Field(description="Total effort per lane")
+    version: str = Field(
+        description="Changes with every change to the plan and every decision; sent back when "
+        "deciding, so nobody decides on a roadmap they have not seen (IMP-94)"
+    )
+    last_decision: DecisionOut | None = Field(
+        description="The decision on the roadmap as it is now, if there is one"
+    )
+    decisions: list[DecisionOut] = Field(description="Every decision, newest first")
+
+
+class RoadmapApproveIn(BaseModel):
+    version: str = Field(max_length=64, description="The version that was read")
+
+
+class RoadmapSendBackIn(RoadmapApproveIn):
+    reason: Reason
 
 
 class RoadmapSummaryOut(BaseModel):

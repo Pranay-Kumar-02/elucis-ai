@@ -468,6 +468,8 @@ def to_markdown(
     narrative: Sequence[dict[str, str]],
     pack: Sequence[dict[str, Any]],
     issues: Sequence[dict[str, str]],
+    *,
+    status_line: str = "",
 ) -> str:
     generated = datetime.fromisoformat(snap["generated_at"]).strftime("%d %b %Y %H:%M UTC")
     lines = [
@@ -477,6 +479,8 @@ def to_markdown(
         "from the database; each statement cites the customer records listed under Evidence.",
         "",
     ]
+    if status_line:
+        lines += [status_line, ""]
     figures = tables(snap)
     for section in narrative:
         lines += [f"## {next(t for k, t in SECTIONS if k == section['key'])}", ""]
