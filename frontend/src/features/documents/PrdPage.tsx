@@ -15,7 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { tokensText } from "@/components/usage/format";
-import { useDocument, useSaveDocument } from "@/features/documents/queries";
+import { ApprovalPanel } from "@/features/approvals/ApprovalPanel";
+import { useDecideDocument, useDocument, useSaveDocument } from "@/features/documents/queries";
 import { fromDraft, toDraft } from "@/features/documents/storyDrafts";
 import { StoriesEditor, StoriesSection } from "@/features/documents/Stories";
 import { formatDay, formatWhen } from "@/features/imports/labels";
@@ -100,6 +101,13 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
     <Statement text={t} evidence={evidence} showAll={showAll} onOpen={setOpenRecord} />
   );
   const canEdit = active?.role !== "viewer";
+  const decide = useDecideDocument(ws, doc);
+  const flags = doc.issues_list.map((i) => {
+    const section =
+      doc.sections.find((s) => s.key === i.section)?.title ??
+      (i.section === "stories" ? "User stories" : i.section);
+    return { id: i.id, text: `${section}: ${i.detail}` };
+  });
   return (
     <>
       <RecordDrawer
@@ -128,7 +136,8 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             {doc.title}
           </h1>
           <p className="text-small text-ink-3">
-            Draft written by {doc.model ?? "the local model"} (prompt CP-06 {doc.prompt_version}
+            {doc.status === "approved" ? "Written" : "Draft written"} by{" "}
+            {doc.model ?? "the local model"} (prompt CP-06 {doc.prompt_version}
             {doc.stories_prompt_version && `, stories ${doc.stories_prompt_version}`}) from masked
             customer feedback. Check every statement against its evidence: hover a marker, open its
             quotes, or show every quote.
@@ -179,12 +188,8 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
               {doc.issues_list.length} citation flag{doc.issues_list.length === 1 ? "" : "s"}
             </h2>
             <ul className="mt-2 space-y-1 text-small text-ink-2">
-              {doc.issues_list.map((i, n) => (
-                <li key={n}>
-                  {doc.sections.find((s) => s.key === i.section)?.title ??
-                    (i.section === "stories" ? "User stories" : i.section)}
-                  : {i.detail}
-                </li>
+              {flags.map((f) => (
+                <li key={f.id}>{f.text}</li>
               ))}
             </ul>
           </section>
@@ -194,6 +199,28 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             {doc.stories.length > 0 && " and every user story"} cites a record from the evidence
             below.
           </p>
+        )}
+
+        {!editing && (
+          <ApprovalPanel
+            status={doc.status === "approved" ? "approved" : "draft"}
+            last={doc.last_decision}
+            decisions={doc.decisions}
+            flags={flags}
+            canDecide={canEdit && !doc.last_decision && doc.stories_status !== "writing"}
+            hint={
+              !canEdit
+                ? undefined
+                : doc.stories_status === "writing"
+                  ? "You can decide once the user stories are saved."
+                  : doc.status === "approved"
+                    ? "Editing makes a new draft version. This approval stays in the history."
+                    : doc.last_decision
+                      ? "Edit the PRD to make a new version, which can then be approved."
+                      : "Approving covers this version and its user stories."
+            }
+            decide={decide}
+          />
         )}
 
         {editing ? (
@@ -214,7 +241,12 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
                 <SectionBody markdown={s.markdown} inline={inline} />
               </section>
             ))}
-            <StoriesSection ws={ws} doc={doc} canEdit={canEdit} statement={inline} />
+            <StoriesSection
+              ws={ws}
+              doc={doc}
+              canEdit={canEdit && doc.status === "draft"}
+              statement={inline}
+            />
           </>
         )}
 

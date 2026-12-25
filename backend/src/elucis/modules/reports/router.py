@@ -9,6 +9,7 @@ from fastapi import APIRouter, Response, status
 from elucis.api.auth import DbDep, EditorDep, ViewerDep
 from elucis.api.deps import SettingsDep
 from elucis.api.pagination import Page
+from elucis.modules.approvals import ApproveIn, SendBackIn
 from elucis.modules.identity.schemas import JobRef
 from elucis.modules.reports import service
 from elucis.modules.reports.schemas import ReportDetailOut, ReportOut
@@ -33,6 +34,22 @@ def list_reports(*, ctx: ViewerDep, db: DbDep) -> Page[ReportOut]:
 @router.get("/reports/{doc_id}", summary="An executive summary: figures, narrative, evidence")
 def report_detail(*, doc_id: uuid.UUID, ctx: ViewerDep, db: DbDep) -> ReportDetailOut:
     return service.report_detail(db, ctx, doc_id)
+
+
+@router.post(
+    "/reports/{doc_id}/approve",
+    summary="Approve a report; every flagged claim must be acknowledged (IMP-94, proposed)",
+)
+def approve(*, doc_id: uuid.UUID, body: ApproveIn, ctx: EditorDep, db: DbDep) -> ReportDetailOut:
+    return service.approve(db, ctx, doc_id, body)
+
+
+@router.post(
+    "/reports/{doc_id}/send-back",
+    summary="Send a report back with a reason (IMP-94, proposed)",
+)
+def send_back(*, doc_id: uuid.UUID, body: SendBackIn, ctx: EditorDep, db: DbDep) -> ReportDetailOut:
+    return service.send_back(db, ctx, doc_id, body)
 
 
 @router.get("/reports/{doc_id}/export", summary="Markdown export of an executive summary")

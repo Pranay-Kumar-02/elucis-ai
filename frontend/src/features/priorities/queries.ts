@@ -36,6 +36,7 @@ export function useSetEffort(ws: string, importId?: string) {
     mutationFn: async (input: { kind: PriorityKind; id: string; weeks: number | null }) => {
       const before = client.getQueryData<PrioritiesOut>(key);
       await api.setEffort(ws, input.kind, input.id, input.weeks);
+      void client.invalidateQueries({ queryKey: ["roadmaps", ws] }); // efforts are part of them
       // The prefix refreshes the full ranking and every per-import one (IMP-83).
       await client.invalidateQueries({ queryKey: prioritiesKeys.list(ws) });
       return movement(before, client.getQueryData<PrioritiesOut>(key));

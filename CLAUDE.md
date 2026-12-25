@@ -209,7 +209,7 @@ Open findings:
 - F-18 (resolved, PR #11) the unpinned CI image `pgvector/pgvector:pg18` moved to pgvector 1.0.0 and failed every build; CI uses `0.8.7-pg18`. Rule: pin every container image to an exact tag.
 - Still open from before: F-01 (`qwen3:4b` leaks reasoning in free text; schema calls are fine). F-06 measured 22 Dec: 43 ms at 10,000 records, no change needed.
 
-Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07 and CP-10 and their screens (CP-08 summaries built in IMP-76, without editing or approval); roadmap dependencies, approval and export; theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Module 3 is merged (#47, #48).
+Not built yet: the CP-01 model for the spam band (rules only, IMP-67), CP-05, CP-07 and CP-10 and their screens (CP-08 summaries built in IMP-76, without editing); roadmap dependencies and export (PRD, report and roadmap approval built in IMP-94, #185); theme merge/split (API-35); API-26's other filters. Deferred: sarcasm, language detection, a second local fallback model. Module 3 is merged (#47, #48).
 
 This laptop: project at `C:\dev\elucis-ai` (the old OneDrive copy is kept until the owner confirms); PostgreSQL 18.7 + pgvector 0.8.7 in WSL Ubuntu 24.04 (`dev-db.ps1 start`), `elucis_dev` at migration 0018, `elucis_test`; Ollama 0.40.4 with `qwen3:4b`, `qwen3:4b-instruct`, `qwen3-embedding:0.6b`; Node 22.23.5; power mode Best performance; user env `OLLAMA_NUM_PARALLEL=4`. `GEMINI_API_KEY` not set yet.
 

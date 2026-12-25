@@ -22,8 +22,8 @@ function Row({ report }: { report: ReportOut }) {
       >
         <span className="min-w-0 text-body font-semibold text-ink">{report.title}</span>
         <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 sm:justify-end">
-          <StatusChip status={report.status} />
-          {report.status === "draft" && (
+          <StatusChip status={report.status} decision={report.last_decision} />
+          {(report.status === "draft" || report.status === "approved") && (
             <span className={cn(report.issues > 0 && "font-medium text-ember")}>
               {report.issues === 0
                 ? "Citations checked"

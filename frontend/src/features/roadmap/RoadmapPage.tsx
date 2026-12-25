@@ -11,10 +11,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GeneratePrdButton } from "@/features/documents/GeneratePrdButton";
+import { ApprovalPanel } from "@/features/approvals/ApprovalPanel";
 import { formatWhen } from "@/features/imports/labels";
 import { Milestones } from "@/features/roadmap/Milestones";
 import {
   LANES,
+  useDecideRoadmap,
   useMoveItem,
   useProposeRoadmap,
   useRoadmap,
@@ -359,6 +361,24 @@ function Board({ ws, roadmap, canEdit }: { ws: string; roadmap: RoadmapOut; canE
   );
 }
 
+function Approval({ ws, roadmap, canEdit }: { ws: string; roadmap: RoadmapOut; canEdit: boolean }) {
+  const approved = roadmap.status === "approved";
+  return (
+    <ApprovalPanel
+      status={approved ? "approved" : "draft"}
+      last={roadmap.last_decision}
+      decisions={roadmap.decisions}
+      canDecide={canEdit && !approved}
+      hint={
+        canEdit
+          ? "Moving an item, or changing an effort or an accepted milestone, returns an approved roadmap to draft."
+          : undefined
+      }
+      decide={useDecideRoadmap(ws, roadmap)}
+    />
+  );
+}
+
 /** Roadmap (UI-10; IMP-52): the newest roadmap of the workspace as Now, Next and Later lanes. */
 export function RoadmapPage() {
   const { active } = useActiveWorkspace();
@@ -410,6 +430,7 @@ export function RoadmapPage() {
             {weeks(roadmap.data.capacity_per_lane_weeks)} per lane. Efforts come from Priorities;
             change an estimate there.
           </p>
+          <Approval key={roadmap.data.id} ws={ws} roadmap={roadmap.data} canEdit={canEdit} />
           <Board ws={ws} roadmap={roadmap.data} canEdit={canEdit} />
           <Milestones ws={ws} roadmap={roadmap.data} canEdit={canEdit} />
           {canEdit && (

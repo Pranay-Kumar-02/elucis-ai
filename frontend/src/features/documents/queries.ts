@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { ApprovalInput } from "@/features/approvals/ApprovalPanel";
 import { api } from "@/lib/api/endpoints";
-import type { DocumentEditIn, PriorityKind } from "@/lib/api/types";
+import type { DocumentDetailOut, DocumentEditIn, PriorityKind } from "@/lib/api/types";
 
 /** How often a PRD being written is checked again. */
 const WRITING_POLL_MS = 3000;
@@ -58,5 +59,23 @@ export function useSaveDocument(ws: string, id: string) {
       // Exact: the list key is a prefix of this document's own key, already up to date.
       void client.invalidateQueries({ queryKey: documentKeys.list(ws), exact: true });
     },
+  });
+}
+
+/** Approve or send back the version on screen; a refusal reloads it, as someone changed it. */
+export function useDecideDocument(ws: string, doc: DocumentDetailOut) {
+  const client = useQueryClient();
+  const version = doc.current_version;
+  return useMutation({
+    mutationFn: (input: ApprovalInput) =>
+      input.reason === undefined
+        ? api.approveDocument(ws, doc.id, { version, acknowledged_claim_ids: input.acknowledged })
+        : api.sendBackDocument(ws, doc.id, { version, reason: input.reason }),
+    onSuccess: (saved) => {
+      client.setQueryData(documentKeys.detail(ws, doc.id), saved);
+      void client.invalidateQueries({ queryKey: documentKeys.list(ws), exact: true });
+      void client.invalidateQueries({ queryKey: ["roadmaps", ws] }); // its cards show PRD status
+    },
+    onError: () => client.invalidateQueries({ queryKey: documentKeys.detail(ws, doc.id) }),
   });
 }

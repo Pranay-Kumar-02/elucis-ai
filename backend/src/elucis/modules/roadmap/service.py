@@ -16,6 +16,11 @@ Call chain::
       sequence(efforts, capacity)      -> one lane per item
     roadmap_detail(db, ctx, id)        -> RoadmapOut
     move_item(db, ctx, id, item, move) -> RoadmapOut; positions renumbered, item marked manual
+    decide(db, ctx, id, version)       -> RoadmapOut; approved, or sent back with a reason
+
+A move, an effort (``prioritisation.set_effort``) or an accepted milestone that changes puts
+an approved roadmap back to draft (IMP-94). Scores and ranks are read live and are not part of
+the plan, so a new analysis alone does not.
 """
 
 from __future__ import annotations
@@ -26,8 +31,9 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from elucis.core.errors import NotFoundError, ValidationFailedError
-from elucis.db.models import Document, Opportunity, Roadmap, RoadmapItem
+from elucis.core.errors import ConflictError, NotFoundError, ValidationFailedError
+from elucis.db.models import Document, Opportunity, Roadmap, RoadmapItem, RoadmapMilestone
+from elucis.modules import approvals
 from elucis.modules.audit.recorder import record
 from elucis.modules.identity.context import WorkspaceContext
 from elucis.modules.prioritisation import scoring
@@ -163,6 +169,7 @@ def move_item(
     for lane_items in lanes.values():
         for position, item in enumerate(lane_items):
             item.position = position
+    roadmap.status = "draft"
     db.flush()
     record(
         db,
@@ -173,6 +180,37 @@ def move_item(
         target_id=item_id,
         ip=ctx.principal.ip,
     )
+    return _out(db, ws, roadmap)
+
+
+def decide(
+    db: Session,
+    ctx: WorkspaceContext,
+    roadmap_id: uuid.UUID,
+    version: str,
+    *,
+    reason: str | None = None,
+) -> RoadmapOut:
+    """Approve the roadmap that was read, or send it back when a reason is given."""
+    ws = ctx.workspace_id
+    # Moves, efforts and milestones write this row too, so a change goes first or after.
+    roadmap = _roadmap(db, ws, roadmap_id, lock=True)
+    current = _out(db, ws, roadmap)
+    if version != current.version:
+        raise ConflictError(
+            "The roadmap changed or was decided on since you opened it. Reload it first.",
+            code="version_conflict",
+        )
+    if roadmap.status == "approved":
+        raise ConflictError("This roadmap is already approved.", code="already_decided")
+    decision: approvals.Decision = "approved" if reason is None else "sent_back"
+    approvals.decide(
+        db, ctx, "roadmap", roadmap_id, decision,
+        content=_plan_hash(db, ws, roadmap, current.lanes), reason=reason,
+    )  # fmt: skip
+    if decision == "approved":
+        roadmap.status = "approved"
+        db.flush()
     return _out(db, ws, roadmap)
 
 
@@ -189,6 +227,30 @@ def _prds(db: Session, ws: uuid.UUID, opportunity_ids: list[uuid.UUID]) -> dict[
         if opportunity_id is not None:
             out.setdefault(opportunity_id, PrdLinkOut(id=doc_id, status=status))
     return out
+
+
+def _plan_hash(
+    db: Session, ws: uuid.UUID, roadmap: Roadmap, lanes: dict[Lane, list[RoadmapItemOut]]
+) -> str:
+    """What an approval covers: name, capacity, items in order with their efforts, and the
+    accepted milestones."""
+    m = RoadmapMilestone
+    milestones = db.execute(
+        select(m)
+        .where(m.workspace_id == ws, m.roadmap_id == roadmap.id, m.status == "accepted")
+        .order_by(m.id)
+    ).scalars()
+    return approvals.content_hash(
+        [
+            roadmap.name,
+            roadmap.capacity_per_lane_weeks,
+            {lane: [[i.opportunity_id, i.effort_weeks] for i in lanes[lane]] for lane in LANES},
+            [
+                [x.title, x.content.get("goal"), x.content.get("rationale"), x.item_ids]
+                for x in milestones
+            ],
+        ]
+    )
 
 
 def _out(db: Session, ws: uuid.UUID, roadmap: Roadmap) -> RoadmapOut:
@@ -235,6 +297,13 @@ def _out(db: Session, ws: uuid.UUID, roadmap: Roadmap) -> RoadmapOut:
                 prd=prds.get(opp.id),
             )
         )
+    plan = _plan_hash(db, ws, roadmap, lanes)
+    decisions = approvals.history(db, ws, "roadmap", [roadmap.id])[roadmap.id]
+    last = decisions[0] if decisions else None
+    if last and last.decision == "approved":
+        stands = roadmap.status == "approved"
+    else:
+        stands = last is not None and last.content_hash == plan
     return RoadmapOut(
         id=roadmap.id,
         name=roadmap.name,
@@ -243,4 +312,7 @@ def _out(db: Session, ws: uuid.UUID, roadmap: Roadmap) -> RoadmapOut:
         created_at=roadmap.created_at,
         lanes=lanes,
         lane_weeks={lane: sum(i.effort_weeks for i in lanes[lane]) for lane in LANES},
+        version=approvals.content_hash([plan, last.id if last else None]),
+        last_decision=last if stands else None,
+        decisions=decisions,
     )

@@ -672,6 +672,21 @@ export interface PrioritiesOut {
   items: PriorityOut[];
 }
 
+// ---- approval of PRDs and roadmaps (IMP-94)
+export interface DecisionOut {
+  id: string;
+  decision: "approved" | "sent_back";
+  /** The PRD version decided on; null for a roadmap. */
+  version: number | null;
+  content_hash: string;
+  by: string;
+  at: string;
+  /** Why it was sent back. */
+  reason: string | null;
+  /** Flagged claims acknowledged with the approval. */
+  acknowledged: number;
+}
+
 // ---- PRDs (IMP-51, proposed)
 export type DocStatus = "generating" | "draft" | "approved" | "generation_failed";
 
@@ -686,6 +701,8 @@ export interface DocumentOut {
   current_version: number;
   /** Citation flags in the current version. */
   issues: number;
+  /** The decision on the current version, if there is one. */
+  last_decision: DecisionOut | null;
   created_at: string;
   updated_at: string | null;
 }
@@ -697,6 +714,8 @@ export interface DocSection {
 }
 
 export interface DocIssue {
+  /** Acknowledged by this ID when the version is approved. */
+  id: string;
   section: string;
   kind: "unknown_citation" | "uncited_statement" | "deleted_evidence";
   detail: string;
@@ -763,6 +782,8 @@ export interface DocumentDetailOut extends DocumentOut {
   /** The latest request to write user stories: running, failed (nothing saved), or none. */
   stories_status: "none" | "writing" | "failed";
   stories_prompt_version: string | null;
+  /** Decisions on every version, newest first. */
+  decisions: DecisionOut[];
   issues_list: DocIssue[];
   evidence: DocEvidence[];
   facts: string[];
@@ -812,6 +833,11 @@ export interface RoadmapOut {
   created_at: string;
   lanes: Record<RoadmapLane, RoadmapItemOut[]>;
   lane_weeks: Record<RoadmapLane, number>;
+  /** Names the plan as it was read; sent with a decision. */
+  version: string;
+  /** The decision on the roadmap as it is now, if there is one. */
+  last_decision: DecisionOut | null;
+  decisions: DecisionOut[];
 }
 
 // ---- Milestones (IMP-75, proposed)
@@ -1163,13 +1189,15 @@ export interface ConflictsOut {
 /** The planned lanes a report lists (unscheduled items are left out). */
 export type ReportLane = Exclude<RoadmapLane, "unscheduled">;
 
-export type ReportStatus = "generating" | "draft" | "generation_failed";
+export type ReportStatus = "generating" | "draft" | "approved" | "generation_failed";
 
 export interface ReportOut {
   id: string;
   title: string;
   status: ReportStatus;
+  current_version: number;
   issues: number;
+  last_decision: DecisionOut | null;
   created_at: string;
 }
 
@@ -1216,7 +1244,8 @@ export interface ReportDetailOut extends ReportOut {
   sections: { key: string; title: string; markdown: string }[];
   facts: string[];
   evidence: DocEvidence[];
-  issues_list: { section: string; kind: string; detail: string }[];
+  issues_list: { id: string; section: string; kind: string; detail: string }[];
+  decisions: DecisionOut[];
   model: string | null;
   prompt_version: string | null;
   tokens?: TokenUsage | null;

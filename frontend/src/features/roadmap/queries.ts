@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { ApprovalInput } from "@/features/approvals/ApprovalPanel";
 import { api } from "@/lib/api/endpoints";
 import type { MilestoneIn, ProposeRoadmapIn, RoadmapLane, RoadmapOut } from "@/lib/api/types";
 
@@ -80,6 +81,22 @@ export function useMoveItem(ws: string, id: string) {
   });
 }
 
+/** Approve or send back the roadmap on screen; a refusal reloads it, as someone changed it. */
+export function useDecideRoadmap(ws: string, { id, version }: RoadmapOut) {
+  const client = useQueryClient();
+  const key = roadmapKeys.detail(ws, id);
+  return useMutation({
+    mutationFn: ({ reason }: ApprovalInput) =>
+      reason === undefined
+        ? api.approveRoadmap(ws, id, { version })
+        : api.sendBackRoadmap(ws, id, { version, reason }),
+    onSuccess: (roadmap) => {
+      client.setQueryData(key, roadmap);
+    },
+    onError: () => client.invalidateQueries({ queryKey: key }),
+  });
+}
+
 const ACTIVE_MILESTONES = 2_000;
 
 export function useMilestones(ws: string, id: string) {
@@ -103,6 +120,10 @@ export function useUpdateMilestone(ws: string, id: string) {
   return useMutation({
     mutationFn: ({ milestoneId, body }: { milestoneId: string; body: MilestoneIn }) =>
       api.updateMilestone(ws, id, milestoneId, body),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["milestones", ws, id] }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["milestones", ws, id] });
+      // An accepted milestone is part of the plan: changing it returns the roadmap to draft.
+      void client.invalidateQueries({ queryKey: roadmapKeys.detail(ws, id) });
+    },
   });
 }

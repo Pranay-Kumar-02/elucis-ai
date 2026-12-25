@@ -120,9 +120,11 @@ flowchart LR
 | | Every problem and evidence statement cites real records; unknown or missing citations are refused or flagged | ✅ Available |
 | | Edit as new versions, export as Markdown | ✅ Available |
 | | User stories ("As a …, I want to …, so that I can …") with Given/When/Then acceptance criteria, from a PRD or with a new PRD for a request group; each story cites real records | ✅ Available |
+| | Approve an exact PRD version with its stories, or an executive report, or send it back with a reason; flagged claims are acknowledged one by one, and each decision is kept and audited | ✅ Available |
 | Roadmap | Now, Next and Later lanes proposed from the priorities by score, effort and lane capacity | ✅ Available |
 | | Drag (or use arrows and a lane menu) to reorder; placements kept and marked; each item links to its score, evidence and PRD | ✅ Available |
 | | Milestone suggestions: releases grouped by shared records, dependencies, linked metrics and priority, each with a cited goal, its items, total effort and reasons; accept, edit or dismiss | ✅ Available |
+| | Approve the roadmap or send it back with a reason; any later change returns it to draft | ✅ Available |
 | | Executive summary reports: pain points and trends, feedback and usage, priorities with their framework, roadmap and milestones, risks and open questions; figures from the database, every statement cited; Markdown and PDF export | ✅ Available |
 | Assistant | Questions answered from the workspace's own data by a bounded, read-only tool loop, streamed as checked statements | ✅ Available |
 | | Citations, exact quotes and numbers checked in code; "Not enough evidence" and out-of-scope refusals; charts and links built from data, history per user | ✅ Available |
@@ -134,8 +136,8 @@ flowchart LR
 | | Background worker with restartable steps, retries and a heartbeat health check | ✅ Available |
 | | Optional Gemini backup for model calls: off by default, Owner switch, masked text only | ✅ Available (not yet run with a live key) |
 | Planned | AI-suggested impact and effort, decisions | 🗺️ Planned |
-| | Approvals; editing and approval of executive summaries | 🗺️ Planned |
-| | Roadmap dependencies, approval and export; theme merge and split | 🗺️ Planned |
+| | Editing of executive summaries | 🗺️ Planned |
+| | Roadmap dependencies and export; theme merge and split | 🗺️ Planned |
 | | A model for borderline spam (rules only today), language detection and non-English feedback | 🗺️ Planned |
 | | Live connectors (app stores, help desks); suggested metric links | 🗺️ Planned |
 
@@ -543,8 +545,8 @@ From the SRS modules ([§12](docs/requirements/SRS_v1.0.md)):
 - [x] Prioritisation: pain points and requests scored with RICE, every input visible
 - [x] Prioritisation frameworks per workspace: RICE, ICE, Value vs Effort, weighted scoring
 - [x] PRD drafts with checked citations, editable and exportable
-- [x] User stories with acceptance criteria, citing real records (approvals planned)
-- [x] Roadmap proposals from scores and effort, reordered by hand (dependencies and approval planned)
+- [x] User stories with acceptance criteria, citing real records, approved with their PRD
+- [x] Roadmap proposals from scores and effort, reordered by hand and approved by a person (dependencies planned)
 - [x] Assistant answering from workspace data, with checked citations and refusals
 - [x] Review: human labels kept apart from the model's, versioned, exported as JSON Lines
 - [x] Product metric imports and release tracking

@@ -8,16 +8,21 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from elucis.modules.approvals import DecisionOut
 from elucis.modules.usage.tokens import TokenUsage
 
-ReportStatus = Literal["generating", "draft", "generation_failed"]
+ReportStatus = Literal["generating", "draft", "approved", "generation_failed"]
 
 
 class ReportOut(BaseModel):
     id: uuid.UUID
     title: str
     status: ReportStatus
+    current_version: int
     issues: int
+    last_decision: DecisionOut | None = Field(
+        default=None, description="The decision on this report, if there is one (IMP-94)"
+    )
     created_at: datetime
 
 
@@ -37,6 +42,7 @@ class ReportEvidenceOut(BaseModel):
 
 
 class ReportIssueOut(BaseModel):
+    id: uuid.UUID = Field(description="Acknowledged by this ID when the report is approved")
     section: str
     kind: str
     detail: str
@@ -50,6 +56,7 @@ class ReportDetailOut(ReportOut):
     facts: list[str] = Field(description="The figures as the model was given them")
     evidence: list[ReportEvidenceOut]
     issues_list: list[ReportIssueOut]
+    decisions: list[DecisionOut]
     model: str | None
     prompt_version: str | None
     tokens: TokenUsage | None = Field(

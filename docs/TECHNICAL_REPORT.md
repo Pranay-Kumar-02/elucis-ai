@@ -113,7 +113,7 @@ GPU with 8 GB, Windows 11 with PostgreSQL in WSL2. A Docker Compose stack is als
 | 5 | Feature-request aggregation | Requests grouped by embedding with a canonical ask per group; Requests page | Implemented; near-synonyms split (section 9) |
 | 6 | Prioritisation | RICE by default, or ICE, Value vs Effort or weighted scoring chosen per workspace; every input with value, origin and reasons; editable effort with history; carry-over between analyses | Implemented; model-suggested impact and effort not built |
 | 7 | PRDs and user stories | PRD drafts from a pain point or request group; user stories with Given/When/Then criteria; versioned editing; Markdown export | Implemented and verified |
-| 8 | Roadmap | Now, Next and Later lanes by rank and capacity; drag, arrows and a lane menu; milestone suggestions with cited goals | Partial: dependencies, approval and export not built |
+| 8 | Roadmap | Now, Next and Later lanes by rank and capacity; drag, arrows and a lane menu; milestone suggestions with cited goals; approval | Partial: dependencies and export not built |
 | 9 | Conversational assistant | A bounded, read-only agent answering from the workspace's data, streamed as checked statements, with history per user | Implemented and verified |
 | 10 | Reporting and dashboard | Insights dashboard, Themes and Requests pages, Review queue, executive summary reports with Markdown and PDF export | Implemented; report editing and approval not built |
 
@@ -361,7 +361,7 @@ the feature a story proposes. That rule therefore applies to milestones only.
    existing tuning tool, to raise theme coverage toward the 70% target.
 2. **Model-suggested inputs:** impact and effort suggestions with cited reasons (CP-05, CP-10),
    and a claim-support check by the model (CP-07) to replace lexical overlap.
-3. **Roadmap:** dependencies, approval and export; theme merge and split.
+3. **Roadmap:** dependencies and export; theme merge and split.
 4. **Reports:** editing and approval of executive summaries.
 5. **Integrations:** live connectors for app stores and help desks, suggested metric links,
    and issue-tracker export.

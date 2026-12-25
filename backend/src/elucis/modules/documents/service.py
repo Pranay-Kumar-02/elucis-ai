@@ -7,6 +7,7 @@ Call chain::
     start_stories(db, settings, ctx, id)     -> JobRef; the worker adds stories as a new version
     list_documents / document_detail         -> the current version with its flags
     save_edit(db, ctx, id, edit)             -> a new version, citations checked again
+    approve / send_back(db, ctx, id, body)   -> one decision on the current version (IMP-94)
     export_markdown(db, ctx, id)             -> (filename, Markdown)
 """
 
@@ -31,6 +32,7 @@ from elucis.db.models import (
     Theme,
     Workspace,
 )
+from elucis.modules import approvals
 from elucis.modules.analysis import service as analysis
 from elucis.modules.audit.recorder import record
 from elucis.modules.documents import prd
@@ -193,20 +195,21 @@ def _rows(db: Session, ws: uuid.UUID, doc_id: uuid.UUID | None = None) -> list[A
     return list(db.execute(query).all())
 
 
-def _issues(version: Any) -> list[dict[str, str]]:
+def _issues(version: Any) -> list[dict[str, Any]]:
     """The stored flags, and the statements citing a record deleted since (IMP-89)."""
     if version is None:
         return []
     content = version.content or {}
     sections = content.get("sections", [])
-    return list(content.get("issues", [])) + prd.deleted_evidence(
+    issues = list(content.get("issues", [])) + prd.deleted_evidence(
         [(s["key"], s["markdown"]) for s in sections],
         (version.evidence_pack or {}).get("items", []),
         content.get("stories", []),
     )
+    return approvals.with_ids(version, issues)
 
 
-def _summary(row: Any) -> DocumentOut:
+def _summary(row: Any, decisions: list[approvals.DecisionOut]) -> DocumentOut:
     doc, kind, source_title, live, version = row
     return DocumentOut(
         id=doc.id,
@@ -217,13 +220,16 @@ def _summary(row: Any) -> DocumentOut:
         source_in_current_run=bool(live),
         current_version=doc.current_version,
         issues=len(_issues(version)),
+        last_decision=approvals.current(doc, decisions),
         created_at=doc.created_at,
         updated_at=version.created_at if version else None,
     )
 
 
 def list_documents(db: Session, ctx: WorkspaceContext) -> list[DocumentOut]:
-    return [_summary(r) for r in _rows(db, ctx.workspace_id)]
+    rows = _rows(db, ctx.workspace_id)
+    decisions = approvals.history(db, ctx.workspace_id, "document", [r[0].id for r in rows])
+    return [_summary(r, decisions[r[0].id]) for r in rows]
 
 
 def _one(db: Session, ws: uuid.UUID, doc_id: uuid.UUID) -> Any:
@@ -245,8 +251,9 @@ def document_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> Do
     content = version.content if version else {}
     job = _stories_job(db, ctx.workspace_id, doc_id)
     prompts = (version.prompt_versions or {}) if version else {}
+    decisions = approvals.history(db, ctx.workspace_id, "document", [doc_id])[doc_id]
     return DocumentDetailOut(
-        **_summary(row).model_dump(),
+        **_summary(row, decisions).model_dump(),
         sections=[SectionOut(**s) for s in content.get("sections", [])],
         stories=[Story(**s) for s in content.get("stories", [])],
         stories_status=_stories_status(job),
@@ -260,6 +267,7 @@ def document_detail(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> Do
         prompt_version=prompts.get("CP-06"),
         stories_prompt_version=prompts.get("CP-06/stories"),
         change_note=version.change_note if version else None,
+        decisions=decisions,
         tokens=tokens.for_document(db, ctx.workspace_id, doc_id),
     )
 
@@ -273,8 +281,8 @@ def save_edit(
     # Two saves from the same version: the second waits, then gets version_conflict.
     lock(db, Scope.DOCUMENTS, doc_id)
     doc, _kind, _title, _live, version = _one(db, ws, doc_id)
-    if doc.status != "draft" or version is None:
-        raise ConflictError("Only a finished draft can be edited.", code="not_editable")
+    if doc.status not in approvals.FINISHED or version is None:
+        raise ConflictError("Only a finished PRD can be edited.", code="not_editable")
     if edit.base_version != doc.current_version:
         raise ConflictError(
             "Someone saved a newer version. Reload it before saving your changes.",
@@ -316,6 +324,7 @@ def save_edit(
         )
     )
     doc.current_version += 1
+    doc.status = "draft"  # an approval covers one version; the older one stays in the history
     doc.title = edit.title.strip()
     db.flush()
     record(
@@ -330,16 +339,50 @@ def save_edit(
     return document_detail(db, ctx, doc.id)
 
 
+def _to_decide(db: Session, ws: uuid.UUID, doc_id: uuid.UUID) -> tuple[Any, Any]:
+    """The PRD and its current version, locked, once no stories are being written for it."""
+    lock(db, Scope.DOCUMENTS, doc_id)  # an edit or another decision goes first or after
+    doc, _kind, _title, _live, version = _one(db, ws, doc_id)
+    if _stories_job(db, ws, doc_id) in ACTIVE_JOB:
+        raise ConflictError(
+            "User stories are still being written. Decide once they are saved.",
+            code="generation_in_progress",
+        )
+    return doc, version
+
+
+def approve(
+    db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID, body: approvals.ApproveIn
+) -> DocumentDetailOut:
+    """Approve the version that was read, with its stories (FR-DOC-08)."""
+    doc, version = _to_decide(db, ctx.workspace_id, doc_id)
+    approvals.approve_version(db, ctx, doc, version, body, flags=_issues(version))
+    return document_detail(db, ctx, doc_id)
+
+
+def send_back(
+    db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID, body: approvals.SendBackIn
+) -> DocumentDetailOut:
+    """Send the version that was read back with a reason; it stays a draft."""
+    doc, version = _to_decide(db, ctx.workspace_id, doc_id)
+    approvals.send_back_version(db, ctx, doc, version, body)
+    return document_detail(db, ctx, doc_id)
+
+
 def export_markdown(db: Session, ctx: WorkspaceContext, doc_id: uuid.UUID) -> tuple[str, str]:
     detail = document_detail(db, ctx, doc_id)
-    if detail.status != "draft":
-        raise ConflictError("Only a finished draft can be exported.", code="not_exportable")
+    if detail.status not in approvals.FINISHED:
+        raise ConflictError("Only a finished PRD can be exported.", code="not_exportable")
     text = prd.to_markdown(
         detail.title,
         [s.model_dump() for s in detail.sections],
         [e.model_dump(mode="json") for e in detail.evidence],
         [i.model_dump() for i in detail.issues_list],
         [s.model_dump() for s in detail.stories],
+        status_line=approvals.status_line(
+            detail.status, detail.current_version, detail.last_decision
+        ),
+        approved=detail.status == "approved",
     )
     slug = re.sub(r"[^a-z0-9]+", "-", detail.title.lower()).strip("-")[:60] or "prd"
     return f"{slug}.md", text

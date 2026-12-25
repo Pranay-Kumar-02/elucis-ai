@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from elucis.modules.approvals import DecisionOut
 from elucis.modules.usage.tokens import TokenUsage
 
 DocStatus = Literal["generating", "draft", "approved", "generation_failed"]
@@ -25,6 +26,9 @@ class DocumentOut(BaseModel):
     )
     current_version: int
     issues: int = Field(description="Citation flags in the current version")
+    last_decision: DecisionOut | None = Field(
+        default=None, description="The decision on the current version, if there is one (IMP-94)"
+    )
     created_at: datetime
     updated_at: datetime | None = Field(description="When the current version was saved")
 
@@ -36,6 +40,7 @@ class SectionOut(BaseModel):
 
 
 class IssueOut(BaseModel):
+    id: uuid.UUID = Field(description="Acknowledged by this ID when the version is approved")
     section: str
     kind: Literal["unknown_citation", "uncited_statement", "deleted_evidence"]
     detail: str
@@ -80,6 +85,7 @@ class DocumentDetailOut(DocumentOut):
     prompt_version: str | None
     stories_prompt_version: str | None
     change_note: str | None
+    decisions: list[DecisionOut] = Field(description="Decisions on every version, newest first")
     tokens: TokenUsage | None = Field(
         default=None, description="Model tokens of every job that wrote it, by part (IMP-82)"
     )

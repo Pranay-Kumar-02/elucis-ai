@@ -27,8 +27,8 @@ ALLOWED_DETAIL_KEYS = frozenset(
         "enabled",
         "added",
         "removed",
-        "version",  # label.reviewed (IMP-59): the version saved
-        "decision",  # label.reviewed: accepted or corrected
+        "version",  # label.reviewed (IMP-59) and approvals (IMP-94): the version decided on
+        "decision",  # label.reviewed: accepted or corrected; approvals: approved or sent_back
         "tools",  # assistant.answered (IMP-64): how many tool calls the answer made
         "framework",  # scoring.changed (IMP-72): the framework chosen
         "previous_framework",  # scoring.changed: the framework it replaced
