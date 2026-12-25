@@ -139,6 +139,7 @@ export function RegisterPage() {
         </div>
         <Button
           type="submit"
+          variant="accent"
           size="lg"
           className="w-full rounded-full"
           disabled={register.isPending}
@@ -147,7 +148,7 @@ export function RegisterPage() {
         </Button>
         <p className="text-center text-small text-muted-foreground">
           Already have an account?{" "}
-          <Link to="/sign-in" className="font-medium text-primary hover:underline">
+          <Link to="/sign-in" className="font-medium text-accent-text hover:underline">
             Sign in
           </Link>
         </p>

@@ -81,7 +81,7 @@ export function Statement({
         <button
           type="button"
           aria-expanded={open}
-          className="ml-1.5 rounded align-baseline text-caption font-medium text-lagoon underline-offset-4 hover:underline print:hidden"
+          className="ml-1.5 rounded align-baseline text-caption font-medium text-accent-text underline-offset-4 hover:underline print:hidden"
           onClick={() => {
             setOpen(!open);
           }}

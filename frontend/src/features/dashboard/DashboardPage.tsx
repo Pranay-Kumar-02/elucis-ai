@@ -51,12 +51,12 @@ interface Step {
 function StepRow({ step, index }: { step: Step; index: number }) {
   const Icon = step.state === "done" ? CheckCircle2 : Circle;
   return (
-    <li className={cn("flex gap-4 px-6 py-5", step.state === "current" && "bg-lagoon-tint/60")}>
+    <li className={cn("flex gap-4 px-6 py-5", step.state === "current" && "bg-surface-2")}>
       <Icon
         className={cn(
           "mt-0.5 size-5 shrink-0",
           step.state === "done" && "text-success",
-          step.state === "current" && "text-lagoon",
+          step.state === "current" && "text-accent-text",
           step.state === "later" && "text-ink-3/60",
         )}
         aria-label={
@@ -133,7 +133,7 @@ function PrivateByDesign({ ws }: { ws: string | undefined }) {
       </ul>
       <Link
         to="/settings/general"
-        className="mt-5 inline-flex items-center gap-1 text-small font-medium text-lagoon underline-offset-4 hover:underline"
+        className="mt-5 inline-flex items-center gap-1 text-small font-medium text-accent-text underline-offset-4 hover:underline"
       >
         Privacy settings
         <ArrowRight className="size-3.5" aria-hidden />
@@ -167,14 +167,14 @@ function Hero({ data }: { data: InsightsOut }) {
         <p className="text-section font-normal text-ink-2">{detail}</p>
         <Link
           to="/insights"
-          className="inline-flex items-center gap-1.5 text-body font-medium text-lagoon underline-offset-4 hover:underline"
+          className="inline-flex items-center gap-1.5 text-body font-medium text-accent-text underline-offset-4 hover:underline"
         >
           See the evidence
           <ArrowRight className="size-4" aria-hidden />
         </Link>
       </div>
       {quote && (
-        <div className="flex flex-col justify-center border-t bg-quote-paper p-6 sm:p-9 lg:border-t-0 lg:border-l">
+        <div className="flex flex-col justify-center border-t bg-surface-2 p-6 sm:p-9 lg:border-t-0 lg:border-l">
           <EvidenceQuote item={quote} clamp bare />
         </div>
       )}
@@ -218,7 +218,7 @@ function TopPainPoints({ data }: { data: InsightsOut }) {
         actions={
           <Link
             to="/insights"
-            className="text-small font-medium text-lagoon underline-offset-4 hover:underline"
+            className="text-small font-medium text-accent-text underline-offset-4 hover:underline"
           >
             All themes
           </Link>
@@ -319,7 +319,7 @@ function RecentActivity({
             >
               <span className="min-w-0 flex-1">
                 {a.to ? (
-                  <Link to={a.to} className="font-medium text-ink hover:text-lagoon">
+                  <Link to={a.to} className="font-medium text-ink hover:text-accent-text">
                     {a.title}
                   </Link>
                 ) : (
@@ -482,7 +482,7 @@ export function DashboardPage() {
                 <p>{problem.text}</p>
                 <Link
                   to="/settings/system"
-                  className="font-medium text-lagoon underline-offset-4 hover:underline"
+                  className="font-medium text-accent-text underline-offset-4 hover:underline"
                 >
                   View system status
                 </Link>
@@ -500,9 +500,9 @@ export function DashboardPage() {
                     <span className="text-small text-ink-3">
                       {done} of {steps.length} complete
                     </span>
-                    <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-track sm:block">
+                    <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-hover sm:block">
                       <span
-                        className="block h-full rounded-full bg-lagoon transition-[width] duration-500"
+                        className="block h-full rounded-full bg-accent transition-[width] duration-500"
                         style={{ width: `${String((done / steps.length) * 100)}%` }}
                       />
                     </span>

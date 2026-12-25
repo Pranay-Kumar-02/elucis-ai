@@ -190,7 +190,7 @@ function Body({ ws }: { ws: string }) {
                   <li key={q}>
                     <button
                       type="button"
-                      className="rounded-full border border-hairline bg-quote-paper px-3 py-1.5 text-left text-small text-ink hover:border-lagoon hover:text-lagoon"
+                      className="rounded-full border border-hairline bg-surface-2 px-3 py-1.5 text-left text-small text-ink hover:border-accent hover:text-accent-text"
                       onClick={() => void submit(q)}
                     >
                       {q}
@@ -247,7 +247,7 @@ export function AssistantPanel({
         onClick={(e) => {
           if (e.target === ref.current) onClose();
         }}
-        className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[34rem] max-w-full border-l bg-mist p-0 text-card-foreground backdrop:bg-ink/35 open:animate-slide-panel dark:backdrop:bg-black/60"
+        className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[34rem] max-w-full border-l bg-panel p-0 text-card-foreground backdrop:bg-ink/35 open:animate-slide-panel dark:backdrop:bg-black/60"
       >
         <div className="flex h-full flex-col">
           <header className="flex items-center justify-between gap-3 border-b bg-card px-5 py-3">

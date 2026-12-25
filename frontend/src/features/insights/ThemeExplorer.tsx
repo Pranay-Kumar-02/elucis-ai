@@ -35,7 +35,7 @@ export function TrendLabel({ trend, attention = false }: { trend: Trend; attenti
     <span
       className={cn(
         "inline-flex items-center gap-1 text-small whitespace-nowrap",
-        attention && trend === "up" ? "font-medium text-ember" : "text-ink-3",
+        attention && trend === "up" ? "font-medium text-accent-text" : "text-ink-3",
       )}
     >
       <Icon className="size-3.5" aria-hidden />
@@ -90,7 +90,7 @@ export function EvidenceQuote({
         <button
           type="button"
           aria-label={`Open record ${ref}`}
-          className="rounded font-medium text-lagoon underline-offset-4 hover:underline"
+          className="rounded font-medium text-accent-text underline-offset-4 hover:underline"
           onClick={() => {
             openRecord(item.record_id);
           }}
@@ -140,11 +140,11 @@ function RankedRow({
       className={cn(
         "grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-x-2 rounded-xl border px-4 py-3.5 text-left transition-colors duration-150",
         selected
-          ? "border-hairline-strong bg-lagoon-tint"
+          ? "border-hairline-strong bg-hover"
           : "border-hairline bg-transparent hover:border-hairline-strong hover:bg-card",
       )}
     >
-      <span className={cn("text-body font-semibold", selected ? "text-ember" : "text-ink-3")}>
+      <span className={cn("text-body font-semibold", selected ? "text-accent-text" : "text-ink-3")}>
         {rank}
       </span>
       <span className="min-w-0 space-y-2.5">
@@ -152,7 +152,7 @@ function RankedRow({
           <span className="text-body font-semibold text-ink">{theme.name}</span>
           {theme.pain_point && <PainBadge />}
         </span>
-        <ShareBar share={theme.share} max={maxShare} pain={selected} />
+        <ShareBar share={theme.share} max={maxShare} />
       </span>
       <span className="text-right leading-tight">
         <span className="block text-body font-semibold text-ink">{count.toLocaleString()}</span>
@@ -354,11 +354,7 @@ function ThemeDossier({
         >
           {dated ? (
             <>
-              <WeeklyChart
-                weeks={theme.weekly}
-                label={`Weekly records for ${theme.name}`}
-                tone={theme.pain_point ? "pain" : "default"}
-              />
+              <WeeklyChart weeks={theme.weekly} label={`Weekly records for ${theme.name}`} />
               {theme.undated > 0 && (
                 <p className="mt-2 text-small text-ink-3">
                   {theme.undated.toLocaleString()} records have no date.
@@ -376,7 +372,7 @@ function ThemeDossier({
             {FOUND_STEPS.map((step, i) => (
               <li key={step.title} className="space-y-1">
                 <p className="flex items-center gap-2 text-small font-semibold text-ink">
-                  <span className="flex size-5 items-center justify-center rounded-full bg-lagoon-tint text-caption text-lagoon">
+                  <span className="flex size-5 items-center justify-center rounded-full bg-accent-soft text-caption text-accent-text">
                     {i + 1}
                   </span>
                   {step.title}

@@ -41,7 +41,7 @@ export function Stat({
           "font-semibold tracking-[-0.02em]",
           word ? "text-section" : "text-stat",
           tone === "success" && "text-success",
-          tone === "attention" && "text-ember",
+          tone === "attention" && "text-accent-text",
           tone === "destructive" && "text-destructive",
         )}
       >

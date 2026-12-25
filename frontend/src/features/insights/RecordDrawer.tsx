@@ -213,7 +213,7 @@ export function RecordDrawer({
             {recordId && owner && (
               <Link
                 to={`/settings/observability?record=${recordId}`}
-                className="text-small text-lagoon underline-offset-2 hover:underline"
+                className="text-small text-accent-text underline-offset-2 hover:underline"
                 onClick={onClose}
               >
                 Trace this record

@@ -34,7 +34,7 @@ export function KindBadge({ item }: { item: PriorityOut }) {
   return item.kind === "theme" ? (
     <PainBadge />
   ) : (
-    <span className="inline-flex items-center rounded-full bg-lagoon-tint px-2.5 py-0.5 text-caption font-medium whitespace-nowrap text-lagoon">
+    <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-caption font-medium whitespace-nowrap text-accent-text">
       Feature request
     </span>
   );
@@ -221,7 +221,7 @@ export function PriorityDossier({
             Rank {item.rank} · {formula}
           </p>
         </div>
-        <p className="rounded-lg bg-mist px-3 py-2 font-mono text-small text-ink-2">
+        <p className="rounded-lg bg-background px-3 py-2 font-mono text-small text-ink-2">
           {item.formula}
         </p>
         <GeneratePrdButton kind={item.kind} id={item.id} />

@@ -121,7 +121,7 @@ function FilterBar({
       <label className="flex items-center gap-2 text-small text-ink-2">
         <input
           type="checkbox"
-          className="size-4 accent-[var(--color-lagoon)]"
+          className="size-4 accent-accent"
           checked={Boolean(filters.pain_points_only)}
           onChange={(e) => {
             set({ pain_points_only: e.target.checked });
@@ -133,7 +133,7 @@ function FilterBar({
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto font-medium text-lagoon"
+          className="ml-auto font-medium text-accent-text"
           onClick={() => {
             onChange({});
           }}
@@ -155,12 +155,10 @@ function Headline({ data, themes }: { data: InsightsOut; themes: InsightsOut["th
           records
         </p>
       )}
-      <h1 className="text-title font-semibold tracking-[-0.025em] text-balance text-ink sm:text-display">
+      <h1 className="heading-gradient text-title font-semibold tracking-[-0.025em] text-balance sm:text-display">
         {subject ? (
           <>
-            <span className={subject.pain_point ? "text-ember" : "text-lagoon"}>
-              {subject.name}
-            </span>
+            {subject.name}
             {claim}
           </>
         ) : (

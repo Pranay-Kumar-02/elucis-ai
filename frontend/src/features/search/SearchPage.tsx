@@ -28,7 +28,7 @@ function NameRow({ hit, to, kind }: { hit: SearchNameHit; to: string; kind: stri
       <span className="min-w-0 flex-1 basis-56">
         <Link
           to={to}
-          className="font-medium text-ink underline-offset-4 hover:text-lagoon hover:underline"
+          className="font-medium text-ink underline-offset-4 hover:text-accent-text hover:underline"
         >
           {hit.title}
         </Link>
@@ -97,7 +97,7 @@ function RecordRow({
         {hit.theme && (
           <Link
             to={`/themes?theme=${hit.theme.id}`}
-            className="text-lagoon underline-offset-4 hover:underline"
+            className="text-accent-text underline-offset-4 hover:underline"
           >
             {hit.theme.name}
           </Link>

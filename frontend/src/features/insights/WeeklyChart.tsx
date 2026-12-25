@@ -18,23 +18,18 @@ const shortDay = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 /**
- * Weekly volume as columns: one series, so no legend; lagoon, or ember for a pain point (the
- * only colour that carries meaning here); recessive hairline
- * axis; a tooltip per column on a hit target taller than the mark; a text summary for screen
+ * Weekly volume as columns: one series, so no legend; recessive hairline axis; a tooltip per column on a hit target taller than the mark; a text summary for screen
  * readers. Counts come straight from the API (SQL); nothing is estimated here.
  */
 export function WeeklyChart({
   weeks,
   label,
   compact = false,
-  tone = "default",
 }: {
   weeks: WeekOut[];
   label: string;
   compact?: boolean;
-  tone?: "default" | "pain";
 }) {
-  const colour = tone === "pain" ? "text-ember-bar" : "text-lagoon";
   if (weeks.length === 0) {
     return <span className="text-small text-ink-3">No dated feedback</span>;
   }
@@ -48,7 +43,7 @@ export function WeeklyChart({
     const height = 24;
     const width = shown.length * (bar + gap) - gap;
     return (
-      <svg role="img" aria-label={summary} width={width} height={height} className={colour}>
+      <svg role="img" aria-label={summary} width={width} height={height} className="text-accent">
         {shown.map((w, i) => {
           const h = w.n === 0 ? 0 : Math.max(2, (w.n / max) * height);
           return (
@@ -82,7 +77,7 @@ export function WeeklyChart({
   const labelEvery = Math.ceil(weeks.length / 6);
   return (
     <div className="overflow-x-auto">
-      <svg role="img" aria-label={summary} width={width} height={height} className={colour}>
+      <svg role="img" aria-label={summary} width={width} height={height} className="text-accent">
         <g transform={`translate(0 ${String(pad)})`}>
           {ticks.map((t) => {
             const y = plotH - (t / top) * plotH + 0.5;

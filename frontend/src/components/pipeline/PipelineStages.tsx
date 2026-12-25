@@ -51,7 +51,7 @@ function StatusIcon({ status }: { status: StageStatus }) {
       return <CheckCircle2 className={cn(common, "text-success")} aria-hidden />;
     case "running":
       return (
-        <Loader2 className={cn(common, "text-primary motion-safe:animate-spin")} aria-hidden />
+        <Loader2 className={cn(common, "text-accent-text motion-safe:animate-spin")} aria-hidden />
       );
     case "retrying":
       return <AlertTriangle className={cn(common, "text-warning")} aria-hidden />;
@@ -116,7 +116,7 @@ export function PipelineStages({
                   <div className="mt-1.5 space-y-1">
                     <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
                       <div
-                        className="h-full rounded-full bg-primary transition-[width] duration-500"
+                        className="h-full rounded-full bg-accent transition-[width] duration-500"
                         style={{ width: `${String(share * 100)}%` }}
                       />
                     </div>

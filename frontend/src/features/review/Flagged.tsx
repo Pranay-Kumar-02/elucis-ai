@@ -54,7 +54,7 @@ export function FlaggedRecords({ ws }: { ws: string }) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="-mr-2 font-medium text-lagoon"
+                      className="-mr-2 font-medium text-accent-text"
                       onClick={() => {
                         setOpen(item.record_id);
                       }}

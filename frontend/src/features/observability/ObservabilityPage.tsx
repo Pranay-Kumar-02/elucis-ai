@@ -206,7 +206,7 @@ function ErrorsPanel({ errors, period }: { errors: JobErrorOut[]; period: string
                   <TableCell>
                     {e.import_id ? (
                       <Link
-                        className="text-lagoon underline-offset-2 hover:underline"
+                        className="text-accent-text underline-offset-2 hover:underline"
                         to={`/imports/${e.import_id}`}
                       >
                         {jobTypes[e.job_type] ?? e.job_type}

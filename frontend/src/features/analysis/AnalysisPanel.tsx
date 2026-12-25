@@ -58,7 +58,7 @@ function StepProgress({ run }: { run: RunOut }) {
           i === index && counted ? (
             <span key={step} className="relative h-1 flex-1 overflow-hidden rounded-full bg-muted">
               <span
-                className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500"
+                className="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-500"
                 style={{ width: `${String(share * 100)}%` }}
               />
             </span>
@@ -67,8 +67,8 @@ function StepProgress({ run }: { run: RunOut }) {
               key={step}
               className={cn(
                 "h-1 flex-1 rounded-full bg-muted transition-colors duration-300",
-                i < index && "bg-primary",
-                i === index && "animate-pulse bg-primary/60",
+                i < index && "bg-accent",
+                i === index && "animate-pulse bg-accent/60",
               )}
             />
           ),
@@ -182,12 +182,16 @@ export function AnalysisPanel({
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         {!title && (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-lagoon-tint text-lagoon">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text">
             <Sparkles className="size-4" aria-hidden />
           </span>
         )}
         <div className="min-w-0 flex-1 basis-64">
-          {title && <h1 className="mb-1 text-page font-semibold tracking-[-0.02em]">{title}</h1>}
+          {title && (
+            <h1 className="heading-gradient mb-1 text-page font-semibold tracking-[-0.02em]">
+              {title}
+            </h1>
+          )}
           <h2
             id="analysis-heading"
             className={cn("text-body", title ? "text-ink-2" : "font-semibold")}

@@ -218,7 +218,7 @@ function MilestoneCard({
                 </div>
               </>
             ) : (
-              <p className="flex items-start gap-2 rounded-lg bg-mist px-3 py-2 text-small text-ink-2">
+              <p className="flex items-start gap-2 rounded-lg bg-background px-3 py-2 text-small text-ink-2">
                 <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
                 The model&apos;s goal for this group did not pass the evidence checks, so none is
                 shown. The grouping below is computed and still holds; an Editor can write the goal.
@@ -251,7 +251,7 @@ function MilestoneCard({
                   <li key={item.item_id} className="flex flex-wrap items-baseline gap-2">
                     <Link
                       to={`/priorities?item=${item.source_id}`}
-                      className="font-medium text-lagoon underline-offset-4 hover:underline"
+                      className="font-medium text-accent-text underline-offset-4 hover:underline"
                     >
                       {item.title}
                     </Link>
@@ -386,7 +386,7 @@ export function Milestones({
         <>
           <div aria-live="polite" className="space-y-2">
             {data.generating && (
-              <p className="rounded-lg bg-mist px-3 py-2 text-small text-ink-2">
+              <p className="rounded-lg bg-background px-3 py-2 text-small text-ink-2">
                 Suggesting milestones. The local model words one milestone at a time; this page
                 updates when they are ready.
               </p>
@@ -397,7 +397,7 @@ export function Milestones({
               </p>
             )}
             {!data.generating && data.last_run === "succeeded_with_errors" && (
-              <p className="rounded-lg bg-mist px-3 py-2 text-small text-ink-2">
+              <p className="rounded-lg bg-background px-3 py-2 text-small text-ink-2">
                 Some goals did not pass the evidence checks and are not shown; their grouping is.
               </p>
             )}

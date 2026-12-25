@@ -30,10 +30,10 @@ function NavEntry({ item }: { item: NavItem }) {
       end={end ?? false}
       className={({ isActive }) =>
         cn(
-          "relative flex items-center gap-3 rounded-lg px-3 py-2 text-body text-rail-text transition-colors duration-150 hover:bg-rail-raised hover:text-white short:py-1.5",
-          // Active: raised surface plus the pink marker on its left edge.
+          "relative flex items-center gap-3 rounded-lg px-3 py-2 text-body text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink short:py-1.5",
+          // Active: raised surface plus the gold marker on its left edge.
           isActive &&
-            "bg-rail-raised font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-pink",
+            "bg-hover font-medium text-ink before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent",
         )
       }
     >
@@ -47,12 +47,12 @@ function Sidebar({ className }: { className?: string }) {
   return (
     <aside
       className={cn(
-        "flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-rail text-rail-text [--ring:var(--signal)]",
+        "flex w-64 shrink-0 flex-col border-r border-hairline bg-sidebar text-ink-2",
         className,
       )}
     >
       <div className="flex h-16 items-center px-5">
-        <Logo rail />
+        <Logo />
       </div>
       <div className="px-3 pb-1">
         <WorkspaceSwitcher />
@@ -61,7 +61,7 @@ function Sidebar({ className }: { className?: string }) {
         {mainNav.map((group) => (
           <div key={group.label ?? "overview"}>
             {group.label && (
-              <p className="px-3 pb-1.5 text-small text-rail-heading" aria-hidden>
+              <p className="px-3 pb-1.5 text-small text-ink-3" aria-hidden>
                 {group.label}
               </p>
             )}
@@ -133,7 +133,7 @@ export function AppShell() {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-mist px-4 md:px-8 lg:px-10 print:hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background px-4 md:px-8 lg:px-10 print:hidden">
           <Button
             variant="ghost"
             size="icon"

@@ -7,7 +7,7 @@ import { roleLabels } from "@/features/workspaces/roles";
 
 /**
  * Sidebar control for FR-AUTH-10: choose the active workspace among the user's memberships.
- * A raised rail button shows the workspace and the user's role; a native select laid over
+ * A raised button shows the workspace and the user's role; a native select laid over
  * it does the choosing, so keyboard and screen-reader behaviour stay the platform's own.
  */
 export function WorkspaceSwitcher() {
@@ -18,7 +18,7 @@ export function WorkspaceSwitcher() {
     return (
       <Link
         to="/workspaces"
-        className="flex items-center gap-3 rounded-lg border border-dashed border-rail-border px-3 py-2.5 text-small font-medium text-rail-text hover:bg-rail-raised"
+        className="flex items-center gap-3 rounded-lg border border-dashed border-hairline px-3 py-2.5 text-small font-medium text-ink-2 hover:bg-hover"
       >
         <Plus className="size-4" aria-hidden />
         Create a workspace
@@ -28,18 +28,18 @@ export function WorkspaceSwitcher() {
   const letter = active.workspace_name.trim().charAt(0).toUpperCase() || "?";
   return (
     <>
-      <div className="relative rounded-lg border border-rail-border bg-rail-raised transition-colors hover:border-rail-muted/60 has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-ring">
+      <div className="relative rounded-lg border border-hairline bg-hover transition-colors hover:border-hairline-strong has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-ring">
         <div aria-hidden className="flex items-center gap-3 px-3 py-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-signal text-body font-semibold text-rail">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-body font-semibold text-on-accent">
             {letter}
           </span>
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-small font-medium text-white">
+            <span className="block truncate text-small font-medium text-ink">
               {active.workspace_name}
             </span>
-            <span className="text-caption text-rail-muted">{roleLabels[active.role]}</span>
+            <span className="text-caption text-ink-2">{roleLabels[active.role]}</span>
           </span>
-          <ChevronsUpDown className="size-4 shrink-0 text-rail-muted" />
+          <ChevronsUpDown className="size-4 shrink-0 text-ink-2" />
         </div>
         <label htmlFor={id} className="sr-only">
           Active workspace
@@ -61,7 +61,7 @@ export function WorkspaceSwitcher() {
       </div>
       <Link
         to="/workspaces"
-        className="mt-1 inline-block rounded px-3 py-1 text-small text-rail-text hover:text-white"
+        className="mt-1 inline-block rounded px-3 py-1 text-small text-ink-2 hover:text-ink"
       >
         All workspaces
       </Link>

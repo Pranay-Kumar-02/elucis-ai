@@ -27,7 +27,7 @@ export function AssistantDock() {
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="fixed right-5 bottom-5 z-30 flex h-13 items-center gap-2.5 rounded-full bg-pink pr-5 pl-4 text-body font-semibold text-pink-ink shadow-[0_14px_40px_rgb(255_120_172/0.22),0_4px_12px_rgb(0_0_0/0.35)] transition-colors hover:bg-pink-hover md:right-8 md:bottom-8 print:hidden"
+        className="fixed right-5 bottom-5 z-30 flex h-13 items-center gap-2.5 rounded-full bg-accent pr-5 pl-4 text-body font-semibold text-on-accent shadow-[0_14px_40px_var(--accent-glow),0_4px_12px_var(--shadow)] transition-colors hover:bg-accent-hover md:right-8 md:bottom-8 print:hidden"
         onClick={() => {
           setLoaded(true);
           setOpen(true);

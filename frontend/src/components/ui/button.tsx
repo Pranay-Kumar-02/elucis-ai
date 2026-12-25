@@ -10,15 +10,18 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-action font-semibold text-action-foreground hover:bg-action-hover disabled:bg-muted disabled:text-muted-foreground",
+          "bg-ink font-semibold text-background hover:bg-ink/85 disabled:bg-muted disabled:text-muted-foreground",
+        // Gold is kept for signing in and for asking the Assistant.
+        accent:
+          "bg-accent font-semibold text-on-accent hover:bg-accent-hover disabled:bg-muted disabled:text-muted-foreground",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground dark:bg-destructive/25 dark:text-ink dark:hover:bg-destructive/35",
         outline:
           "border border-hairline-strong bg-transparent text-ink hover:border-ink-3 hover:bg-surface-2 disabled:text-muted-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/70 disabled:text-muted-foreground",
-        ghost: "hover:bg-accent hover:text-accent-foreground disabled:text-muted-foreground",
-        link: "text-primary underline-offset-4 hover:underline disabled:text-muted-foreground",
+        ghost: "hover:bg-hover hover:text-ink disabled:text-muted-foreground",
+        link: "text-accent-text underline-offset-4 hover:underline disabled:text-muted-foreground",
       },
       size: {
         default: "h-10 px-4 py-2 has-[>svg]:px-3.5",

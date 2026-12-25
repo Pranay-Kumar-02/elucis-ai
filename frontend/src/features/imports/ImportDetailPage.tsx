@@ -62,7 +62,7 @@ function Progress({ item }: { item: ImportOut }) {
         className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
       >
         <div
-          className="h-full rounded-full bg-primary transition-[width] duration-500"
+          className="h-full rounded-full bg-accent transition-[width] duration-500"
           style={{ width: `${String(percent)}%` }}
         />
       </div>
@@ -232,7 +232,7 @@ function MetricReconciliation({ report }: { report: ImportReport }) {
             {report.date_range.to ? formatDay(report.date_range.to) : "?"}.{" "}
             <Link
               to="/metrics"
-              className="font-medium text-primary underline-offset-4 hover:underline"
+              className="font-medium text-accent-text underline-offset-4 hover:underline"
             >
               Open Metrics
             </Link>

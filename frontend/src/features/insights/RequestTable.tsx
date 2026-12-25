@@ -225,7 +225,7 @@ export function RequestTable({
               <Button
                 variant="ghost"
                 size="sm"
-                className="-ml-2 font-medium text-lagoon"
+                className="-ml-2 font-medium text-accent-text"
                 onClick={() => {
                   setLimit(visible + PAGE);
                 }}
@@ -242,7 +242,7 @@ export function RequestTable({
               <Button
                 variant="ghost"
                 size="sm"
-                className="-ml-2 font-medium text-lagoon"
+                className="-ml-2 font-medium text-accent-text"
                 aria-expanded={all}
                 onClick={() => {
                   setAll((v) => !v);

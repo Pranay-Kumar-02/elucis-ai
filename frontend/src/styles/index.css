@@ -10,123 +10,98 @@
 @custom-variant short (@media (max-height: 940px));
 
 /*
- * "The Evidence Room" design tokens. shadcn/ui variable names are kept and mapped onto the
- * palette; the named tokens below them are the design's own vocabulary. The design is dark
- * first; the light theme keeps the same structure with its own values.
- * Pink is reserved for what matters: the primary action, pain points ("ember"), the
- * highlighted evidence phrase, the active navigation marker, Ask Elucis and citation chips.
- * Teal ("lagoon") is for links and selection, and everything else stays neutral.
+ * "The Evidence Room" design tokens: warm paper by day, near black by night, one brass gold.
+ * Gold marks what matters: sign in, Ask Elucis, send, the active navigation marker, rank
+ * bars, citation chips and focus. `accent` is for fills and lines; small gold text is always
+ * `accent-text`, because `accent` is too pale for text on the light theme. The main button is
+ * plain ink. Success, warning and destructive keep their own colours.
  */
 :root {
   --radius: 0.625rem;
 
-  /* Palette */
-  --mist: #f8f8f9;
-  --surface: #ffffff;
-  --surface-2: #f2f0ea;
-  --field: #ffffff;
-  --ink: #111439;
-  --ink-2: #323232;
-  --ink-3: #5a5c72;
-  --hairline: #e0dfe4;
-  --hairline-strong: #c6c6d4;
-  --lagoon: #1b6378;
-  --lagoon-hover: #134e60;
-  --lagoon-tint: #e4f1f5;
-  --bar: #3f8ea5;
-  /* The primary action: pink with dark text in both themes. */
-  --action: #ff78ac;
-  --action-hover: #ff9cc3;
-  --action-foreground: #111439;
-  /* The navigation rail is dark in both themes. */
-  --rail: #0d1033;
-  --rail-raised: #22275c;
-  --rail-border: #2a2f66;
-  --rail-text: #b9bcdb;
-  --rail-muted: #b9bcdb;
-  --rail-heading: #9599c4;
-  --signal: #a8d5e3;
-  --rail-ok: #4fb98b;
-  --rail-warn: #f2b56b;
-  --rail-alert: #ff8a6b;
-  --pink: #ff78ac;
-  --pink-hover: #ff9cc3;
-  --pink-ink: #111439;
-  --highlight: rgb(255 120 172 / 45%);
-  --quote-paper: #f2f0ea;
-  --quote-ink: #111439;
-  --quote-border: #e0dfe4;
-  --ember: #a81d5a;
-  --ember-bar: #ff78ac;
-  --ember-soft: #ffe6ef;
-  --success: #156b45; /* 4.5:1 on its own 15% tint over mist (WCAG AA, QA) */
+  --background: #f2f0ea;
+  --surface: #fffdf2;
+  --surface-2: #f7f4ec;
+  --sidebar: #ebe7dd;
+  --panel: #faf8f1;
+  --hover: #e4ded2;
+  --hairline: #ddd0c8;
+  --hairline-strong: #cbbdb2;
+  --ink: #000000;
+  --ink-2: #45413c;
+  --ink-3: #69635b;
+  --quote: #1e1c1a;
+  --accent: #8c6a2f;
+  --accent-hover: #6e5222;
+  --accent-text: #6e5222;
+  --on-accent: #fffdf2;
+  --accent-soft: #ede3cc;
+  --accent-glow: rgb(140 106 47 / 28%);
+  --highlight: rgb(201 169 110 / 55%);
+  --bubble: #e8e1d6;
+  --field: #f7f4ec;
+  --glow: rgb(201 169 110 / 38%);
+  --shadow: rgb(60 45 30 / 12%);
+  --heading-from: #000000;
+  --heading-to: #3a3632;
+  --success: #156b45;
   --warning: #8a4b08;
-  --track: #e9e8ee;
-  /* Chart series, fixed order (dataviz validator: light on #ffffff, dark on #181c4a). */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
+  --destructive: #b3261e;
+  /* Chart series, fixed order: gold, clay, olive, copper. Checked for colour blindness and
+     3:1 contrast on the surface of each theme. */
+  --series-1: #a2782d;
+  --series-2: #863b31;
+  --series-3: #859a33;
+  --series-4: #8d5416;
 
   /* shadcn names */
-  --background: var(--mist);
   --foreground: var(--ink);
   --card: var(--surface);
   --card-foreground: var(--ink);
   --popover: var(--surface);
   --popover-foreground: var(--ink);
-  --primary: var(--lagoon);
-  --primary-foreground: #ffffff;
-  --secondary: var(--track);
+  --secondary: var(--hover);
   --secondary-foreground: var(--ink);
-  --muted: var(--track);
+  --muted: var(--hover);
   --muted-foreground: var(--ink-3);
-  --accent: var(--lagoon-tint);
-  --accent-foreground: var(--lagoon-hover);
-  --destructive: #b3261e;
-  --evidence: var(--pink);
-  --evidence-soft: var(--ember-soft);
-  --evidence-foreground: var(--ember);
   --border: var(--hairline);
-  --input: #85869c;
-  --ring: var(--lagoon);
-  --sidebar: var(--rail);
-  --sidebar-foreground: var(--rail-text);
-  --sidebar-border: var(--rail-border);
+  --input: var(--hairline-strong);
+  --ring: var(--accent);
 }
 
 .dark {
-  --mist: #111439;
-  --surface: #181c4a;
-  --surface-2: #1c2152;
-  --field: #111439;
-  --ink: #f8f8f9;
-  --ink-2: #b9bcdb;
-  --ink-3: #9599c4;
-  --hairline: #2a2f66;
-  --hairline-strong: #3a3f7e;
-  --lagoon: #a8d5e3;
-  --lagoon-hover: #c6e6ef;
-  --lagoon-tint: #22275c;
-  --bar: #6fb0c4;
-  --highlight: rgb(255 120 172 / 42%);
-  --quote-paper: #1c2152;
-  --quote-ink: #f2f0ea;
-  --quote-border: #2a2f66;
-  --ember: #ff78ac;
-  --ember-soft: rgb(255 120 172 / 14%);
+  --background: #141414;
+  --surface: #1c1c1c;
+  --surface-2: #232323;
+  --sidebar: #101010;
+  --panel: #181818;
+  --hover: #2a2a2a;
+  --hairline: #2e2e2e;
+  --hairline-strong: #3c3c3c;
+  --ink: #fffdf2;
+  --ink-2: #bdb7af;
+  --ink-3: #a09a91;
+  --quote: #f2f0ea;
+  --accent: #d4b47a;
+  --accent-hover: #e2c894;
+  --accent-text: #e2c894;
+  --on-accent: #141414;
+  --accent-soft: rgb(212 180 122 / 16%);
+  --accent-glow: rgb(212 180 122 / 24%);
+  --highlight: rgb(212 180 122 / 30%);
+  --bubble: #2a2a2a;
+  --field: #121212;
+  --glow: rgb(212 180 122 / 13%);
+  --shadow: rgb(0 0 0 / 60%);
+  --heading-from: #fffdf2;
+  --heading-to: #d9c9a8;
   --success: #4fb98b;
   --warning: #f2b56b;
-  --track: #282d63;
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-
-  --primary-foreground: #111439;
-  --muted-foreground: var(--ink-2);
   --destructive: #ff8a6b;
-  --input: #3a3f7e;
+  --series-1: #93691a;
+  --series-2: #d48274;
+  --series-3: #5d7e38;
+  --series-4: #d4873b;
 }
 
 /*
@@ -176,63 +151,38 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-evidence: var(--evidence);
-  --color-evidence-soft: var(--evidence-soft);
-  --color-evidence-foreground: var(--evidence-foreground);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-field: var(--field);
-  --color-hairline-strong: var(--hairline-strong);
-  --color-bar: var(--bar);
-  --color-action: var(--action);
-  --color-action-hover: var(--action-hover);
-  --color-action-foreground: var(--action-foreground);
-  --color-rail-heading: var(--rail-heading);
-  --color-pink-hover: var(--pink-hover);
-  --color-pink-ink: var(--pink-ink);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-mist: var(--mist);
+  --color-panel: var(--panel);
+  --color-hover: var(--hover);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
-  --color-hairline: var(--hairline);
-  --color-lagoon: var(--lagoon);
-  --color-lagoon-hover: var(--lagoon-hover);
-  --color-lagoon-tint: var(--lagoon-tint);
-  --color-rail: var(--rail);
-  --color-rail-raised: var(--rail-raised);
-  --color-rail-border: var(--rail-border);
-  --color-rail-text: var(--rail-text);
-  --color-rail-muted: var(--rail-muted);
-  --color-signal: var(--signal);
-  --color-rail-ok: var(--rail-ok);
-  --color-rail-warn: var(--rail-warn);
-  --color-rail-alert: var(--rail-alert);
-  --color-pink: var(--pink);
+  --color-quote: var(--quote);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-glow: var(--accent-glow);
   --color-highlight: var(--highlight);
-  --color-quote-paper: var(--quote-paper);
-  --color-quote-ink: var(--quote-ink);
-  --color-quote-border: var(--quote-border);
-  --color-ember: var(--ember);
-  --color-ember-bar: var(--ember-bar);
-  --color-ember-soft: var(--ember-soft);
-  --color-track: var(--track);
+  --color-bubble: var(--bubble);
+  --color-field: var(--field);
+  --color-glow: var(--glow);
+  --color-shadow: var(--shadow);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
   --color-series-3: var(--series-3);
@@ -320,4 +270,18 @@
 }
 @utility animate-slide-panel {
   animation: slide-panel 350ms var(--ease-out-quart);
+}
+
+/* Page headings and the sign-in headline: ink that warms towards the bottom. */
+@utility heading-gradient {
+  background: linear-gradient(var(--heading-from), var(--heading-to)) text;
+  color: transparent;
+  /* Room for descenders, which a tight line height would cut off. */
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+  /* Browsers leave backgrounds out of prints, so paper gets plain ink. */
+  @media print {
+    background: none;
+    color: var(--ink);
+  }
 }

@@ -44,7 +44,7 @@ export function LiveCard({ live, onRetry }: { live: LiveAnswer; onRetry: () => v
   return (
     <article className="space-y-4 rounded-xl border bg-card p-5 sm:p-6" aria-busy="true">
       <p className="flex items-center gap-2 text-small text-ink-2" role="status" aria-live="polite">
-        <Loader2 className="size-4 animate-spin text-lagoon" aria-hidden />
+        <Loader2 className="size-4 animate-spin text-accent-text" aria-hidden />
         {live.status}…
       </p>
       {live.steps.length > 0 && (
@@ -74,7 +74,7 @@ export function Turn({
   const read = readQuestion(question, readAs);
   return (
     <section className="space-y-3">
-      <h2 className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm border border-hairline-strong bg-lagoon-tint px-4 py-2.5 text-body font-normal break-words text-ink">
+      <h2 className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-bubble px-4 py-2.5 text-body font-normal break-words text-ink">
         {question}
       </h2>
       {read && <p className="text-small text-ink-3">Read as: {read}</p>}
@@ -176,7 +176,7 @@ export function Composer({
         <p className="text-caption text-ink-3">
           Answers use only this workspace’s records, each claim cited.
         </p>
-        <Button type="submit" size="sm" disabled={disabled || question.length < 2}>
+        <Button type="submit" variant="accent" size="sm" disabled={disabled || question.length < 2}>
           <SendHorizontal className="size-4" aria-hidden /> Ask
         </Button>
       </div>

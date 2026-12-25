@@ -58,7 +58,7 @@ function typing(target: EventTarget | null): boolean {
 
 function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="ml-1.5 rounded border bg-mist px-1 font-mono text-caption text-ink-3">
+    <kbd className="ml-1.5 rounded border bg-background px-1 font-mono text-caption text-ink-3">
       {children}
     </kbd>
   );
@@ -173,14 +173,14 @@ export function ReviewPage() {
     <>
       {header}
       <div
-        className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-mist"
+        className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-background"
         role="progressbar"
         aria-label="Records reviewed"
         aria-valuemin={0}
         aria-valuemax={first.total}
         aria-valuenow={first.reviewed}
       >
-        <div className="h-full rounded-full bg-lagoon" style={{ width: `${String(share)}%` }} />
+        <div className="h-full rounded-full bg-accent" style={{ width: `${String(share)}%` }} />
       </div>
       <FlaggedRecords ws={active.workspace_id} />
 
@@ -289,8 +289,8 @@ export function ReviewPage() {
                     }}
                     aria-current={item === current ? "true" : undefined}
                     className={cn(
-                      "w-full px-4 py-3 text-left hover:bg-mist/60",
-                      item === current && "bg-lagoon-tint shadow-[inset_2px_0_0_var(--pink)]",
+                      "w-full px-4 py-3 text-left hover:bg-background/60",
+                      item === current && "bg-hover shadow-[inset_2px_0_0_var(--accent)]",
                     )}
                   >
                     <p className="line-clamp-2 text-small">{item.text}</p>
@@ -474,7 +474,7 @@ function ReviewDetail({
         )}
       </div>
       <blockquote
-        className="max-h-80 overflow-auto rounded-lg bg-mist/60 p-4 font-serif text-body whitespace-pre-wrap"
+        className="max-h-80 overflow-auto rounded-lg bg-background/60 p-4 font-serif text-body whitespace-pre-wrap"
         tabIndex={0}
         aria-label="Feedback text"
       >

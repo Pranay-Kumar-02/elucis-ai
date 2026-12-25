@@ -117,14 +117,17 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             {doc.updated_at && <> · saved {formatWhen(doc.updated_at)}</>}
             {!doc.source_in_current_run && (
               <span
-                className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3"
+                className="rounded-full bg-background px-2 py-0.5 text-caption text-ink-3"
                 title="The pain point or request group this PRD was written from is not in the latest analysis. The PRD and its evidence are unchanged."
               >
                 Not in the latest analysis
               </span>
             )}
           </p>
-          <h1 id="prd-heading" className="text-page font-semibold tracking-[-0.02em]">
+          <h1
+            id="prd-heading"
+            className="heading-gradient text-page font-semibold tracking-[-0.02em]"
+          >
             {doc.title}
           </h1>
           <p className="text-small text-ink-3">
@@ -189,7 +192,7 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
             </ul>
           </section>
         ) : (
-          <p className="text-small font-medium text-lagoon" role="status">
+          <p className="text-small font-medium text-accent-text" role="status">
             Every problem and evidence statement
             {doc.stories.length > 0 && " and every user story"} cites a record from the evidence
             below.
@@ -244,7 +247,7 @@ function Reader({ ws, doc }: { ws: string; doc: DocumentDetailOut }) {
                 action={
                   <button
                     type="button"
-                    className="rounded font-medium text-lagoon underline-offset-4 hover:underline"
+                    className="rounded font-medium text-accent-text underline-offset-4 hover:underline"
                     onClick={() => {
                       setOpenRecord(recordId);
                     }}
@@ -301,7 +304,9 @@ export function PrdPage() {
       {back}
       {d.status === "generating" ? (
         <div className="space-y-4 rounded-xl border bg-card p-6" role="status">
-          <h1 className="text-title font-semibold">Writing the PRD for “{d.source_title}”</h1>
+          <h1 className="heading-gradient text-title font-semibold">
+            Writing the PRD for “{d.source_title}”
+          </h1>
           <p className="text-body text-ink-2">
             The local model is drafting it from the evidence. This usually takes under a minute; the
             page updates by itself.

@@ -117,7 +117,7 @@ function analysisSteps(
         ) : (
           <Link
             to="/priorities"
-            className="inline-flex items-center gap-1 font-medium text-lagoon underline-offset-4 hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-accent-text underline-offset-4 hover:underline"
           >
             {ranked === 1 ? "1 priority" : `${ranked.toLocaleString()} priorities`}
             <ArrowRight className="size-3.5" aria-hidden />
@@ -132,7 +132,9 @@ function StepIcon({ status }: { status: StageStatus }) {
   const size = "size-3.5 shrink-0";
   if (status === "done") return <Check className={cn(size, "text-success")} aria-hidden />;
   if (status === "running")
-    return <Loader2 className={cn(size, "text-lagoon motion-safe:animate-spin")} aria-hidden />;
+    return (
+      <Loader2 className={cn(size, "text-accent-text motion-safe:animate-spin")} aria-hidden />
+    );
   if (status === "waiting") return <Circle className={cn(size, "text-ink-3")} aria-hidden />;
   return (
     <AlertTriangle
@@ -180,7 +182,7 @@ export function PipelineStrip({
             key={step.name}
             className={cn(
               "flex animate-rise flex-col gap-1.5 rounded-xl border border-t-2 bg-surface-2 p-4",
-              step.status === "waiting" ? "border-t-hairline-strong" : "border-t-bar",
+              step.status === "waiting" ? "border-t-hairline-strong" : "border-t-accent",
             )}
             style={{ animationDelay: `${String(i * 60)}ms` }}
           >

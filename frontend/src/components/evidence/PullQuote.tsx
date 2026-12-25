@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Customer words typeset as evidence: quote paper and Plex Serif, with the cited
- * phrase underlined in pink. `caption` says where the words come from; `action` is usually the button that opens the record.
+ * phrase marked in gold. `caption` says where the words come from; `action` is usually the button that opens the record.
  */
 export function PullQuote({
   text,
@@ -31,14 +31,14 @@ export function PullQuote({
   return (
     <figure
       className={cn(
-        !bare && "rounded-xl border border-quote-border bg-quote-paper",
+        !bare && "rounded-xl border border-hairline bg-surface-2",
         !bare && (compact ? "p-4" : "p-5 sm:p-6"),
         className,
       )}
     >
       <blockquote
         className={cn(
-          "min-w-0 font-serif break-words text-quote-ink",
+          "min-w-0 font-serif break-words text-quote",
           compact ? "text-voice-sm" : "text-voice",
           clamp && "line-clamp-4",
         )}

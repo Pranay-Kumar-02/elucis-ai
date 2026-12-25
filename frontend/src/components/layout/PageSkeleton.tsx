@@ -14,7 +14,7 @@ export function PageSkeleton() {
   );
 }
 
-/** Shown while a public page's code loads: the rail panel and the form column, empty. */
+/** Shown while a public page's code loads: the promise and the form column, empty. */
 export function AuthSkeleton() {
   return (
     <div
@@ -22,8 +22,8 @@ export function AuthSkeleton() {
       aria-label="Loading the page"
       aria-busy="true"
     >
-      <div className="hidden bg-rail lg:block dark:bg-mist" />
-      <div className="flex justify-center bg-mist px-6 pt-[18vh]">
+      <div className="hidden lg:block" />
+      <div className="flex justify-center bg-background px-6 pt-[18vh]">
         <div className="w-full max-w-sm space-y-4">
           <Skeleton className="h-10 w-56" />
           <Skeleton className="h-[46px] w-full" />
