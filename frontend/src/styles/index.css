@@ -74,42 +74,45 @@
   --ring: var(--accent);
 }
 
-.dark {
-  --background: #141414;
-  --surface: #1c1c1c;
-  --surface-2: #232323;
-  --sidebar: #101010;
-  --panel: #181818;
-  --hover: #2a2a2a;
-  --hairline: #2e2e2e;
-  --hairline-strong: #3c3c3c;
-  --ink: #fffdf2;
-  --ink-2: #bdb7af;
-  --ink-3: #a09a91;
-  --quote: #f2f0ea;
-  --accent: #d4b47a;
-  --accent-hover: #e2c894;
-  --accent-text: #e2c894;
-  --on-accent: #141414;
-  --accent-soft: rgb(212 180 122 / 16%);
-  --accent-glow: rgb(212 180 122 / 24%);
-  --highlight: rgb(212 180 122 / 30%);
-  --bubble: #2a2a2a;
-  --field: #121212;
-  --glow: rgb(212 180 122 / 13%);
-  --shadow: rgb(0 0 0 / 60%);
-  --heading-from: #fffdf2;
-  --heading-to: #d9c9a8;
-  --success: #4fb98b;
-  --warning: #f2b56b;
-  --destructive: #ff8a6b;
-  --series-1: #93691a;
-  --series-2: #d48274;
-  --series-3: #5d7e38;
-  --series-4: #d4873b;
-  --metal-deep: #2a1c08;
-  --metal-gold: #d9a441;
-  --metal-warm: #8c6a2f;
+/* On screen only: paper is white, so prints always use the light values. */
+@media not print {
+  .dark {
+    --background: #141414;
+    --surface: #1c1c1c;
+    --surface-2: #232323;
+    --sidebar: #101010;
+    --panel: #181818;
+    --hover: #2a2a2a;
+    --hairline: #2e2e2e;
+    --hairline-strong: #3c3c3c;
+    --ink: #fffdf2;
+    --ink-2: #bdb7af;
+    --ink-3: #a09a91;
+    --quote: #f2f0ea;
+    --accent: #d4b47a;
+    --accent-hover: #e2c894;
+    --accent-text: #e2c894;
+    --on-accent: #141414;
+    --accent-soft: rgb(212 180 122 / 16%);
+    --accent-glow: rgb(212 180 122 / 24%);
+    --highlight: rgb(212 180 122 / 30%);
+    --bubble: #2a2a2a;
+    --field: #121212;
+    --glow: rgb(212 180 122 / 13%);
+    --shadow: rgb(0 0 0 / 60%);
+    --heading-from: #fffdf2;
+    --heading-to: #d9c9a8;
+    --success: #4fb98b;
+    --warning: #f2b56b;
+    --destructive: #ff8a6b;
+    --series-1: #93691a;
+    --series-2: #d48274;
+    --series-3: #5d7e38;
+    --series-4: #d4873b;
+    --metal-deep: #2a1c08;
+    --metal-gold: #d9a441;
+    --metal-warm: #8c6a2f;
+  }
 }
 
 /*

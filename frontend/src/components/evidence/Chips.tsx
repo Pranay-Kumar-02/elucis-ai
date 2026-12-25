@@ -12,7 +12,7 @@ export function CitationChip({ className, children, ...props }: ComponentProps<"
     <button
       type="button"
       className={cn(
-        "mx-0.5 inline-flex min-w-6 items-center justify-center rounded-md bg-accent px-1.5 align-baseline text-caption font-semibold whitespace-nowrap text-on-accent tabular-nums transition-colors hover:bg-accent-hover",
+        "mx-0.5 inline-flex min-w-6 items-center justify-center rounded-md bg-accent px-1.5 align-baseline text-caption font-semibold whitespace-nowrap text-on-accent tabular-nums transition-colors hover:bg-accent-hover print:text-ink",
         className,
       )}
       {...props}
