@@ -28,7 +28,7 @@ function NameRow({ hit, to, kind }: { hit: SearchNameHit; to: string; kind: stri
       <span className="min-w-0 flex-1 basis-56">
         <Link
           to={to}
-          className="font-medium text-ink underline-offset-4 hover:text-lagoon hover:underline"
+          className="font-medium text-ink underline-offset-4 hover:text-accent-text hover:underline"
         >
           {hit.title}
         </Link>
@@ -90,16 +90,14 @@ function RecordRow({
   const term = terms.find((t) => hit.snippet.toLowerCase().includes(t));
   return (
     <li className="space-y-2 px-6 py-4">
-      <p className="font-serif text-voice-sm text-ink-2 [&_mark]:rounded-sm [&_mark]:bg-evidence-soft [&_mark]:px-0.5 [&_mark]:text-ink">
-        {withHighlight(hit.snippet, term)}
-      </p>
+      <p className="font-serif text-voice-sm text-ink-2">{withHighlight(hit.snippet, term)}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-3">
         <span>{sourceLabel(hit.source_type)}</span>
         <span>{hit.occurred_at ? formatDay(hit.occurred_at) : "No date"}</span>
         {hit.theme && (
           <Link
             to={`/themes?theme=${hit.theme.id}`}
-            className="text-lagoon underline-offset-4 hover:underline"
+            className="text-accent-text underline-offset-4 hover:underline"
           >
             {hit.theme.name}
           </Link>

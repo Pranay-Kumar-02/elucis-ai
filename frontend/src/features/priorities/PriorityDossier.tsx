@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type SubmitEvent } from "react";
 
-import { CitationChip, FactChip, PainBadge } from "@/components/evidence/Chips";
+import { EvidenceChip, FactChip, PainBadge } from "@/components/evidence/Chips";
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { GeneratePrdButton } from "@/features/documents/GeneratePrdButton";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ export function KindBadge({ item }: { item: PriorityOut }) {
   return item.kind === "theme" ? (
     <PainBadge />
   ) : (
-    <span className="inline-flex items-center rounded-full bg-lagoon-tint px-2.5 py-0.5 text-caption font-medium whitespace-nowrap text-lagoon">
+    <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-caption font-medium whitespace-nowrap text-accent-text">
       Feature request
     </span>
   );
@@ -221,7 +221,7 @@ export function PriorityDossier({
             Rank {item.rank} · {formula}
           </p>
         </div>
-        <p className="rounded-lg bg-mist px-3 py-2 font-mono text-small text-ink-2">
+        <p className="rounded-lg bg-background px-3 py-2 font-mono text-small text-ink-2">
           {item.formula}
         </p>
         <GeneratePrdButton kind={item.kind} id={item.id} />
@@ -235,14 +235,14 @@ export function PriorityDossier({
                 {sourceLabel(source)} {n.toLocaleString()}
               </FactChip>
             ))}
-            <CitationChip
+            <EvidenceChip
               onClick={() => {
                 evidenceRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
                 evidenceRef.current?.focus();
               }}
             >
               See the evidence
-            </CitationChip>
+            </EvidenceChip>
           </div>
         </InputCard>
         <InputCard

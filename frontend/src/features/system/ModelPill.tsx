@@ -1,5 +1,3 @@
-import { Cpu } from "lucide-react";
-
 import { useModelRuntimeHealth } from "@/features/system/queries";
 
 /**
@@ -14,12 +12,10 @@ export function ModelPill() {
   return (
     <span
       title="Analysis runs on a local model; feedback does not leave this machine."
-      className="hidden items-center gap-1.5 rounded-full border border-hairline bg-card px-3 py-1 text-small text-ink-2 sm:inline-flex"
+      className="hidden shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-small text-ink-2 xl:inline-flex"
     >
-      <Cpu className="size-3.5 text-lagoon" aria-hidden />
-      <span className="font-medium text-ink">{model}</span>
-      <span aria-hidden>·</span>
-      runs locally
+      <span className="size-1.5 rounded-full bg-success" aria-hidden />
+      {model} on this machine
     </span>
   );
 }

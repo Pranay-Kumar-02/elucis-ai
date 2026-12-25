@@ -5,13 +5,13 @@ import { serviceSummary, type Tone } from "@/features/system/status";
 import { cn } from "@/lib/utils";
 
 const dot: Record<Tone, string> = {
-  success: "bg-rail-ok",
-  warning: "bg-rail-warn",
-  destructive: "bg-rail-alert",
-  secondary: "bg-rail-muted",
+  success: "bg-success",
+  warning: "bg-warning",
+  destructive: "bg-destructive",
+  secondary: "bg-ink-3",
 };
 
-/** Live service summary on the rail (polls GET /api/v1/health); opens System status. */
+/** Live service summary in the sidebar (polls GET /api/v1/health); opens System status. */
 export function StatusIndicator({ className }: { className?: string }) {
   const { data, isError } = useHealth();
   const state = serviceSummary(data, isError);
@@ -20,7 +20,7 @@ export function StatusIndicator({ className }: { className?: string }) {
       to="/settings/system"
       aria-live="polite"
       className={cn(
-        "flex items-center gap-2.5 rounded-md px-3 py-2 text-small text-rail-muted transition-colors hover:bg-rail-raised hover:text-rail-text",
+        "flex items-center gap-2.5 rounded-md px-3 py-2 text-small text-ink-2 transition-colors hover:bg-hover hover:text-ink-2",
         className,
       )}
     >

@@ -205,7 +205,10 @@ function Reader({ ws, report }: { ws: string; report: ReportDetailOut }) {
       />
       <article className="space-y-8" aria-labelledby="report-heading">
         <header className="space-y-3">
-          <h1 id="report-heading" className="text-page font-semibold tracking-[-0.02em]">
+          <h1
+            id="report-heading"
+            className="heading-gradient text-page font-semibold tracking-[-0.02em]"
+          >
             {report.title}
           </h1>
           <p className="text-small text-ink-3">
@@ -248,11 +251,11 @@ function Reader({ ws, report }: { ws: string; report: ReportDetailOut }) {
         {report.issues_list.length > 0 ? (
           <section
             aria-labelledby="flags-heading"
-            className="rounded-xl border border-ember/30 bg-ember-soft/50 p-4"
+            className="rounded-xl border border-warning/30 bg-warning/5 p-4"
           >
             <h2
               id="flags-heading"
-              className="flex items-center gap-2 text-body font-semibold text-ember"
+              className="flex items-center gap-2 text-body font-semibold text-warning"
             >
               <AlertTriangle className="size-4" aria-hidden />
               {report.issues_list.length} citation flag
@@ -267,7 +270,7 @@ function Reader({ ws, report }: { ws: string; report: ReportDetailOut }) {
             </ul>
           </section>
         ) : (
-          <p className="text-small font-medium text-lagoon" role="status">
+          <p className="text-small font-medium text-accent-text" role="status">
             Every statement except the open questions cites a record from the evidence below.
           </p>
         )}
@@ -311,7 +314,7 @@ function Reader({ ws, report }: { ws: string; report: ReportDetailOut }) {
                 action={
                   <button
                     type="button"
-                    className="rounded font-medium text-lagoon underline-offset-4 hover:underline print:hidden"
+                    className="rounded font-medium text-accent-text underline-offset-4 hover:underline print:hidden"
                     onClick={() => {
                       setOpenRecord(recordId);
                     }}
@@ -368,7 +371,9 @@ export function ReportPage() {
       {back}
       {r.status === "generating" ? (
         <div className="space-y-4 rounded-xl border bg-card p-6" role="status">
-          <h1 className="text-title font-semibold">Writing the executive summary</h1>
+          <h1 className="heading-gradient text-title font-semibold">
+            Writing the executive summary
+          </h1>
           <p className="text-body text-ink-2">
             The figures are read from the database, then the local model writes the narrative and
             each statement is checked against its evidence. This usually takes under a minute; the

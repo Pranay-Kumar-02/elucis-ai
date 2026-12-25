@@ -2,7 +2,7 @@ import { CalendarOff, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import {
-  CitationChip,
+  EvidenceChip,
   FactChip,
   MissingDataChip,
   PainBadge,
@@ -35,7 +35,7 @@ export function TrendLabel({ trend, attention = false }: { trend: Trend; attenti
     <span
       className={cn(
         "inline-flex items-center gap-1 text-small whitespace-nowrap",
-        attention && trend === "up" ? "font-medium text-ember" : "text-ink-3",
+        attention && trend === "up" ? "font-medium text-accent-text" : "text-ink-3",
       )}
     >
       <Icon className="size-3.5" aria-hidden />
@@ -58,10 +58,12 @@ export function EvidenceQuote({
   item,
   compact = false,
   clamp = false,
+  bare = false,
 }: {
   item: EvidenceOut;
   compact?: boolean;
   clamp?: boolean;
+  bare?: boolean;
 }) {
   const openRecord = useOpenRecord();
   const ref = `E-${item.record_id.slice(0, 6)}`;
@@ -69,6 +71,7 @@ export function EvidenceQuote({
     <PullQuote
       compact={compact}
       clamp={clamp}
+      bare={bare}
       text={item.text}
       highlight={item.phrase ?? null}
       caption={
@@ -77,7 +80,7 @@ export function EvidenceQuote({
           {item.occurred_at && <> · {formatDay(item.occurred_at)}</>}
           {item.rating !== null && <> · {item.rating} of 5 stars</>} · personal data masked
           {item.cited && (
-            <span className="ml-2 font-medium whitespace-nowrap text-ink-2">
+            <span className="ml-2 font-medium whitespace-nowrap text-ink">
               Cited in the theme name
             </span>
           )}
@@ -87,7 +90,7 @@ export function EvidenceQuote({
         <button
           type="button"
           aria-label={`Open record ${ref}`}
-          className="rounded font-medium text-lagoon underline-offset-4 hover:underline"
+          className="rounded font-medium text-accent-text underline-offset-4 hover:underline"
           onClick={() => {
             openRecord(item.record_id);
           }}
@@ -135,16 +138,13 @@ function RankedRow({
       onClick={onSelect}
       onKeyDown={onKeyDown}
       className={cn(
-        "grid w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-3 py-3.5 text-left transition-colors duration-150",
-        selected ? "bg-lagoon-tint" : "hover:bg-mist",
+        "grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-x-2 rounded-xl border px-4 py-3.5 text-left transition-colors duration-150",
+        selected
+          ? "border-hairline-strong bg-hover"
+          : "border-hairline bg-transparent hover:border-hairline-strong hover:bg-card",
       )}
     >
-      <span
-        className={cn(
-          "text-title leading-none font-semibold tracking-[-0.02em]",
-          selected ? "text-lagoon" : "text-ink-3",
-        )}
-      >
+      <span className={cn("text-body font-semibold", selected ? "text-accent-text" : "text-ink-3")}>
         {rank}
       </span>
       <span className="min-w-0 space-y-2.5">
@@ -152,11 +152,11 @@ function RankedRow({
           <span className="text-body font-semibold text-ink">{theme.name}</span>
           {theme.pain_point && <PainBadge />}
         </span>
-        <ShareBar share={theme.share} max={maxShare} pain={theme.pain_point} />
+        <ShareBar share={theme.share} max={maxShare} />
       </span>
       <span className="text-right leading-tight">
         <span className="block text-body font-semibold text-ink">{count.toLocaleString()}</span>
-        <span className="text-small text-ink-3">{percent(theme.share)}</span>
+        <span className="text-small text-ink-2">{percent(theme.share)}</span>
       </span>
     </button>
   );
@@ -182,6 +182,19 @@ function Card({
   );
 }
 
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="space-y-1 rounded-xl bg-surface-2 p-4">
+      <dt className="text-small text-ink-2">{label}</dt>
+      <dd className="text-title font-semibold tracking-[-0.02em]">{value}</dd>
+    </div>
+  );
+}
+
+/** 1 for the theme with the most records; equal counts share a place. */
+const placeByRecords = (list: ThemeOut[], theme: ThemeOut) =>
+  1 + list.filter((t) => t.record_count > theme.record_count).length;
+
 const FOUND_STEPS = [
   {
     title: "Grouped by meaning",
@@ -201,6 +214,8 @@ function ThemeDossier({
   theme,
   rank,
   total,
+  painRank,
+  recordRank,
   identities,
   ws,
   filters,
@@ -211,6 +226,10 @@ function ThemeDossier({
   theme: ThemeOut;
   rank: number;
   total: number;
+  /** Its place among the pain points of the list, when it is one. */
+  painRank: { rank: number; of: number } | null;
+  /** Its place by records in the list, however the list is sorted. */
+  recordRank: number;
   identities: boolean;
   ws: string;
   filters: InsightsFilters;
@@ -231,7 +250,7 @@ function ThemeDossier({
       role="tabpanel"
       id={id}
       aria-labelledby={labelledBy}
-      className="space-y-6 rounded-xl border bg-card p-6 md:p-8"
+      className="space-y-6 rounded-2xl border bg-card p-5 md:p-8"
     >
       <header className="space-y-3">
         <p className="flex flex-wrap items-center gap-2 text-small text-ink-3">
@@ -241,13 +260,15 @@ function ThemeDossier({
           {theme.pain_point && <PainBadge />}
           {theme.vocal_flag && <FactChip>Mostly one customer</FactChip>}
         </p>
-        <h2 className="text-title font-semibold tracking-[-0.015em] text-ink">{theme.name}</h2>
+        <h2 className="text-title leading-[1.15] font-semibold tracking-[-0.025em] text-balance text-ink sm:text-[2rem]">
+          {theme.name}
+        </h2>
         {theme.description && (
           <p className="max-w-prose text-body text-ink-2">{theme.description}</p>
         )}
         {theme.pain_point && <GeneratePrdButton kind="theme" id={theme.id} />}
         <div className="flex flex-wrap gap-2 pt-1">
-          <CitationChip
+          <EvidenceChip
             aria-expanded={open}
             aria-controls={evidenceId}
             onClick={() => {
@@ -255,8 +276,7 @@ function ThemeDossier({
             }}
           >
             {theme.record_count.toLocaleString()} record{theme.record_count === 1 ? "" : "s"}
-          </CitationChip>
-          <FactChip>{percent(theme.share)} of feedback</FactChip>
+          </EvidenceChip>
           {identities ? (
             <FactChip>
               {theme.known_customers.toLocaleString()} customer
@@ -277,6 +297,23 @@ function ThemeDossier({
           {!dated && <MissingDataChip>Dates not in this source</MissingDataChip>}
         </div>
       </header>
+
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
+        <Metric label="Records" value={theme.record_count.toLocaleString()} />
+        <Metric label="Share of feedback" value={percent(theme.share)} />
+        {painRank ? (
+          <Metric
+            label={
+              painRank.of === 1
+                ? "The only pain point"
+                : `Rank among ${String(painRank.of)} pain points`
+            }
+            value={`#${String(painRank.rank)}`}
+          />
+        ) : (
+          <Metric label={`Rank among ${String(total)} themes`} value={`#${String(recordRank)}`} />
+        )}
+      </dl>
 
       {quotes.length > 0 ? (
         <div className="space-y-3">
@@ -317,11 +354,7 @@ function ThemeDossier({
         >
           {dated ? (
             <>
-              <WeeklyChart
-                weeks={theme.weekly}
-                label={`Weekly records for ${theme.name}`}
-                tone={theme.pain_point ? "pain" : "default"}
-              />
+              <WeeklyChart weeks={theme.weekly} label={`Weekly records for ${theme.name}`} />
               {theme.undated > 0 && (
                 <p className="mt-2 text-small text-ink-3">
                   {theme.undated.toLocaleString()} records have no date.
@@ -339,7 +372,7 @@ function ThemeDossier({
             {FOUND_STEPS.map((step, i) => (
               <li key={step.title} className="space-y-1">
                 <p className="flex items-center gap-2 text-small font-semibold text-ink">
-                  <span className="flex size-5 items-center justify-center rounded-full bg-lagoon-tint text-caption text-lagoon">
+                  <span className="flex size-5 items-center justify-center rounded-full bg-accent-soft text-caption text-accent-text">
                     {i + 1}
                   </span>
                   {step.title}
@@ -392,6 +425,7 @@ export function ThemeExplorer({
     themes.findIndex((t) => t.id === (chosen ?? defaultId)),
   );
   const selected = themes[index];
+  const pains = themes.filter((t) => t.pain_point);
   const maxShare = Math.max(0, ...themes.map((t) => t.share));
   const panelId = `${base}-dossier`;
   const tabId = (i: number) => `${base}-tab-${String(i)}`;
@@ -424,8 +458,8 @@ export function ThemeExplorer({
         {aside && <p className="text-small text-ink-3">{aside}</p>}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="rounded-xl border bg-card p-2 lg:sticky lg:top-20">
-          <div className="flex justify-between px-3 pt-2 pb-1 text-small text-ink-3">
+        <div className="lg:sticky lg:top-20">
+          <div className="flex justify-between px-1 pb-2 text-small text-ink-3">
             <span>Ranked by {rankedBy ?? (identities ? "customers" : "records")}</span>
             <span>{identities ? "Customers" : "Records"}</span>
           </div>
@@ -433,7 +467,7 @@ export function ThemeExplorer({
             role="tablist"
             aria-orientation="vertical"
             aria-label={heading}
-            className="space-y-0.5"
+            className="space-y-2"
           >
             {themes.map((t, i) => (
               <RankedRow
@@ -464,6 +498,12 @@ export function ThemeExplorer({
             theme={selected}
             rank={index + 1}
             total={themes.length}
+            recordRank={placeByRecords(themes, selected)}
+            painRank={
+              selected.pain_point
+                ? { rank: placeByRecords(pains, selected), of: pains.length }
+                : null
+            }
             identities={identities}
             ws={ws}
             filters={filters}

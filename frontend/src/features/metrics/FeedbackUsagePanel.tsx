@@ -45,7 +45,7 @@ export function FeedbackUsagePanel({ ws }: { ws: string }) {
         {conflicts.data && !conflicts.data.behaviour_data && (
           <p className="text-small text-ink-3">
             {conflicts.data.message}{" "}
-            <Link to="/imports" className="text-lagoon underline underline-offset-2">
+            <Link to="/imports" className="text-accent-text underline underline-offset-2">
               Import metrics
             </Link>
           </p>
@@ -53,7 +53,7 @@ export function FeedbackUsagePanel({ ws }: { ws: string }) {
         {conflicts.data?.behaviour_data && linked.length === 0 && (
           <p className="text-small text-ink-3">
             {conflicts.data.message} Link a metric from an item on{" "}
-            <Link to="/priorities" className="text-lagoon underline underline-offset-2">
+            <Link to="/priorities" className="text-accent-text underline underline-offset-2">
               Priorities
             </Link>
             .
@@ -63,7 +63,10 @@ export function FeedbackUsagePanel({ ws }: { ws: string }) {
           linked.map((item) => (
             <div key={item.id} className="space-y-2">
               <p className="text-small font-medium">
-                <Link to={`/priorities?item=${item.id}`} className="text-lagoon hover:underline">
+                <Link
+                  to={`/priorities?item=${item.id}`}
+                  className="text-accent-text hover:underline"
+                >
                   {item.title}
                 </Link>{" "}
                 <span className="font-normal text-ink-3">

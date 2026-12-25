@@ -1,22 +1,21 @@
-import { Fingerprint, Laptop, Link2 } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { product } from "@/config/product";
-import { ProductPreview } from "@/features/auth/ProductPreview";
+import { SculptureScene } from "@/features/auth/SculptureScene";
 
-/** What the product does, stated plainly: no figures, logos or testimonials we cannot back. */
-const proofPoints = [
-  { icon: Fingerprint, text: "Personal data masked first" },
-  { icon: Laptop, text: "Runs on your own machine" },
-  { icon: Link2, text: "Every figure traceable" },
+/** What the product promises, in the order people ask about it. */
+const POINTS = [
+  "Runs on your own machine",
+  "Personal details masked before any AI step",
+  "Every number traced to real customer words",
 ] as const;
 
 /**
- * Public pages (sign-in, registration): "the product, working" on a rail panel (an
- * illustrative preview, labelled as such), the form on mist. On small screens the panel
- * stacks above the form.
+ * Public pages (sign-in, registration): the promise on the left, the sculpture in the middle
+ * and the form on a glass card on the right. On small screens they stack, with the form ahead
+ * of the three points so it stays within reach.
  */
 export function AuthLayout({
   heading,
@@ -34,47 +33,49 @@ export function AuthLayout({
   }, [documentTitle]);
 
   return (
-    <div className="grid min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <aside className="flex flex-col gap-9 bg-rail px-6 py-8 text-rail-text sm:px-10 lg:px-[60px] lg:py-[60px] lg:short:gap-5 lg:short:py-9">
-        <Logo rail short />
-        <div className="space-y-5 lg:short:space-y-3">
-          <h2 className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-hero lg:short:text-[2.75rem]">
-            Thousands of voices.
-            <br />
-            One clear answer.
+    <div className="relative flex min-h-svh flex-col overflow-x-clip bg-background bg-[radial-gradient(640px_560px_at_50%_50%,var(--glow),transparent_70%)]">
+      <header className="flex items-center justify-between px-5 pt-5 sm:px-10 lg:px-16 lg:pt-9 lg:short:pt-6">
+        <Logo short />
+        <ThemeToggle />
+      </header>
+      <div className="mx-auto grid w-full max-w-[1680px] flex-1 content-start gap-x-10 gap-y-6 px-5 pt-6 pb-12 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:content-center lg:px-16 lg:pt-2 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(0,23.75rem)] xl:grid-rows-[auto_auto] xl:gap-x-6">
+        <section
+          aria-labelledby="promise"
+          className="space-y-4 max-lg:text-center lg:space-y-5 xl:self-end"
+        >
+          <h2
+            id="promise"
+            className="heading-gradient text-[2.125rem] leading-[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-hero 2xl:text-[3.875rem]"
+          >
+            Thousands of voices. One clear answer.
           </h2>
-          <p className="max-w-[520px] text-section text-[#b6d3d8] lg:short:text-body">
+          <p className="text-body text-ink-2 max-lg:mx-auto max-lg:max-w-lg lg:max-w-[30rem] lg:text-[1.125rem] lg:leading-[1.6]">
             {product.shortName} reads every review, ticket and call note, ranks what customers raise
-            most, and shows you the exact words behind each number.
+            most, and shows the exact words behind each number.
           </p>
-        </div>
-        <ProductPreview />
-        <ul className="mt-auto flex flex-wrap gap-x-7 gap-y-3 text-body lg:short:gap-x-5 lg:short:text-small">
-          {proofPoints.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-center gap-2">
-              <Icon className="size-4 shrink-0 text-signal" aria-hidden />
-              {text}
-            </li>
-          ))}
-        </ul>
-      </aside>
-      <div className="flex flex-col bg-mist">
-        <header className="flex h-16 items-center justify-end px-6">
-          <ThemeToggle />
-        </header>
-        <main className="flex flex-1 items-start justify-center px-6 pt-4 pb-16 lg:pt-[8vh]">
-          <div className="w-full max-w-sm">
-            <h1 className="text-page font-semibold tracking-[-0.02em]">{heading}</h1>
-            <p className="mt-2 text-body text-ink-2">{description}</p>
+        </section>
+        <SculptureScene className="pointer-events-none mx-auto w-full max-w-[13rem] max-lg:-my-7 sm:max-w-[18rem] lg:-my-10 lg:max-w-[21rem] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:-mx-10 xl:my-0 xl:w-[calc(100%+5rem)] xl:max-w-[46rem] xl:self-center" />
+        <main className="relative mx-auto w-full max-w-md self-center lg:col-start-2 lg:row-span-3 lg:row-start-1 xl:col-start-3 xl:row-span-2">
+          <div className="animate-rise rounded-[1.25rem] border border-ink/12 bg-surface/70 p-6 shadow-[0_30px_80px_var(--shadow)] backdrop-blur-xl sm:p-9">
+            <h1 className="text-title font-semibold tracking-[-0.02em]">{heading}</h1>
+            <p className="mt-1.5 text-body text-ink-2">{description}</p>
             {/* Auth fields are 46 px tall: the one form on the page gets room to breathe. */}
-            <div className="mt-8 [&_[data-slot=input]]:h-[46px]">{children}</div>
-            <p className="mt-10 text-caption text-ink-3">
-              The preview <span className="hidden lg:inline">on the left</span>
-              <span className="lg:hidden">above</span> is an illustrative example, not real customer
-              data.
-            </p>
+            <div className="mt-6 [&_[data-slot=input]]:h-[46px]">{children}</div>
           </div>
         </main>
+        <section
+          aria-label="What you can rely on"
+          className="max-lg:mx-auto lg:col-start-1 xl:row-start-2 xl:self-start"
+        >
+          <ul className="space-y-3 text-body">
+            {POINTS.map((point) => (
+              <li key={point} className="flex items-center gap-2.5">
+                <span aria-hidden className="size-2 shrink-0 rounded-full bg-accent" />
+                {point}
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </div>
   );

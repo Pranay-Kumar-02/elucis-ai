@@ -111,7 +111,7 @@ export function SourceInputPanel({
                   "rounded-md px-3 py-1.5 text-small font-medium transition-colors duration-150",
                   mode === value
                     ? "bg-card text-foreground ring-1 ring-hairline"
-                    : "text-muted-foreground hover:text-foreground",
+                    : "text-ink-2 hover:text-ink",
                 )}
               >
                 {value === "file" ? "Upload a file" : "Paste text"}
@@ -133,14 +133,14 @@ export function SourceInputPanel({
               }}
               onDrop={onDrop}
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-input bg-mist/60 px-6 py-10 text-center transition-colors duration-150 has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-offset-2 has-[+input:focus-visible]:outline-ring",
+                "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-input bg-background/60 px-6 py-10 text-center transition-colors duration-150 has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-offset-2 has-[+input:focus-visible]:outline-ring",
                 dragging
-                  ? "border-primary bg-accent"
-                  : "hover:border-primary/60 hover:bg-accent/40",
+                  ? "border-accent bg-surface-2"
+                  : "hover:border-accent/60 hover:bg-hover/40",
                 busy && "pointer-events-none opacity-70",
               )}
             >
-              <span className="flex size-11 items-center justify-center rounded-full bg-accent text-accent-foreground">
+              <span className="flex size-11 items-center justify-center rounded-full bg-hover text-ink">
                 <FileUp className="size-5" aria-hidden />
               </span>
               <span className="text-heading font-medium">

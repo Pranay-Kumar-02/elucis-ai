@@ -528,25 +528,21 @@ describe("insights page (UI-11, UI-06)", () => {
     await renderSignedIn("/");
     expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
     expect(
-      await screen.findByRole("heading", {
-        name: "Checkout freezes during payment is the loudest pain point in your feedback.",
-      }),
+      await screen.findByRole("heading", { name: "Checkout freezes during payment" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Loudest pain point")).toBeInTheDocument();
     const pipeline = screen.getByRole("region", { name: "From raw feedback to decisions" });
-    // Each step has its own figure: rows received, records kept, what the analysis found.
-    expect(within(pipeline).getByText("45")).toBeInTheDocument();
-    expect(within(pipeline).getByText("rows received from 1 import")).toBeInTheDocument();
-    expect(within(pipeline).getByText("42")).toBeInTheDocument();
-    expect(within(pipeline).getByText("3 set aside · 5 masked")).toBeInTheDocument();
-    expect(within(pipeline).getByText("2 themes")).toBeInTheDocument();
-    expect(within(pipeline).getByText("1 pain point · 1 request group")).toBeInTheDocument();
-    expect(within(pipeline).queryByText("40")).toBeNull(); // records analysed is not repeated
-    // Decide: the ranked priorities (1 pain point + 1 request group), linked to Priorities.
-    expect(within(pipeline).getByText("2 priorities")).toBeInTheDocument();
-    expect(
-      within(pipeline).getByRole("link", { name: "Ranked and scored, with PRDs and a roadmap" }),
-    ).toHaveAttribute("href", "/priorities");
-    expect(within(pipeline).queryByText("Coming next")).toBeNull();
+    // Eight steps, each with its own real figure.
+    expect(within(pipeline).getAllByRole("listitem")).toHaveLength(8);
+    expect(within(pipeline).getByText("45 rows read")).toBeInTheDocument();
+    expect(within(pipeline).getByText("42 kept, 3 set aside")).toBeInTheDocument();
+    expect(within(pipeline).getByText("5 personal details masked")).toBeInTheDocument();
+    expect(within(pipeline).getByText("2 themes, 1 request group")).toBeInTheDocument();
+    // Done: the ranked priorities (1 pain point + 1 request group), linked to Priorities.
+    expect(within(pipeline).getByRole("link", { name: "2 priorities" })).toHaveAttribute(
+      "href",
+      "/priorities",
+    );
     const pains = screen.getByRole("region", { name: "Top pain points" });
     expect(within(pains).getByText(/Checkout spins forever/)).toBeInTheDocument();
     expect(within(pains).getByText(/This is the only pain point/)).toBeInTheDocument();

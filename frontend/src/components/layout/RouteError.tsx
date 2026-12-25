@@ -7,7 +7,7 @@ export function RouteError() {
   const detail = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : null;
   return (
     <div role="alert" className="mx-auto max-w-md px-4 py-20 text-center">
-      <h1 className="text-title font-semibold tracking-[-0.015em]">
+      <h1 className="heading-gradient text-title font-semibold tracking-[-0.015em]">
         This page couldn't be displayed
       </h1>
       <p className="mt-2 text-ink-2">

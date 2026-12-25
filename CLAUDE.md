@@ -18,7 +18,7 @@ Follow the SRS and design. Do not silently change a design decision or the stack
 - Real loading, empty and error states. No mock data presented as real, no fake success, no fabricated AI output.
 - Report feature status as: implemented and verified / partial / designed only / blocked. "Complete" means frontend + backend + database + validation + error handling + tests, all run.
 - Never claim something works without running it. Never claim PostgreSQL or Ollama is configured without checking.
-- The global Three.js, GSAP, Lenis and Poly Haven rule does not apply to this project (owner, 24 Dec 2026): the UI keeps its own Evidence Room design and stack.
+- 3D (owner, 25 Dec 2026; replaces the note of 24 Dec): the sign-in hero intentionally uses Three.js through React Three Fiber and drei (`features/auth/sculpture/`, IMP-92 and IMP-93), loaded on the sign-in and registration pages only, with a rendered light and dark still for phones, reduced motion and no WebGL. The rest of the global web-stack rule (GSAP, Lenis, Poly Haven) does not apply: the app keeps its own Evidence Room design and CSS motion, and no other page loads 3D.
 - No overengineering. No Redis, Celery or other brokers, and no LangChain, LangGraph, CrewAI or agent frameworks, without explicit approval.
 
 ## Safety rules
@@ -85,7 +85,7 @@ feature ──PR──▶ develop ──release PR──▶ staging ──releas
 
 ## Stack
 
-Backend: Python 3.12 (uv-managed), FastAPI 0.162.2, Pydantic 2.14, SQLAlchemy 2.1 (sync) + psycopg 3, Alembic, cryptography (Fernet, IMP-29), Presidio + spaCy en_core_web_sm (PII, IMP-31), scikit-learn (PCA, HDBSCAN, agglomerative), PostgreSQL 18.7 + pgvector 0.8.7 (in WSL2 Ubuntu, IMP-01), PostgreSQL job queue for the worker. Frontend: React 19, TypeScript 6.0.3, Vite 8, Tailwind 4, shadcn-style components, TanStack Query, React Router 8, pnpm 12.16.1, Node 22.22 or newer. AI: Ollama, `qwen3:4b` (generation, kept after the benchmark), `qwen3-embedding:0.6b` (embeddings, `vector(1024)`); optional Gemini backup over plain HTTP (IMP-38).
+Backend: Python 3.12 (uv-managed), FastAPI 0.162.2, Pydantic 2.14, SQLAlchemy 2.1 (sync) + psycopg 3, Alembic, cryptography (Fernet, IMP-29), Presidio + spaCy en_core_web_sm (PII, IMP-31), scikit-learn (PCA, HDBSCAN, agglomerative), PostgreSQL 18.7 + pgvector 0.8.7 (in WSL2 Ubuntu, IMP-01), PostgreSQL job queue for the worker. Frontend: React 19, TypeScript 6.0.3, Vite 8, Tailwind 4, shadcn-style components, TanStack Query, React Router 8, three + @react-three/fiber + @react-three/drei (sign-in hero only), pnpm 12.16.1, Node 22.22 or newer. AI: Ollama, `qwen3:4b` (generation, kept after the benchmark), `qwen3-embedding:0.6b` (embeddings, `vector(1024)`); optional Gemini backup over plain HTTP (IMP-38).
 
 ## Commands (Windows, from the project root)
 

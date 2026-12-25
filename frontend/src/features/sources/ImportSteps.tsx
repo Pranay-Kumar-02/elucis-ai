@@ -20,8 +20,8 @@ export function ImportSteps({ current }: { current: number }) {
             <span
               className={cn(
                 "tabular flex size-6 shrink-0 items-center justify-center rounded-full border text-caption font-semibold transition-colors duration-200",
-                done && "border-primary bg-primary text-primary-foreground",
-                active && "border-primary text-primary",
+                done && "border-accent bg-accent text-on-accent",
+                active && "border-accent text-accent-text",
                 !done && !active && "text-muted-foreground",
               )}
             >

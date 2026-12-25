@@ -1,4 +1,5 @@
 import { ChevronRight, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ErrorAlert } from "@/components/layout/ErrorAlert";
@@ -57,7 +58,7 @@ function StepProgress({ run }: { run: RunOut }) {
           i === index && counted ? (
             <span key={step} className="relative h-1 flex-1 overflow-hidden rounded-full bg-muted">
               <span
-                className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500"
+                className="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-500"
                 style={{ width: `${String(share * 100)}%` }}
               />
             </span>
@@ -66,8 +67,8 @@ function StepProgress({ run }: { run: RunOut }) {
               key={step}
               className={cn(
                 "h-1 flex-1 rounded-full bg-muted transition-colors duration-300",
-                i < index && "bg-primary",
-                i === index && "animate-pulse bg-primary/60",
+                i < index && "bg-accent",
+                i === index && "animate-pulse bg-accent/60",
               )}
             />
           ),
@@ -135,9 +136,18 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 /**
  * Analysis (UI-05 subset): one compact bar to run an analysis, follow its steps and open the
- * last run's report. The findings themselves are on the Insights page.
+ * last run's report. The findings themselves are on the Insights page. With a `title` it is
+ * the head of its page: the title, the analysis it shows and the page's actions, no card.
  */
-export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
+export function AnalysisPanel({
+  membership,
+  title,
+  actions,
+}: {
+  membership: MembershipOut;
+  title?: string;
+  actions?: ReactNode;
+}) {
   const ws = membership.workspace_id;
   const status = useAnalysisStatus(ws);
   const start = useStartAnalysis(ws);
@@ -166,17 +176,31 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
       : `${records.toLocaleString()} analysable records · ${since.toLocaleString()} added since the last run`;
 
   return (
-    <section aria-labelledby="analysis-heading" className="rounded-xl border bg-card px-5 py-4">
+    <section
+      aria-labelledby="analysis-heading"
+      className={cn(!title && "rounded-xl border bg-card px-5 py-4")}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-lagoon-tint text-lagoon">
-          <Sparkles className="size-4" aria-hidden />
-        </span>
+        {!title && (
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text">
+            <Sparkles className="size-4" aria-hidden />
+          </span>
+        )}
         <div className="min-w-0 flex-1 basis-64">
-          <h2 id="analysis-heading" className="text-body font-semibold">
+          {title && (
+            <h1 className="mb-1 heading-gradient text-page font-semibold tracking-[-0.02em]">
+              {title}
+            </h1>
+          )}
+          <h2
+            id="analysis-heading"
+            className={cn("text-body", title ? "text-ink-2" : "font-semibold")}
+          >
             {current?.finished_at ? `Analysis of ${formatWhen(current.finished_at)}` : "Analysis"}
           </h2>
           <p className="text-small text-muted-foreground">{summary}</p>
         </div>
+        {actions}
         {records === 0 ? (
           <Button asChild variant="outline" size="sm">
             <Link to="/imports">Import feedback</Link>
@@ -197,7 +221,7 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
                 </Button>
               )}
               <Button
-                variant={current ? "outline" : "default"}
+                variant={current && !title ? "outline" : "default"}
                 onClick={() => {
                   start.mutate("incremental");
                 }}
@@ -260,7 +284,7 @@ export function AnalysisPanel({ membership }: { membership: MembershipOut }) {
             />
             Run details
           </summary>
-          <div className="mt-3 space-y-4 rounded-lg bg-mist px-4 py-3">
+          <div className="mt-3 space-y-4 rounded-xl border bg-surface-2 px-5 py-4">
             <dl className="flex flex-wrap gap-x-10 gap-y-3">
               <Fact label="Records analysed" value={report.embedded.toLocaleString()} />
               {report.themes !== undefined && (

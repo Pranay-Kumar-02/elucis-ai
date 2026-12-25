@@ -14,7 +14,7 @@ const alertVariants = cva(
         success:
           "border-success/30 bg-success/5 text-foreground *:data-[slot=alert-description]:text-foreground/85 [&>svg]:text-success",
         attention:
-          "border-evidence/40 bg-evidence-soft text-foreground *:data-[slot=alert-description]:text-foreground/85 [&>svg]:text-evidence-foreground",
+          "border-warning/30 bg-warning/5 text-foreground *:data-[slot=alert-description]:text-foreground/85 [&>svg]:text-warning",
       },
     },
     defaultVariants: { variant: "default" },

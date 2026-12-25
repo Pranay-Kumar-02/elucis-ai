@@ -53,7 +53,7 @@ export function PermissionMatrix({ workspaceId }: { workspaceId: string }) {
                       scope="col"
                       className={cn(
                         "w-24 text-center",
-                        role === matrix.data.your_role && "bg-lagoon/10 text-ink",
+                        role === matrix.data.your_role && "bg-accent/10 text-ink",
                       )}
                     >
                       {roleLabels[role]}
@@ -76,7 +76,7 @@ export function PermissionMatrix({ workspaceId }: { workspaceId: string }) {
                           key={role}
                           className={cn(
                             "text-center",
-                            role === matrix.data.your_role && "bg-lagoon/10",
+                            role === matrix.data.your_role && "bg-accent/10",
                           )}
                         >
                           {allowed ? (
