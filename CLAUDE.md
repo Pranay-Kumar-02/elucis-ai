@@ -18,7 +18,7 @@ Follow the SRS and design. Do not silently change a design decision or the stack
 - Real loading, empty and error states. No mock data presented as real, no fake success, no fabricated AI output.
 - Report feature status as: implemented and verified / partial / designed only / blocked. "Complete" means frontend + backend + database + validation + error handling + tests, all run.
 - Never claim something works without running it. Never claim PostgreSQL or Ollama is configured without checking.
-- 3D (owner, 25 Dec 2026; replaces the note of 24 Dec): the sign-in hero intentionally uses Three.js through React Three Fiber and drei (`features/auth/sculpture/`, IMP-92), loaded on the sign-in and registration pages only, with a rendered still for phones, reduced motion and no WebGL. The rest of the global web-stack rule (GSAP, Lenis, Poly Haven) does not apply: the app keeps its own Evidence Room design and CSS motion, and no other page loads 3D.
+- 3D (owner, 25 Dec 2026; replaces the note of 24 Dec): the sign-in hero intentionally uses Three.js through React Three Fiber and drei (`features/auth/sculpture/`, IMP-92 and IMP-93), loaded on the sign-in and registration pages only, with a rendered light and dark still for phones, reduced motion and no WebGL. The rest of the global web-stack rule (GSAP, Lenis, Poly Haven) does not apply: the app keeps its own Evidence Room design and CSS motion, and no other page loads 3D.
 - No overengineering. No Redis, Celery or other brokers, and no LangChain, LangGraph, CrewAI or agent frameworks, without explicit approval.
 
 ## Safety rules
