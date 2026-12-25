@@ -188,7 +188,7 @@ export function AnalysisPanel({
         )}
         <div className="min-w-0 flex-1 basis-64">
           {title && (
-            <h1 className="heading-gradient mb-1 text-page font-semibold tracking-[-0.02em]">
+            <h1 className="mb-1 heading-gradient text-page font-semibold tracking-[-0.02em]">
               {title}
             </h1>
           )}

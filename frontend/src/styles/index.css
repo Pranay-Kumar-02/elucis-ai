@@ -53,6 +53,11 @@
   --series-2: #863b31;
   --series-3: #859a33;
   --series-4: #8d5416;
+  /* Liquid metal of the sign-in sculpture, dark to light. */
+  --metal-deep: #4a3210;
+  --metal-gold: #c8963c;
+  --metal-pale: #fff3d6;
+  --metal-warm: #d4b47a;
 
   /* shadcn names */
   --foreground: var(--ink);
@@ -102,6 +107,9 @@
   --series-2: #d48274;
   --series-3: #5d7e38;
   --series-4: #d4873b;
+  --metal-deep: #2a1c08;
+  --metal-gold: #d9a441;
+  --metal-warm: #8c6a2f;
 }
 
 /*
@@ -216,9 +224,13 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* Native checkboxes and radio buttons would otherwise use the browser's blue. */
+  input {
+    accent-color: var(--accent);
+  }
   /* The evidence phrase: a highlighter stroke under the words, never a filled box. */
   mark {
-    background: linear-gradient(transparent 68%, var(--highlight) 68%);
+    background: linear-gradient(transparent 55%, var(--highlight) 55%);
     color: inherit;
     padding: 0 0.08em;
     -webkit-box-decoration-break: clone;
@@ -278,7 +290,6 @@
   color: transparent;
   /* Room for descenders, which a tight line height would cut off. */
   padding-bottom: 0.14em;
-  margin-bottom: -0.14em;
   /* Browsers leave backgrounds out of prints, so paper gets plain ink. */
   @media print {
     background: none;

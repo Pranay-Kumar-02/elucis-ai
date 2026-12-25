@@ -36,7 +36,7 @@ export function AiBackupCard({ workspace }: { workspace: WorkspaceOut }) {
             type="checkbox"
             role="switch"
             aria-checked={enabled}
-            className="mt-1 size-4 accent-accent"
+            className="mt-1 size-4"
             checked={enabled}
             disabled={!isOwner || !available || update.isPending}
             onChange={(e) => {

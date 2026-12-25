@@ -121,7 +121,7 @@ function FilterBar({
       <label className="flex items-center gap-2 text-small text-ink-2">
         <input
           type="checkbox"
-          className="size-4 accent-accent"
+          className="size-4"
           checked={Boolean(filters.pain_points_only)}
           onChange={(e) => {
             set({ pain_points_only: e.target.checked });
