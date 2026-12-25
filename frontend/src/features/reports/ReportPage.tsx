@@ -19,9 +19,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { tokensText } from "@/components/usage/format";
+import { ApprovalPanel } from "@/features/approvals/ApprovalPanel";
 import { formatDay, formatWhen } from "@/features/imports/labels";
 import { RecordDrawer } from "@/features/insights/RecordDrawer";
-import { useReport } from "@/features/reports/queries";
+import { useDecideReport, useReport } from "@/features/reports/queries";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 import { api } from "@/lib/api/endpoints";
 import type { ReportDetailOut, ReportLane, ReportSnapshot } from "@/lib/api/types";
@@ -194,6 +195,13 @@ function Reader({ ws, report }: { ws: string; report: ReportDetailOut }) {
     <Statement text={t} evidence={evidence} showAll={showAll} onOpen={setOpenRecord} />
   );
   const snap = report.snapshot;
+  const { active } = useActiveWorkspace();
+  const canDecide = active?.role !== "viewer";
+  const decide = useDecideReport(ws, report);
+  const flags = report.issues_list.map((i) => ({
+    id: i.id,
+    text: `${report.sections.find((s) => s.key === i.section)?.title ?? i.section}: ${i.detail}`,
+  }));
   return (
     <>
       <RecordDrawer
@@ -259,10 +267,8 @@ function Reader({ ws, report }: { ws: string; report: ReportDetailOut }) {
               {report.issues_list.length === 1 ? "" : "s"}
             </h2>
             <ul className="mt-2 space-y-1 text-small text-ink-2">
-              {report.issues_list.map((i, n) => (
-                <li key={n}>
-                  {report.sections.find((s) => s.key === i.section)?.title ?? i.section}: {i.detail}
-                </li>
+              {flags.map((f) => (
+                <li key={f.id}>{f.text}</li>
               ))}
             </ul>
           </section>
@@ -271,6 +277,20 @@ function Reader({ ws, report }: { ws: string; report: ReportDetailOut }) {
             Every statement except the open questions cites a record from the evidence below.
           </p>
         )}
+
+        <ApprovalPanel
+          status={report.status === "approved" ? "approved" : "draft"}
+          last={report.last_decision}
+          decisions={report.decisions}
+          flags={flags}
+          canDecide={canDecide && !report.last_decision}
+          hint={
+            canDecide && report.last_decision?.decision === "sent_back"
+              ? "Generate a new report from Reports once the changes are made."
+              : undefined
+          }
+          decide={decide}
+        />
 
         {report.sections.map((s) => (
           <section

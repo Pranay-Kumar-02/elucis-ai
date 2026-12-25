@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDocuments } from "@/features/documents/queries";
 import { formatWhen } from "@/features/imports/labels";
 import { useActiveWorkspace } from "@/features/workspaces/active";
-import type { DocStatus, DocumentOut } from "@/lib/api/types";
+import type { DecisionOut, DocStatus, DocumentOut } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 const docStatusLabel: Record<DocStatus, string> = {
@@ -19,7 +19,14 @@ const docStatusLabel: Record<DocStatus, string> = {
   generation_failed: "Not written",
 };
 
-export function StatusChip({ status }: { status: DocStatus }) {
+export function StatusChip({
+  status,
+  decision,
+}: {
+  status: DocStatus;
+  decision?: DecisionOut | null;
+}) {
+  const sentBack = decision?.decision === "sent_back";
   return (
     <span
       className={cn(
@@ -28,10 +35,14 @@ export function StatusChip({ status }: { status: DocStatus }) {
           ? "bg-ember-soft text-ember"
           : status === "generating"
             ? "bg-mist text-ink-2"
-            : "bg-lagoon-tint text-lagoon",
+            : status === "approved"
+              ? "bg-success/15 text-success"
+              : sentBack
+                ? "bg-warning/15 text-warning"
+                : "bg-lagoon-tint text-lagoon",
       )}
     >
-      {docStatusLabel[status]}
+      {sentBack ? "Sent back" : docStatusLabel[status]}
     </span>
   );
 }
@@ -65,8 +76,9 @@ function Row({ doc }: { doc: DocumentOut }) {
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 sm:justify-end">
-          <StatusChip status={doc.status} />
-          {doc.status === "draft" && (
+          <StatusChip status={doc.status} decision={doc.last_decision} />
+          {doc.last_decision && <span>by {doc.last_decision.by}</span>}
+          {(doc.status === "draft" || doc.status === "approved") && (
             <span className={cn(doc.issues > 0 && "font-medium text-ember")}>
               {doc.issues === 0
                 ? "Citations checked"
@@ -74,7 +86,7 @@ function Row({ doc }: { doc: DocumentOut }) {
             </span>
           )}
           {doc.current_version > 0 && <span>Version {doc.current_version}</span>}
-          <span>{formatWhen(doc.updated_at ?? doc.created_at)}</span>
+          <span>{formatWhen(doc.last_decision?.at ?? doc.updated_at ?? doc.created_at)}</span>
         </span>
       </Link>
     </li>

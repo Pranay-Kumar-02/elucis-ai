@@ -2,11 +2,12 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ReportDetailOut } from "@/lib/api/types";
+import type { DecisionOut, ReportDetailOut } from "@/lib/api/types";
 import {
   apiError,
   healthyResponse,
   json,
+  jsonBody,
   mockFetch,
   renderSignedIn,
   signedInMe,
@@ -20,7 +21,9 @@ const report: ReportDetailOut = {
   id: ID,
   title: "Executive summary, 15 Dec 2026",
   status: "draft",
+  current_version: 1,
   issues: 0,
+  last_decision: null,
   created_at: "2026-12-15T10:00:00Z",
   snapshot: {
     generated_at: "2026-12-15T10:00:00+00:00",
@@ -64,9 +67,71 @@ const report: ReportDetailOut = {
     },
   ],
   issues_list: [],
+  decisions: [],
   model: "qwen3:4b",
   prompt_version: "1.0.0",
 };
+
+const approval: DecisionOut = {
+  id: "a1",
+  decision: "approved",
+  version: 1,
+  content_hash: "ab",
+  by: "Ravi",
+  at: "2026-12-16T09:00:00Z",
+  reason: null,
+  acknowledged: 1,
+};
+
+describe("Report approval (IMP-94)", () => {
+  it("approves a report once its flagged claim is ticked", async () => {
+    let sent: unknown;
+    const flagged = {
+      ...report,
+      issues_list: [
+        { id: "f1", section: "risks", kind: "uncited_statement", detail: "No evidence cited" },
+      ],
+    };
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      [`${WS}/reports/${ID}`]: () => json(flagged),
+      [`${WS}/reports/${ID}/approve`]: (_p, init) => {
+        sent = jsonBody(init);
+        return json({
+          ...flagged,
+          status: "approved",
+          last_decision: approval,
+          decisions: [approval],
+        });
+      },
+    });
+    await renderSignedIn(`/reports/${ID}`);
+    const panel = await screen.findByRole("region", { name: "Approval" });
+    await userEvent.click(within(panel).getByRole("button", { name: "Approve…" }));
+    const approve = within(panel).getByRole("button", { name: "Approve" });
+    expect(approve).toBeDisabled();
+    await userEvent.click(within(panel).getByRole("checkbox", { name: /Risks: No evidence/ }));
+    await userEvent.click(approve);
+    expect(await within(panel).findByText(/Approved by Ravi/)).toBeVisible();
+    expect(sent).toEqual({ version: 1, acknowledged_claim_ids: ["f1"] });
+  });
+
+  it("shows Viewers a sent-back report and its reason without any action", async () => {
+    const sentBack = { ...approval, decision: "sent_back" as const, reason: "Name the risks" };
+    mockFetch({
+      "/api/v1/health": () => json(healthyResponse),
+      "/api/v1/auth/me": () =>
+        json({ ...signedInMe, memberships: [{ ...signedInMe.memberships[0], role: "viewer" }] }),
+      [`${WS}/reports/${ID}`]: () =>
+        json({ ...report, last_decision: sentBack, decisions: [sentBack] }),
+    });
+    await renderSignedIn(`/reports/${ID}`);
+    const panel = await screen.findByRole("region", { name: "Approval" });
+    expect(within(panel).getByText("Sent back")).toBeVisible();
+    expect(within(panel).getByText("Name the risks")).toBeVisible();
+    expect(within(panel).queryByRole("button")).toBeNull();
+  });
+});
 
 describe("Reports (IMP-76)", () => {
   it("lists reports and generates one, then opens it", async () => {
@@ -196,6 +261,7 @@ describe("Reports (IMP-76)", () => {
           ],
           issues_list: [
             {
+              id: "f1",
               section: "risks",
               kind: "deleted_evidence",
               detail: "Cites a deleted record (E1): “Evidence is thin. [E1]”",

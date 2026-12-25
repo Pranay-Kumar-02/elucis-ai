@@ -359,6 +359,20 @@ export const api = {
       method: "PATCH",
       body,
     }),
+  approveDocument: (
+    ws: string,
+    id: string,
+    body: { version: number; acknowledged_claim_ids: string[] },
+  ) =>
+    apiRequest<DocumentDetailOut>(`/workspaces/${ws}/documents/${id}/approve`, {
+      method: "POST",
+      body,
+    }),
+  sendBackDocument: (ws: string, id: string, body: { version: number; reason: string }) =>
+    apiRequest<DocumentDetailOut>(`/workspaces/${ws}/documents/${id}/send-back`, {
+      method: "POST",
+      body,
+    }),
   /** A plain link: the browser downloads the Markdown with the session cookie. */
   documentExportUrl: (ws: string, id: string) => apiUrl(`/workspaces/${ws}/documents/${id}/export`),
 
@@ -374,6 +388,18 @@ export const api = {
     }),
   proposeRoadmap: (ws: string, body: ProposeRoadmapIn) =>
     apiRequest<RoadmapOut>(`/workspaces/${ws}/roadmaps`, {
+      method: "POST",
+      body,
+      timeoutMs: 60_000,
+    }),
+  approveRoadmap: (ws: string, id: string, body: { version: string }) =>
+    apiRequest<RoadmapOut>(`/workspaces/${ws}/roadmaps/${id}/approve`, {
+      method: "POST",
+      body,
+      timeoutMs: 60_000,
+    }),
+  sendBackRoadmap: (ws: string, id: string, body: { version: string; reason: string }) =>
+    apiRequest<RoadmapOut>(`/workspaces/${ws}/roadmaps/${id}/send-back`, {
       method: "POST",
       body,
       timeoutMs: 60_000,
@@ -414,6 +440,20 @@ export const api = {
     apiRequest<ReportDetailOut>(`/workspaces/${ws}/reports/${id}`, { ...(signal && { signal }) }),
   startReport: (ws: string) =>
     apiRequest<JobRef>(`/workspaces/${ws}/reports`, { method: "POST", timeoutMs: 30_000 }),
+  approveReport: (
+    ws: string,
+    id: string,
+    body: { version: number; acknowledged_claim_ids: string[] },
+  ) =>
+    apiRequest<ReportDetailOut>(`/workspaces/${ws}/reports/${id}/approve`, {
+      method: "POST",
+      body,
+    }),
+  sendBackReport: (ws: string, id: string, body: { version: number; reason: string }) =>
+    apiRequest<ReportDetailOut>(`/workspaces/${ws}/reports/${id}/send-back`, {
+      method: "POST",
+      body,
+    }),
   /** A plain link: the browser downloads the Markdown with the session cookie. */
   reportExportUrl: (ws: string, id: string) => apiUrl(`/workspaces/${ws}/reports/${id}/export`),
 
