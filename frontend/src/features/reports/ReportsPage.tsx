@@ -18,10 +18,10 @@ function Row({ report }: { report: ReportOut }) {
     <li>
       <Link
         to={`/reports/${report.id}`}
-        className="grid gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-background sm:grid-cols-[minmax(0,1fr)_auto]"
+        className="grid gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-background lg:grid-cols-[minmax(0,1fr)_auto]"
       >
         <span className="min-w-0 text-body font-semibold text-ink">{report.title}</span>
-        <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 sm:justify-end">
+        <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 lg:justify-end">
           <StatusChip status={report.status} />
           {report.status === "draft" && (
             <span className={cn(report.issues > 0 && "font-medium text-warning")}>

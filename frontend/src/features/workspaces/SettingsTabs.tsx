@@ -24,7 +24,7 @@ export function SettingsTabs() {
             to={tab.to}
             className={({ isActive }) =>
               cn(
-                "-mb-px border-b-2 px-2 py-2.5 text-body transition-colors sm:px-3",
+                "-mb-px border-b-2 px-2 py-2.5 text-small whitespace-nowrap transition-colors sm:px-3 sm:text-body",
                 isActive
                   ? "border-accent font-medium text-ink"
                   : "border-transparent text-ink-3 hover:text-ink",
