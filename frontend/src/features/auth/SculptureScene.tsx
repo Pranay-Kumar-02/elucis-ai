@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import still from "@/assets/sign-in-sculpture.webp";
+import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const Sculpture = lazy(() => import("@/features/auth/sculpture/Sculpture"));
@@ -91,6 +92,8 @@ export function SculptureScene({ className }: { className?: string }) {
   const [drawn, setDrawn] = useState(false);
   const [lost, setLost] = useState(false);
   const [visible, setVisible] = useState(true);
+  const [awake, setAwake] = useState(true);
+  const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const showing = live && drawn && !lost;
 
@@ -102,6 +105,16 @@ export function SculptureScene({ className }: { className?: string }) {
     observer.observe(box.current);
     return () => {
       observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const changed = () => {
+      setAwake(!document.hidden);
+    };
+    document.addEventListener("visibilitychange", changed);
+    return () => {
+      document.removeEventListener("visibilitychange", changed);
     };
   }, []);
 
@@ -136,7 +149,8 @@ export function SculptureScene({ className }: { className?: string }) {
           >
             <Suspense fallback={null}>
               <Sculpture
-                active={visible}
+                theme={theme}
+                active={visible && awake}
                 onReady={() => {
                   setDrawn(true);
                 }}
