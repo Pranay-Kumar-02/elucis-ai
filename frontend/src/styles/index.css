@@ -47,12 +47,12 @@
   --success: #156b45;
   --warning: #8a4b08;
   --destructive: #b3261e;
-  /* Chart series, fixed order: gold, clay, olive, copper. Checked for colour blindness and
-     3:1 contrast on the surface of each theme. */
-  --series-1: #a2782d;
-  --series-2: #863b31;
-  --series-3: #859a33;
-  --series-4: #8d5416;
+  /* Chart series, fixed order: gold, clay, olive, brown. Every pair is checked for colour blindness, and
+     each has 3:1 contrast on the surface of its theme. */
+  --series-1: #a98369;
+  --series-2: #8c352d;
+  --series-3: #5c8b11;
+  --series-4: #432f07;
   /* Liquid metal of the sign-in sculpture, dark to light. */
   --metal-deep: #4a3210;
   --metal-gold: #c8963c;
@@ -105,10 +105,10 @@
     --success: #4fb98b;
     --warning: #f2b56b;
     --destructive: #ff8a6b;
-    --series-1: #93691a;
-    --series-2: #d48274;
-    --series-3: #5d7e38;
-    --series-4: #d4873b;
+    --series-1: #dc9e12;
+    --series-2: #f6c3bb;
+    --series-3: #87d576;
+    --series-4: #a95f23;
     --metal-deep: #2a1c08;
     --metal-gold: #d9a441;
     --metal-warm: #8c6a2f;
