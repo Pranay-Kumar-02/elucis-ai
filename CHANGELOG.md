@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Approval of PRDs, executive reports and roadmaps: Owners and Editors approve an exact version, or send it back with a reason. A PRD is approved together with its user stories, and each flagged claim has to be ticked first. Editing an approved PRD makes a new draft and keeps the older approval in its history; any change to an approved roadmap returns it to draft. Status, approver and date are shown on each page and in the PRD and report exports (#185).
 - Weekly Dependabot updates for GitHub Actions, the frontend and the backend, grouped and with a 14-day cooldown (#164).
 
 ### Fixed

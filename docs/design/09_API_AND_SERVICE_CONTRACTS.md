@@ -164,11 +164,14 @@ Metric files are imported with API-15 using `source_type: "metrics"`.
 | API-64 | POST /workspaces/{ws}/documents/{id}/verify | Re-run verification on the latest version | E | A | – → JobRef | 202 | verification_results | SVC-17 | AIR-13 to AIR-17 |
 | API-65 | GET /workspaces/{ws}/claims/{id}/evidence | Records behind a claim (opens the evidence viewer) | V | S | – → Page[RecordOut] | 200, 404 | claim_evidence, feedback_records | SVC-17 | FR-DOC-07, IR-03, NFR-26 |
 | API-66 | POST /workspaces/{ws}/documents/{id}/approve | Approve an exact version; failed or unsupported claims must be acknowledged | E | S | ApproveIn → ApprovalOut | 200, 409 version mismatch, 422 unacknowledged_claims | approvals, documents, audit_logs | SVC-17 | FR-DOC-08, SEC-13, AC-DOC-05 |
+| API-66a (**proposed**, IMP-94) | POST /workspaces/{ws}/documents/{id}/send-back | Send an exact version back with a required reason; it stays a draft | E | S | {version, reason} → DocumentDetailOut | 200, 409 version_conflict or already_decided, 422 | approvals, audit_logs | SVC-17 | FR-DOC-08 |
 | API-67 | GET /workspaces/{ws}/documents/{id}/export | Markdown export (A-18); unapproved drafts are watermarked "Draft" | V | S | ?version → text/markdown | 200 | document_versions | SVC-16 | FR-DOC-11, FR-DSH-09 |
 | API-59a (**proposed**, IMP-76) | POST /workspaces/{ws}/reports | Generate an executive summary (queues `generate_document`) | E | A | – → JobRef | 202, 409 generation_in_progress, 422 no_priorities, 503 | documents, jobs | SVC-16 | FR-DSH-03 |
 | API-59b (**proposed**, IMP-76) | GET /workspaces/{ws}/reports | List executive summaries, newest first | V | S | – → Page[ReportOut] | 200 | documents | SVC-16 | FR-DSH-03 |
 | API-59c (**proposed**, IMP-76) | GET /workspaces/{ws}/reports/{id} | Snapshot of database figures, cited sections, facts, evidence and flags | V | S | – → ReportDetailOut | 200, 404 | documents, document_versions | SVC-16 | FR-DSH-03, AC-DSH-02 |
 | API-59d (**proposed**, IMP-76) | GET /workspaces/{ws}/reports/{id}/export | Markdown export (A-18) | V | S | – → text/markdown | 200, 404, 409 not_exportable | document_versions | SVC-16 | FR-DSH-09 |
+| API-59e (**proposed**, IMP-94) | POST /workspaces/{ws}/reports/{id}/approve | Approve an exact report; every flagged claim acknowledged | E | S | {version, acknowledged_claim_ids} → ReportDetailOut | 200, 409 version_conflict or already_decided, 422 unacknowledged_claims | approvals, audit_logs | SVC-17 | FR-DOC-08 |
+| API-59f (**proposed**, IMP-94) | POST /workspaces/{ws}/reports/{id}/send-back | Send a report back with a required reason | E | S | {version, reason} → ReportDetailOut | 200, 409, 422 | approvals, audit_logs | SVC-17 | FR-DOC-08 |
 
 ### 3.9 Roadmaps (Module 8)
 
@@ -179,6 +182,7 @@ Metric files are imported with API-15 using `source_type: "metrics"`.
 | API-70 | PATCH /workspaces/{ws}/roadmaps/{id}/items/{item_id} | Move lane or position, set effort (marks manual) | E | S | {lane?, position?, effort_weeks?, base_version} → RoadmapOut | 200, 409, 422 | roadmap_items | SVC-18 | FR-RMP-02, FR-RMP-05 |
 | API-71 | POST, DELETE /workspaces/{ws}/roadmaps/{id}/dependencies | Add or remove a dependency | E | S | {item_id, depends_on_item_id} → RoadmapOut | 200, 422 cycle_detected | roadmap_dependencies | SVC-18 | FR-RMP-04 |
 | API-72 | POST /workspaces/{ws}/roadmaps/{id}/approve | Approve roadmap version | E | S | {version} → ApprovalOut | 200, 409 | approvals | SVC-18 | Design addition (keeps an agreed version; no SRS change needed) |
+| API-72a (**proposed**, IMP-94) | POST /workspaces/{ws}/roadmaps/{id}/send-back | Send the roadmap version back with a required reason | E | S | {version, reason} → RoadmapOut | 200, 409, 422 | approvals, audit_logs | SVC-18 | Design addition |
 | API-73 | GET /workspaces/{ws}/roadmaps/{id}/export | Markdown export | V | S | – → text/markdown | 200 | roadmaps | SVC-18 | A-18 |
 | API-73a (**proposed**, IMP-75) | POST /workspaces/{ws}/roadmaps/{id}/milestones | Suggest milestones (queues `suggest_milestones`) | E | A | – → JobRef | 202, 409 generation_in_progress, 422 nothing_to_group, 503 | roadmap_milestones, jobs | SVC-18 | FR-RMP-01 |
 | API-73b (**proposed**, IMP-75) | GET /workspaces/{ws}/roadmaps/{id}/milestones | Suggestions and decisions, items and effort read live | V | S | – → MilestonesOut {generating, last_run, milestones} | 200, 404 | roadmap_milestones | SVC-18 | FR-RMP-01 |
