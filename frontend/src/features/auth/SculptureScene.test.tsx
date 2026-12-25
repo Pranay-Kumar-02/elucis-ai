@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SculptureScene } from "@/features/auth/SculptureScene";
+import { saveTheme } from "@/lib/theme";
 
 const scene = vi.hoisted((): { fails: boolean; lose: () => void } => ({
   fails: false,
@@ -12,9 +13,13 @@ const scene = vi.hoisted((): { fails: boolean; lose: () => void } => ({
 // jsdom cannot draw WebGL: this stands in for the scene and reports its first frame.
 vi.mock("@/features/auth/sculpture/Sculpture", () => ({
   default: function FakeSculpture({
+    theme,
+    active,
     onReady,
     onLost,
   }: {
+    theme: string;
+    active: boolean;
     onReady: () => void;
     onLost: () => void;
   }) {
@@ -23,7 +28,7 @@ vi.mock("@/features/auth/sculpture/Sculpture", () => ({
       scene.lose = onLost;
       onReady();
     }, [onReady, onLost]);
-    return <canvas data-testid="canvas" />;
+    return <canvas data-testid="canvas" data-theme={theme} data-active={active} />;
   },
 }));
 
@@ -53,6 +58,7 @@ describe("SculptureScene", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    window.localStorage.clear();
   });
 
   it("shows the still first and swaps in the live scene after its first frame", async () => {
@@ -92,6 +98,41 @@ describe("SculptureScene", () => {
     await settle();
     expect(screen.queryByTestId("canvas")).not.toBeInTheDocument();
     expect(screen.getByTestId("sculpture-still")).not.toHaveClass("opacity-0");
+  });
+
+  it("follows the theme, in the still and in the live scene", async () => {
+    browser({});
+    render(<SculptureScene />);
+    act(() => {
+      saveTheme("light");
+    });
+    expect(screen.getByTestId("sculpture-still")).toHaveAttribute(
+      "src",
+      expect.stringContaining("light"),
+    );
+    await settle();
+    expect(screen.getByTestId("canvas")).toHaveAttribute("data-theme", "light");
+    act(() => {
+      saveTheme("dark");
+    });
+    expect(screen.getByTestId("sculpture-still")).toHaveAttribute(
+      "src",
+      expect.stringContaining("dark"),
+    );
+    expect(screen.getByTestId("canvas")).toHaveAttribute("data-theme", "dark");
+  });
+
+  it("stops drawing while the tab is hidden", async () => {
+    browser({});
+    render(<SculptureScene />);
+    await settle();
+    expect(screen.getByTestId("canvas")).toHaveAttribute("data-active", "true");
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.getByTestId("canvas")).toHaveAttribute("data-active", "false");
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.getByTestId("canvas")).toHaveAttribute("data-active", "true");
   });
 
   it("goes back to the still when the scene fails or loses its graphics context", async () => {

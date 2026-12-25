@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
-import still from "@/assets/sign-in-sculpture.webp";
+import darkStill from "@/assets/sign-in-sculpture-dark.webp";
+import lightStill from "@/assets/sign-in-sculpture-light.webp";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -121,7 +122,7 @@ export function SculptureScene({ className }: { className?: string }) {
   return (
     <div ref={box} aria-hidden className={cn("relative aspect-square", className)}>
       <img
-        src={still}
+        src={theme === "dark" ? darkStill : lightStill}
         alt=""
         width={1100}
         height={1100}
