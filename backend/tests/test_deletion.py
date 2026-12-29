@@ -432,14 +432,17 @@ def test_names_and_cited_phrases_from_a_deleted_record_are_not_kept(
     owner, ws = analysed["owner"], analysed["ws"]
     run_id = _run(owner, ws)
     _work(worker_engine, api_settings, FakeGateway())
+    ranked = owner.call("GET", f"/workspaces/{ws}/priorities").json()["items"]
+    pain_points = [uuid.UUID(i["id"]) for i in ranked if i["kind"] == "theme"]
     # The record a theme's name cites, with the phrase the name highlights.
     theme_id, cited, phrases = _rows(
         owner_engine,
         ws,
         "SELECT theme_id, cited_record_ids, cited_phrases FROM theme_run_stats"
         " WHERE analysis_run_id = :run AND cardinality(cited_record_ids) > 0"
-        " ORDER BY record_count DESC LIMIT 1",
+        " AND theme_id = ANY(:ranked) ORDER BY record_count DESC LIMIT 1",
         run=run_id,
+        ranked=pain_points,
     )[0]
     named_by = str(cited[0])
     old_name, old_description = _rows(
