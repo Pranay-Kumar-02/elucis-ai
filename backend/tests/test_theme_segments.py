@@ -17,6 +17,7 @@ from sqlalchemy import Engine, text
 from elucis.ai.prompts import Cp03Out
 from elucis.core.config import Settings
 from elucis.modules.analysis import service
+from elucis.modules.analysis import themes as themes_step
 from elucis.modules.analysis.tasks import OutputRuleError
 from elucis.modules.analysis.themes import majority_rule, segment_of
 from tests.conftest import ApiClient
@@ -139,7 +140,7 @@ def _themes(owner_engine: Engine, ws: str, run_id: str) -> list[Any]:
                     " FROM themes t JOIN theme_memberships tm ON tm.theme_id = t.id"
                     " JOIN record_classifications rc ON rc.record_id = tm.record_id"
                     "  AND rc.analysis_run_id = tm.analysis_run_id"
-                    " WHERE tm.analysis_run_id = :r GROUP BY t.name ORDER BY t.name"
+                    " WHERE tm.analysis_run_id = :r GROUP BY t.id, t.name ORDER BY t.name"
                 ),
                 {"r": run_id},
             ).all()
@@ -148,12 +149,28 @@ def _themes(owner_engine: Engine, ws: str, run_id: str) -> list[Any]:
 
 @pytest.mark.db
 def test_without_segmentation_praise_and_complaints_share_a_theme(
+    mixed: dict[str, Any],
+    worker_engine: Engine,
+    owner_engine: Engine,
+    api_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(themes_step, "SMALL_RUN", 0)  # as in a run of 200 records or more
+    run_id = _segmented_run(mixed, owner_engine, on=False)
+    _work(worker_engine, api_settings, FakeGateway())
+    themes = _themes(owner_engine, mixed["ws"], run_id)
+    assert any({"negative", "positive"} <= set(t.sentiments) for t in themes)  # the defect
+
+
+@pytest.mark.db
+def test_a_small_run_keeps_praise_and_complaints_apart_without_segmentation(
     mixed: dict[str, Any], worker_engine: Engine, owner_engine: Engine, api_settings: Settings
 ) -> None:
     run_id = _segmented_run(mixed, owner_engine, on=False)
     _work(worker_engine, api_settings, FakeGateway())
     themes = _themes(owner_engine, mixed["ws"], run_id)
-    assert any({"negative", "positive"} <= set(t.sentiments) for t in themes)  # the defect
+    assert {"negative", "positive"} <= {s for t in themes for s in t.sentiments}
+    assert not any({"negative", "positive"} <= set(t.sentiments) for t in themes)
 
 
 @pytest.mark.db

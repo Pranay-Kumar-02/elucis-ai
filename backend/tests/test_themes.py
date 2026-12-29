@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import threading
 import uuid
+from collections import Counter
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -26,7 +28,13 @@ from elucis.modules.analysis import service
 from elucis.modules.analysis.classify import split_label
 from elucis.modules.analysis.orchestrator import run_analysis
 from elucis.modules.analysis.tasks import OutputRuleError
-from elucis.modules.analysis.themes import cluster_vectors, exact_phrases, naming_rules
+from elucis.modules.analysis.themes import (
+    SMALL_RUN,
+    cluster_run,
+    cluster_vectors,
+    exact_phrases,
+    naming_rules,
+)
 from elucis.modules.imports.pipeline import run_ingest
 from elucis.modules.insights.stats import (
     GroupStats,
@@ -40,6 +48,46 @@ from tests.fakes import FakeGateway, fake_vector
 from tests.schema_seed import bind, release_queued
 
 Browser = Callable[[], ApiClient]
+
+
+# ---------------------------------------------------------------- unit: small files (#189)
+# samples/app-reviews-sample.csv, in file order: 40 invented reviews about six things.
+SAMPLE_TOPICS = (
+    ["sync"] * 8 + ["login"] * 8 + ["photo"] * 7 + ["dark"] * 6 + ["pdf"] * 6 + ["praise"] * 5
+)
+SAMPLE_CATEGORY = {"dark": "feature_request", "pdf": "feature_request", "praise": "praise"}
+
+
+@pytest.mark.parametrize("seed", [None, 1, 2, 3])
+def test_a_small_file_keeps_its_complaints_apart(seed: int | None) -> None:
+    """The real embeddings of the sample file (qwen3-embedding:0.6b, masked text). It used to
+    give one theme of 31 records and one of 6. Record order must not matter."""
+    path = Path(__file__).parent / "fixtures" / "app_reviews_sample_embeddings.npy"
+    order = np.arange(40) if seed is None else np.random.default_rng(seed).permutation(40)
+    vectors = np.load(path).astype(float)[order]
+    topics = [SAMPLE_TOPICS[i] for i in order]
+    labels, _ = cluster_run(vectors, [SAMPLE_CATEGORY.get(t, "bug_report") for t in topics])
+    found = [
+        Counter(t for t, label in zip(topics, labels, strict=True) if label == c)
+        for c in sorted(set(labels) - {-1})
+    ]
+    assert all(len(theme) == 1 for theme in found), found  # one topic each, praise never mixed in
+    sizes = {topic: n for theme in found for topic, n in theme.items()}
+    assert len(sizes) == len(found)  # no topic is split
+    assert sizes["sync"] >= 7 and sizes["login"] >= 7 and sizes["photo"] >= 6
+
+
+def test_runs_of_200_records_or_more_are_grouped_as_before() -> None:
+    rng = np.random.default_rng(5)
+    centres = rng.normal(0, 1, (6, 64))
+    vectors = centres[np.arange(SMALL_RUN) % 6] + rng.normal(0, 0.9, (SMALL_RUN, 64))
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    categories = ["praise" if i % 6 == 0 else "bug_report" for i in range(SMALL_RUN)]
+    before = cluster_vectors(vectors)
+    after = cluster_run(vectors, categories)
+    assert SMALL_RUN == 200
+    assert (after[0] == before[0]).all() and (after[1] == before[1]).all()
+    assert before[0].max() > 0  # there are themes to compare
 
 
 # ---------------------------------------------------------------- unit: rules

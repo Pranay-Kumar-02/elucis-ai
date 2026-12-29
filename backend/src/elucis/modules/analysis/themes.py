@@ -2,8 +2,9 @@
 
 ``cluster``: the vectors of every classified record in the run -> PCA to at most 50
 components (``random_state=42``) -> HDBSCAN (``min_cluster_size = max(5, n / 200)``,
-``eom``). Each cluster becomes a theme of this run; HDBSCAN's noise is the "Unassigned"
-group (FR-THM-07). Same input, same themes (AIR-04).
+``eom``). Runs below 200 records use smaller groups and keep praise apart (IMP-95). Each
+cluster becomes a theme of this run; HDBSCAN's noise is the "Unassigned" group (FR-THM-07).
+Same input, same themes (AIR-04).
 
 ``name``: CP-03 names each theme from its 5 most central and 3 boundary records (masked)
 and must cite record IDs it was given. When the call fails, the theme stays "Unnamed theme
@@ -19,7 +20,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -160,6 +161,12 @@ class ThemeParams:
         )
 
 
+# With only a few records per topic, the production settings blend the topics into one theme
+# (IMP-95). Measured on labelled samples of 40 to 199 records; larger runs are unchanged.
+SMALL_RUN = 200
+SMALL_PARAMS = ThemeParams(min_cluster_size=3, min_samples=2)
+
+
 @dataclass(frozen=True, slots=True)
 class Clusters:
     labels: np.ndarray  # -1 = unassigned
@@ -221,6 +228,39 @@ def cluster_vectors(vectors: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return result.labels, result.strengths
 
 
+def cluster_run(
+    vectors: np.ndarray, categories: Sequence[str | None]
+) -> tuple[np.ndarray, np.ndarray]:
+    """The themes of one run: from ``SMALL_RUN`` records on, production clustering; below it,
+    praise apart from everything else and the smaller groups of ``SMALL_PARAMS`` (IMP-95)."""
+    if len(vectors) >= SMALL_RUN:
+        return cluster_vectors(vectors)
+    praise = np.array([c == "praise" for c in categories])
+    return _cluster_apart(vectors, [np.flatnonzero(~praise), np.flatnonzero(praise)], SMALL_PARAMS)
+
+
+def _cluster_apart(
+    vectors: np.ndarray, groups: Sequence[np.ndarray], params: ThemeParams
+) -> tuple[np.ndarray, np.ndarray]:
+    """Cluster each group of records on its own; a record in no group stays unassigned (-1).
+    A group about one thing has no parts to find, so it becomes one theme."""
+    labels = np.full(len(vectors), -1)
+    strengths = np.zeros(len(vectors))
+    offset = 0
+    for idx in groups:
+        if len(idx) == 0:
+            continue
+        found_in = cluster_with(vectors[idx], params)
+        if not (found_in.labels >= 0).any():
+            found_in = cluster_with(vectors[idx], replace(params, allow_single_cluster=True))
+        found = found_in.labels >= 0
+        labels[idx[found]] = found_in.labels[found] + offset
+        strengths[idx] = found_in.strengths
+        if found.any():
+            offset = int(labels.max()) + 1
+    return labels, strengths
+
+
 def _unit_array(v: np.ndarray) -> np.ndarray:
     norm = float(np.linalg.norm(v))
     return v / norm if norm else v
@@ -268,7 +308,7 @@ def cluster_step(ctx: JobContext, run: RunContext) -> None:
             if run.segment_themes:
                 labels, strengths = _cluster_by_segment(vectors, rows)
             else:
-                labels, strengths = cluster_vectors(vectors)
+                labels, strengths = cluster_run(vectors, [r.category for r in rows])
             # Theme numbers follow cluster size, largest first.
             order = sorted(
                 {int(x) for x in labels if x >= 0}, key=lambda c: (-int((labels == c).sum()), c)
@@ -303,24 +343,12 @@ def cluster_step(ctx: JobContext, run: RunContext) -> None:
 
 def _cluster_by_segment(vectors: np.ndarray, rows: Sequence[Any]) -> tuple[np.ndarray, np.ndarray]:
     """Cluster each CP-02 segment on its own (IMP-44); requests stay unassigned (-1)."""
-    labels = np.full(len(rows), -1)
-    strengths = np.zeros(len(rows))
-    offset = 0
-    for segment in ("concern", "positive", "other"):
-        idx = np.array(
-            [i for i, r in enumerate(rows) if segment_of(r.category, r.sentiment) == segment],
-            dtype=int,
-        )
-        if len(idx) == 0:
-            continue
-        found_in = cluster_with(vectors[idx], ThemeParams(allow_single_cluster=True))
-        sub_labels, sub_strengths = found_in.labels, found_in.strengths
-        found = sub_labels >= 0
-        labels[idx[found]] = sub_labels[found] + offset
-        strengths[idx] = sub_strengths
-        if found.any():
-            offset = int(labels.max()) + 1
-    return labels, strengths
+    segments = [segment_of(r.category, r.sentiment) for r in rows]
+    groups = [
+        np.array([i for i, s in enumerate(segments) if s == segment], dtype=int)
+        for segment in ("concern", "positive", "other")
+    ]
+    return _cluster_apart(vectors, groups, ThemeParams(allow_single_cluster=True))
 
 
 # ---------------------------------------------------------------- name (CP-03)
