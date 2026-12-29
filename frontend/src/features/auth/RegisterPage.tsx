@@ -64,6 +64,7 @@ export function RegisterPage() {
       heading={`Create your ${product.shortName} account`}
       documentTitle="Create your account"
       description="Then create a workspace for your product and import its feedback."
+      stillImage
     >
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         {register.isError && !passwordIssue && (

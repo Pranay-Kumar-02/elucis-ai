@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SculptureScene } from "@/features/auth/SculptureScene";
 import { saveTheme } from "@/lib/theme";
+import { mockFetch, notSignedIn, renderRoute } from "@/test/utils";
 
 const scene = vi.hoisted((): { fails: boolean; lose: () => void } => ({
   fails: false,
@@ -69,6 +70,31 @@ describe("SculptureScene", () => {
     await settle();
     expect(screen.getByTestId("canvas")).toBeInTheDocument();
     expect(screen.getByTestId("sculpture-still")).toHaveClass("opacity-0");
+  });
+
+  it("stays a still image, with no graphics context, where 3D is not wanted", async () => {
+    browser({});
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    render(<SculptureScene still />);
+    await settle();
+    expect(screen.getByTestId("sculpture-still")).not.toHaveClass("opacity-0");
+    expect(screen.queryByTestId("canvas")).not.toBeInTheDocument();
+    expect(context).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/sign-in", true],
+    ["/register", false],
+  ])("%s starts 3D: %s", async (path, starts) => {
+    browser({});
+    mockFetch({ "/api/v1/auth/me": notSignedIn });
+    // The page's code loads in real time; only the wait before 3D uses the fake clock.
+    vi.useRealTimers();
+    renderRoute(path);
+    await screen.findByTestId("sculpture-still");
+    vi.useFakeTimers();
+    await settle();
+    expect(screen.queryAllByTestId("canvas")).toHaveLength(starts ? 1 : 0);
   });
 
   it("waits while the person is typing", async () => {

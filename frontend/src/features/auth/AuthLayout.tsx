@@ -21,11 +21,14 @@ export function AuthLayout({
   heading,
   documentTitle,
   description,
+  stillImage = false,
   children,
 }: {
   heading: string;
   documentTitle: string;
   description: string;
+  /** Shows the sculpture as a picture only, without 3D. */
+  stillImage?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -54,7 +57,10 @@ export function AuthLayout({
             most, and shows the exact words behind each number.
           </p>
         </section>
-        <SculptureScene className="pointer-events-none mx-auto w-full max-w-[13rem] max-lg:-my-7 sm:max-w-[18rem] lg:-my-10 lg:max-w-[21rem] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:-mx-10 xl:my-0 xl:w-[calc(100%+5rem)] xl:max-w-[46rem] xl:self-center" />
+        <SculptureScene
+          still={stillImage}
+          className="pointer-events-none mx-auto w-full max-w-[13rem] max-lg:-my-7 sm:max-w-[18rem] lg:-my-10 lg:max-w-[21rem] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:-mx-10 xl:my-0 xl:w-[calc(100%+5rem)] xl:max-w-[46rem] xl:self-center"
+        />
         <main className="relative mx-auto w-full max-w-md self-center lg:col-start-2 lg:row-span-3 lg:row-start-1 xl:col-start-3 xl:row-span-2">
           <div className="animate-rise rounded-[1.25rem] border border-ink/12 bg-surface/70 p-6 shadow-[0_30px_80px_var(--shadow)] backdrop-blur-xl sm:p-9">
             <h1 className="text-title font-semibold tracking-[-0.02em]">{heading}</h1>

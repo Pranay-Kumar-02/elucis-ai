@@ -85,11 +85,18 @@ class StillOnError extends Component<{ children: ReactNode; onError: () => void 
 /**
  * The picture beside the sign-in form. A rendered still shows at once and is all that phones,
  * reduced motion and machines without WebGL get; elsewhere the live scene fades in over it.
+ * With `still`, the page never starts 3D: setting it up can block the page for a second or more.
  * Decorative, so hidden from assistive technology.
  */
-export function SculptureScene({ className }: { className?: string }) {
+export function SculptureScene({
+  className,
+  still = false,
+}: {
+  className?: string;
+  still?: boolean;
+}) {
   const [painted, setPainted] = useState(false);
-  const live = useLiveScene(painted);
+  const live = useLiveScene(painted && !still);
   const [drawn, setDrawn] = useState(false);
   const [lost, setLost] = useState(false);
   const [visible, setVisible] = useState(true);
