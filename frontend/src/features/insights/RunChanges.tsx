@@ -52,7 +52,7 @@ function ChangeRow({ c }: { c: ChangeOut }) {
         {to ? (
           <Link
             to={to}
-            className="font-medium text-ink underline-offset-4 hover:text-lagoon hover:underline"
+            className="font-medium text-ink underline-offset-4 hover:text-accent-text hover:underline"
           >
             {name}
           </Link>

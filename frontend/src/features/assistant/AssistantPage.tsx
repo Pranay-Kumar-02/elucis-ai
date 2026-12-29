@@ -106,7 +106,7 @@ function AssistantView({
                     aria-current={s.id === session ? "page" : undefined}
                     className={cn(
                       "w-full truncate rounded-md px-3 py-2 text-left text-small text-ink-2 hover:bg-muted disabled:opacity-60",
-                      s.id === session && "bg-lagoon-tint font-medium text-lagoon",
+                      s.id === session && "bg-accent-soft font-medium text-accent-text",
                     )}
                     onClick={() => {
                       choose(s.id);
@@ -175,7 +175,7 @@ function AssistantView({
                     <li key={q}>
                       <button
                         type="button"
-                        className="rounded-full border border-hairline bg-quote-paper px-3.5 py-1.5 text-left text-small text-ink hover:border-lagoon hover:text-lagoon"
+                        className="rounded-full border border-hairline bg-surface-2 px-3.5 py-1.5 text-left text-small text-ink hover:border-accent hover:text-accent-text"
                         onClick={() => void submit(q)}
                       >
                         {q}

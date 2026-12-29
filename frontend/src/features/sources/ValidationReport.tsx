@@ -213,7 +213,7 @@ export function ValidationReport({
         )}
       </div>
       {action && (
-        <div className="flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t bg-mist px-6 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t bg-background px-6 py-3">
           {action}
         </div>
       )}

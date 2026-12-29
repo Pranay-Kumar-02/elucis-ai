@@ -87,11 +87,11 @@ describe("application shell", () => {
       "href",
       "/requests",
     );
-    expect(within(nav).getByRole("link", { name: "Assistant" })).toHaveAttribute(
-      "href",
-      "/assistant",
-    );
-    expect(within(nav).queryByText("Coming next")).toBeNull(); // every section is built
+    expect(within(nav).getByRole("link", { name: "Metrics" })).toHaveAttribute("href", "/metrics");
+    // The Assistant opens from its own button on every page.
+    expect(within(nav).queryByRole("link", { name: "Assistant" })).toBeNull();
+    expect(within(nav).getByRole("list", { name: "Feedback" })).toBeInTheDocument();
+    expect(within(nav).getByRole("list", { name: "Decide" })).toBeInTheDocument();
   });
 
   it("marks Settings as the current section on every settings tab", async () => {

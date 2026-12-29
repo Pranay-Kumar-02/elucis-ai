@@ -23,7 +23,7 @@ export function UserMenu() {
     <div className="ml-1 flex items-center gap-1 border-l pl-3">
       <span
         aria-hidden
-        className="flex size-7 items-center justify-center rounded-full bg-accent text-caption font-semibold text-accent-foreground"
+        className="flex size-7 items-center justify-center rounded-full bg-hover text-caption font-semibold text-ink"
       >
         {initials}
       </span>

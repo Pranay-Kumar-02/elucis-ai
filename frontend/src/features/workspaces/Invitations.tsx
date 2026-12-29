@@ -21,7 +21,7 @@ export function NewInviteLink({ created }: { created: InvitationCreatedOut }) {
   const [copied, setCopied] = useState(false);
   const link = inviteLink(created.token);
   return (
-    <div role="status" className="space-y-2 rounded-lg border border-lagoon/30 bg-lagoon/5 p-4">
+    <div role="status" className="space-y-2 rounded-lg border border-accent/30 bg-accent/5 p-4">
       <p className="text-small text-ink">
         Invitation for <span className="font-medium">{created.invitation.email}</span> as{" "}
         {roleLabels[created.invitation.role]}. Send them this link; it works once, until{" "}

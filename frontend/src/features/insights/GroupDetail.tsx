@@ -53,7 +53,7 @@ export function DecisionLinks({
           <dt className="text-ink-3">Priority</dt>
           <dd>
             {links.priority ? (
-              <Link className="text-lagoon hover:underline" to={`/priorities?item=${id}`}>
+              <Link className="text-accent-text hover:underline" to={`/priorities?item=${id}`}>
                 Rank {links.priority.rank} of {links.priority.of}, score{" "}
                 {links.priority.score.toLocaleString()}
               </Link>
@@ -69,7 +69,7 @@ export function DecisionLinks({
               ? "No PRD yet."
               : links.prds.map((prd) => (
                   <p key={prd.id} className="flex flex-wrap items-center gap-2">
-                    <Link className="text-lagoon hover:underline" to={`/prds/${prd.id}`}>
+                    <Link className="text-accent-text hover:underline" to={`/prds/${prd.id}`}>
                       {prd.title}
                     </Link>
                     <StatusChip status={prd.status} />
@@ -79,7 +79,7 @@ export function DecisionLinks({
           <dt className="text-ink-3">Roadmap</dt>
           <dd>
             {links.roadmap ? (
-              <Link className="text-lagoon hover:underline" to="/roadmap">
+              <Link className="text-accent-text hover:underline" to="/roadmap">
                 {laneLabels[links.roadmap.lane]} on “{links.roadmap.name}”
               </Link>
             ) : (
@@ -124,7 +124,7 @@ export function LinkedRecords({
               <li key={r.id}>
                 <button
                   type="button"
-                  className="w-full py-2.5 text-left hover:bg-mist/60"
+                  className="w-full py-2.5 text-left hover:bg-background/60"
                   onClick={() => {
                     openRecord(r.id);
                   }}
@@ -148,7 +148,7 @@ export function LinkedRecords({
         <Button
           variant="ghost"
           size="sm"
-          className="-ml-2 text-lagoon"
+          className="-ml-2 text-accent-text"
           disabled={records.isFetchingNextPage}
           onClick={() => void records.fetchNextPage()}
         >

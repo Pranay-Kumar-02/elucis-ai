@@ -97,7 +97,10 @@ describe("global search (IMP-88)", () => {
     await userEvent.type(box, "pasword reset{Enter}");
 
     expect(await screen.findByRole("heading", { name: "Search" })).toBeInTheDocument();
-    expect(queries(fetchMock)).toContain("pasword reset");
+    // The page can show its heading a moment before it sends the request.
+    await waitFor(() => {
+      expect(queries(fetchMock)).toContain("pasword reset");
+    });
     const themes = await screen.findByRole("region", { name: "Themes" });
     expect(within(themes).getByRole("link", { name: /Password reset emails/ })).toHaveAttribute(
       "href",

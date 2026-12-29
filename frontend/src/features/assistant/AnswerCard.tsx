@@ -78,7 +78,7 @@ export function Statements({
             return (
               <CitationChip
                 key={recordId}
-                className="mr-1 px-2 py-0 align-baseline text-caption"
+                className="mr-1"
                 aria-label={`Open quote ${n ? String(n) : c.code}`}
                 onClick={() => {
                   openRecord(recordId);
@@ -107,7 +107,7 @@ function CountsChart({ chart }: { chart: ChatChart }) {
             </span>
             <span className="h-2 rounded-full bg-hairline">
               <span
-                className="block h-2 rounded-full bg-lagoon"
+                className="block h-2 rounded-full bg-accent"
                 style={{ width: `${String(((i.record_count ?? 0) / max) * 100)}%` }}
               />
             </span>
@@ -155,7 +155,7 @@ function Links({ links }: { links: ChatLink[] }) {
         <span key={link.code} className="inline-flex flex-wrap gap-1">
           <Link
             to={linkTarget(link)}
-            className="inline-flex items-center gap-1 rounded-full border border-hairline bg-card px-3 py-1 text-small text-ink-2 hover:border-lagoon hover:text-lagoon"
+            className="inline-flex items-center gap-1 rounded-full border border-hairline bg-card px-3 py-1 text-small text-ink-2 hover:border-accent hover:text-accent-text"
           >
             <span className="text-ink-3">{linkKinds[link.kind]}</span> {link.title}
             <ChevronRight className="size-3.5" aria-hidden />
@@ -163,7 +163,7 @@ function Links({ links }: { links: ChatLink[] }) {
           {link.rank !== null && link.kind !== "prd" && (
             <Link
               to={`/priorities?item=${link.id}`}
-              className="inline-flex items-center rounded-full border border-hairline bg-card px-3 py-1 text-small text-ink-2 tabular-nums hover:border-lagoon hover:text-lagoon"
+              className="inline-flex items-center rounded-full border border-hairline bg-card px-3 py-1 text-small text-ink-2 tabular-nums hover:border-accent hover:text-accent-text"
             >
               Priority #{link.rank}
             </Link>
@@ -205,7 +205,7 @@ export function Quotes({ evidence, title }: { evidence: ChatEvidence[]; title: s
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="-mr-2 font-medium text-lagoon"
+                  className="-mr-2 font-medium text-accent-text"
                   onClick={() => {
                     if (e.record_id) openRecord(e.record_id);
                   }}
@@ -304,7 +304,7 @@ function Feedback({
         size="sm"
         aria-pressed={value === "helpful"}
         disabled={busy}
-        className={cn(value === "helpful" && "text-lagoon")}
+        className={cn(value === "helpful" && "text-accent-text")}
         onClick={() => {
           onChange("helpful");
         }}
@@ -316,7 +316,7 @@ function Feedback({
         size="sm"
         aria-pressed={value === "incorrect"}
         disabled={busy}
-        className={cn(value === "incorrect" && "text-ember")}
+        className={cn(value === "incorrect" && "text-warning")}
         onClick={() => {
           onChange("incorrect");
         }}
@@ -356,7 +356,7 @@ export function AnswerCard({
       )}
       {answer.kind === "out_of_scope" && <p className="text-body text-ink-2">{answer.text}</p>}
       {answer.kind === "error" && (
-        <p className="text-body text-ember" role="alert">
+        <p className="text-body text-destructive" role="alert">
           {answer.text}
         </p>
       )}

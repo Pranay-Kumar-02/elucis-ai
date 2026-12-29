@@ -83,6 +83,7 @@ function HealthRow({ data }: { data: ObservabilityOut }) {
             key={key}
             label={name}
             value={label}
+            word
             tone={check?.status === "ok" ? "success" : "destructive"}
             hint={check?.detail ?? (check?.latency_ms != null ? `${check.latency_ms} ms` : null)}
           />
@@ -91,6 +92,7 @@ function HealthRow({ data }: { data: ObservabilityOut }) {
       <Stat
         label="Queue"
         value={`${data.queue.waiting.toLocaleString()} waiting`}
+        word
         tone={
           data.queue.oldest_wait_seconds && data.queue.oldest_wait_seconds > 60
             ? "attention"
@@ -204,7 +206,7 @@ function ErrorsPanel({ errors, period }: { errors: JobErrorOut[]; period: string
                   <TableCell>
                     {e.import_id ? (
                       <Link
-                        className="text-lagoon underline-offset-2 hover:underline"
+                        className="text-accent-text underline-offset-2 hover:underline"
                         to={`/imports/${e.import_id}`}
                       >
                         {jobTypes[e.job_type] ?? e.job_type}

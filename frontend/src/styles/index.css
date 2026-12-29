@@ -10,116 +10,109 @@
 @custom-variant short (@media (max-height: 940px));
 
 /*
- * "The Evidence Room" design tokens. shadcn/ui variable names are kept and mapped onto the
- * palette; the named tokens below them are the design's own vocabulary.
- * Three surfaces only: mist (page), white panels (surface) and quote paper.
- * Lagoon is for actions, links and selection; ember means "pain point"; marigold and the
- * highlighter belong to customer evidence. Everything else stays neutral.
+ * "The Evidence Room" design tokens: warm paper by day, near black by night, one brass gold.
+ * Gold marks what matters: sign in, Ask Elucis, send, the active navigation marker, rank
+ * bars, citation chips and focus. `accent` is for fills and lines; small gold text is always
+ * `accent-text`, because `accent` is too pale for text on the light theme. The main button is
+ * plain ink. Success, warning and destructive keep their own colours.
  */
 :root {
   --radius: 0.625rem;
 
-  /* Palette */
-  --mist: #f3f5f4;
-  --surface: #ffffff;
-  --ink: #0f1e26;
-  --ink-2: #3e4d55;
-  --ink-3: #5b6a72;
-  --hairline: #dde3e2;
-  --lagoon: #0e6f7c;
-  --lagoon-hover: #0b5d68;
-  --lagoon-tint: #eef6f7;
-  --rail: #0a2f36;
-  --rail-raised: #134a53;
-  --rail-border: #1b5560;
-  --rail-text: #cfe3e6;
-  --rail-muted: #9bb9be;
-  --signal: #5cc6d2;
-  /* Status dots on the rail: bright enough for the dark rail in both modes. */
-  --rail-ok: #45c08a;
-  --rail-warn: #e0a94a;
-  --rail-alert: #f07a70;
-  --marigold: #e3a51a;
-  --highlight: #f7dd9b;
-  --quote-paper: #fbfaf6;
-  --quote-border: #ece6d6;
-  --ember: #a8432a;
-  --ember-bar: #c4553a;
-  --ember-soft: #f9e6df;
-  --success: #156b45; /* 4.5:1 on its own 15% tint over mist (WCAG AA, QA) */
-  --warning: #8a5a0e;
-  --track: #e8edec;
-  /* Chart series, fixed order (dataviz validator: light on #ffffff, dark on #121e23). */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
+  --background: #f2f0ea;
+  --surface: #fffdf2;
+  --surface-2: #f7f4ec;
+  --sidebar: #ebe7dd;
+  --panel: #faf8f1;
+  --hover: #e4ded2;
+  --hairline: #ddd0c8;
+  --hairline-strong: #cbbdb2;
+  --ink: #000000;
+  --ink-2: #45413c;
+  --ink-3: #69635b;
+  --quote: #1e1c1a;
+  --accent: #8c6a2f;
+  --accent-hover: #6e5222;
+  --accent-text: #6e5222;
+  --on-accent: #fffdf2;
+  --accent-soft: #ede3cc;
+  --accent-glow: rgb(140 106 47 / 28%);
+  --highlight: rgb(201 169 110 / 55%);
+  --bubble: #e8e1d6;
+  --field: #f7f4ec;
+  --glow: rgb(201 169 110 / 38%);
+  --shadow: rgb(60 45 30 / 12%);
+  --heading-from: #000000;
+  --heading-to: #3a3632;
+  --success: #156b45;
+  --warning: #8a4b08;
+  --destructive: #b3261e;
+  /* Chart series, fixed order: gold, clay, olive, brown. Every pair is checked for colour blindness, and
+     each has 3:1 contrast on the surface of its theme. */
+  --series-1: #a98369;
+  --series-2: #8c352d;
+  --series-3: #5c8b11;
+  --series-4: #432f07;
+  /* Liquid metal of the sign-in sculpture, dark to light. */
+  --metal-deep: #4a3210;
+  --metal-gold: #c8963c;
+  --metal-pale: #fff3d6;
+  --metal-warm: #d4b47a;
 
   /* shadcn names */
-  --background: var(--mist);
   --foreground: var(--ink);
   --card: var(--surface);
   --card-foreground: var(--ink);
   --popover: var(--surface);
   --popover-foreground: var(--ink);
-  --primary: var(--lagoon);
-  --primary-foreground: #ffffff;
-  --secondary: var(--track);
+  --secondary: var(--hover);
   --secondary-foreground: var(--ink);
-  --muted: var(--track);
+  --muted: var(--hover);
   --muted-foreground: var(--ink-3);
-  --accent: var(--lagoon-tint);
-  --accent-foreground: var(--lagoon-hover);
-  --destructive: #b3261e;
-  --evidence: var(--marigold);
-  --evidence-soft: #fbf1d9;
-  --evidence-foreground: #7a5200;
   --border: var(--hairline);
-  --input: #879599;
-  --ring: var(--lagoon);
-  --sidebar: var(--rail);
-  --sidebar-foreground: var(--rail-text);
-  --sidebar-border: var(--rail-border);
+  --input: var(--hairline-strong);
+  --ring: var(--accent);
 }
 
-.dark {
-  --mist: #0c1519;
-  --surface: #121e23;
-  --ink: #e6eef0;
-  --ink-2: #b5c4c8;
-  --ink-3: #8fa2a8;
-  --hairline: #22343a;
-  --lagoon: #4fb8c4;
-  --lagoon-hover: #72c8d2;
-  --lagoon-tint: #133239;
-  /* A touch lighter than the page, with a visible edge, so the sidebar reads as its own
-   * surface; rail text stays AA on rail and on rail-raised. */
-  --rail: #0f2b32;
-  --rail-raised: #123e47;
-  --rail-border: #2a5a64;
-  --rail-text: #cfe3e6;
-  --rail-muted: #9bb9be;
-  --signal: #5cc6d2;
-  --marigold: #f2c14e;
-  --highlight: #5a4512;
-  --quote-paper: #17221f;
-  --quote-border: #2c3a33;
-  --ember: #e57a5e;
-  --ember-bar: #d8694d;
-  --ember-soft: #3a211a;
-  --success: #45c08a;
-  --warning: #e0a94a;
-  --track: #1c2b31;
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-
-  --primary-foreground: #06252a;
-  --destructive: #f07a70;
-  --evidence-soft: #2b2414;
-  --evidence-foreground: #f3c25a;
-  --input: #5a7178;
+/* On screen only: paper is white, so prints always use the light values. */
+@media not print {
+  .dark {
+    --background: #141414;
+    --surface: #1c1c1c;
+    --surface-2: #232323;
+    --sidebar: #101010;
+    --panel: #181818;
+    --hover: #2a2a2a;
+    --hairline: #2e2e2e;
+    --hairline-strong: #3c3c3c;
+    --ink: #fffdf2;
+    --ink-2: #bdb7af;
+    --ink-3: #a09a91;
+    --quote: #f2f0ea;
+    --accent: #d4b47a;
+    --accent-hover: #e2c894;
+    --accent-text: #e2c894;
+    --on-accent: #141414;
+    --accent-soft: rgb(212 180 122 / 16%);
+    --accent-glow: rgb(212 180 122 / 24%);
+    --highlight: rgb(212 180 122 / 30%);
+    --bubble: #2a2a2a;
+    --field: #121212;
+    --glow: rgb(212 180 122 / 13%);
+    --shadow: rgb(0 0 0 / 60%);
+    --heading-from: #fffdf2;
+    --heading-to: #d9c9a8;
+    --success: #4fb98b;
+    --warning: #f2b56b;
+    --destructive: #ff8a6b;
+    --series-1: #dc9e12;
+    --series-2: #f6c3bb;
+    --series-3: #87d576;
+    --series-4: #a95f23;
+    --metal-deep: #2a1c08;
+    --metal-gold: #d9a441;
+    --metal-warm: #8c6a2f;
+  }
 }
 
 /*
@@ -139,14 +132,14 @@
   --text-section--line-height: 1.625rem;
   --text-title: 1.625rem;
   --text-title--line-height: 2.125rem;
-  --text-page: 2.125rem;
-  --text-page--line-height: 2.625rem;
+  --text-page: 1.875rem;
+  --text-page--line-height: 2.375rem;
   --text-display: 2.375rem;
   --text-display--line-height: 2.875rem;
   --text-hero: 3.5rem;
   --text-hero--line-height: 1.04;
-  --text-stat: 2.5rem;
-  --text-stat--line-height: 2.75rem;
+  --text-stat: 2rem;
+  --text-stat--line-height: 2.375rem;
   --text-voice: 1.25rem;
   --text-voice--line-height: 1.875rem;
   --text-voice-sm: 1.0625rem;
@@ -162,59 +155,45 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 6px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-evidence: var(--evidence);
-  --color-evidence-soft: var(--evidence-soft);
-  --color-evidence-foreground: var(--evidence-foreground);
-  --color-surface: var(--surface);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-mist: var(--mist);
+  --color-panel: var(--panel);
+  --color-hover: var(--hover);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
-  --color-hairline: var(--hairline);
-  --color-lagoon: var(--lagoon);
-  --color-lagoon-hover: var(--lagoon-hover);
-  --color-lagoon-tint: var(--lagoon-tint);
-  --color-rail: var(--rail);
-  --color-rail-raised: var(--rail-raised);
-  --color-rail-border: var(--rail-border);
-  --color-rail-text: var(--rail-text);
-  --color-rail-muted: var(--rail-muted);
-  --color-signal: var(--signal);
-  --color-rail-ok: var(--rail-ok);
-  --color-rail-warn: var(--rail-warn);
-  --color-rail-alert: var(--rail-alert);
-  --color-marigold: var(--marigold);
+  --color-quote: var(--quote);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-glow: var(--accent-glow);
   --color-highlight: var(--highlight);
-  --color-quote-paper: var(--quote-paper);
-  --color-quote-border: var(--quote-border);
-  --color-ember: var(--ember);
-  --color-ember-bar: var(--ember-bar);
-  --color-ember-soft: var(--ember-soft);
-  --color-track: var(--track);
+  --color-bubble: var(--bubble);
+  --color-field: var(--field);
+  --color-glow: var(--glow);
+  --color-shadow: var(--shadow);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
   --color-series-3: var(--series-3);
@@ -248,17 +227,25 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* Native checkboxes and radio buttons would otherwise use the browser's blue. */
+  input {
+    accent-color: var(--accent);
+  }
   /* The evidence phrase: a highlighter stroke under the words, never a filled box. */
   mark {
-    background: linear-gradient(transparent 56%, var(--highlight) 56%);
+    background: linear-gradient(transparent 55%, var(--highlight) 55%);
     color: inherit;
     padding: 0 0.08em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -273,4 +260,42 @@
 @utility animate-bar-grow {
   transform-origin: left center;
   animation: bar-grow 700ms var(--ease-out-quart) both;
+}
+
+/*
+ * The entrance of a page's main blocks: a short rise. It starts dimmed, never hidden, so the
+ * content is readable from the first frame and without animation support.
+ */
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0.4;
+  }
+}
+@utility animate-rise {
+  animation: rise 450ms var(--ease-out-quart);
+}
+
+/* The Assistant panel and the record drawer slide in from the right edge. */
+@keyframes slide-panel {
+  from {
+    transform: translateX(28px);
+    opacity: 0.4;
+  }
+}
+@utility animate-slide-panel {
+  animation: slide-panel 350ms var(--ease-out-quart);
+}
+
+/* Page headings and the sign-in headline: ink that warms towards the bottom. */
+@utility heading-gradient {
+  background: linear-gradient(var(--heading-from), var(--heading-to)) text;
+  color: transparent;
+  /* Room for descenders, which a tight line height would cut off. */
+  padding-bottom: 0.14em;
+  /* Browsers leave backgrounds out of prints, so paper gets plain ink. */
+  @media print {
+    background: none;
+    color: var(--ink);
+  }
 }

@@ -10,8 +10,8 @@ const isTyping = (el: EventTarget | null) =>
   (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
 /**
- * The search box in the top bar (IMP-88). Enter opens `/search?q=`; "/" focuses it from
- * anywhere that is not a text field. On small screens it is an icon that opens the page.
+ * The search box in the top bar (IMP-88). Enter opens `/search?q=`; Ctrl K (or Cmd K)
+ * focuses it from anywhere, and "/" from anywhere that is not a text field. On small screens it is an icon that opens the page.
  */
 export function HeaderSearch() {
   const navigate = useNavigate();
@@ -21,16 +21,24 @@ export function HeaderSearch() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
-      if (!input.current?.offsetParent) return; // hidden on small screens
-      e.preventDefault();
-      input.current.focus();
+      const command = e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey;
+      const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target);
+      if (!command && !slash) return;
+      // The search page has its own box; on small screens the box is hidden behind an icon.
+      const box = input.current ?? document.querySelector<HTMLInputElement>("main [type=search]");
+      if (box?.offsetParent) {
+        e.preventDefault();
+        box.focus();
+      } else if (command) {
+        e.preventDefault();
+        void navigate("/search");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [navigate]);
 
   if (location.pathname === "/search") return null; // the page has its own box
 
@@ -38,7 +46,7 @@ export function HeaderSearch() {
     <>
       <form
         role="search"
-        className="hidden lg:block"
+        className="hidden min-w-0 flex-1 lg:block lg:max-w-105"
         onSubmit={(e) => {
           e.preventDefault();
           const q = text.trim();
@@ -51,7 +59,7 @@ export function HeaderSearch() {
         <label htmlFor="header-search" className="sr-only">
           Search this workspace
         </label>
-        <div className="relative w-64">
+        <div className="relative">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3"
             aria-hidden
@@ -62,18 +70,18 @@ export function HeaderSearch() {
             type="search"
             value={text}
             maxLength={200}
-            placeholder="Search"
-            aria-keyshortcuts="/"
-            className="h-9 pr-8 pl-9"
+            placeholder="Search records, themes, PRDs"
+            aria-keyshortcuts="Control+K Meta+K /"
+            className="h-10 bg-card pr-16 pl-9 text-small"
             onChange={(e) => {
               setText(e.target.value);
             }}
           />
           <kbd
             aria-hidden
-            className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-hairline px-1.5 text-caption text-ink-3"
+            className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-hairline-strong px-1.5 text-caption text-ink-2"
           >
-            /
+            Ctrl K
           </kbd>
         </div>
       </form>

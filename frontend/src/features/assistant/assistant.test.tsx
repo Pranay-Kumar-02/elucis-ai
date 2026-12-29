@@ -405,9 +405,9 @@ describe("Assistant on every page (IMP-81)", () => {
       }),
     );
     const view = await renderSignedIn("/themes");
-    const open = await screen.findByRole("button", { name: "Open the Assistant" });
+    const open = await screen.findByRole("button", { name: "Ask Elucis" });
     await userEvent.click(open);
-    const panel = await screen.findByRole("dialog", { name: "Assistant" });
+    const panel = await screen.findByRole("dialog", { name: "Ask Elucis" });
     expect(open).toHaveAttribute("aria-expanded", "true");
     expect(
       await within(panel).findByRole("list", { name: "Suggested questions" }),
@@ -418,6 +418,9 @@ describe("Assistant on every page (IMP-81)", () => {
     expect(
       await within(panel).findByText(/Checkout freezes after customers tap Pay\./),
     ).toBeInTheDocument();
+    expect(within(panel).getByText(/^Read as:/)).toHaveTextContent(
+      "Read as: Why does checkout freeze?",
+    );
     await userEvent.click(within(panel).getByText("How this answer was built"));
     expect(within(panel).getByText(/the closest names in this workspace/)).toHaveTextContent(
       "Read the question with “chekout” as “checkout”",
@@ -434,8 +437,8 @@ describe("Assistant on every page (IMP-81)", () => {
 
     // After a reload the panel reopens the same conversation.
     await renderSignedIn("/priorities");
-    await userEvent.click(await screen.findByRole("button", { name: "Open the Assistant" }));
-    const again = await screen.findByRole("dialog", { name: "Assistant" });
+    await userEvent.click(await screen.findByRole("button", { name: "Ask Elucis" }));
+    const again = await screen.findByRole("dialog", { name: "Ask Elucis" });
     expect(
       await within(again).findByText(/Checkout freezes after customers tap Pay\./),
     ).toBeInTheDocument();
@@ -451,14 +454,14 @@ describe("Assistant on every page (IMP-81)", () => {
     mockFetch(handlers());
     const view = await renderSignedIn("/assistant");
     expect(await screen.findByLabelText("Ask about this workspace")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open the Assistant" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask Elucis" })).toBeNull();
     view.unmount();
 
     window.localStorage.setItem(`elucis.assistantSession.${workspaceId}`, "gone");
     mockFetch(handlers());
     await renderSignedIn("/themes");
-    await userEvent.click(await screen.findByRole("button", { name: "Open the Assistant" }));
-    const panel = await screen.findByRole("dialog", { name: "Assistant" });
+    await userEvent.click(await screen.findByRole("button", { name: "Ask Elucis" }));
+    const panel = await screen.findByRole("dialog", { name: "Ask Elucis" });
     expect(
       await within(panel).findByRole("list", { name: "Suggested questions" }),
     ).toBeInTheDocument();
@@ -473,8 +476,8 @@ describe("Assistant on every page (IMP-81)", () => {
       }),
     );
     const view = await renderSignedIn("/themes");
-    await userEvent.click(await screen.findByRole("button", { name: "Open the Assistant" }));
-    const panel = await screen.findByRole("dialog", { name: "Assistant" });
+    await userEvent.click(await screen.findByRole("button", { name: "Ask Elucis" }));
+    const panel = await screen.findByRole("dialog", { name: "Ask Elucis" });
     expect(await within(panel).findByText(/run it first/)).toBeInTheDocument();
     expect(within(panel).queryByLabelText("Ask about this workspace")).toBeNull();
     view.unmount();
@@ -483,8 +486,8 @@ describe("Assistant on every page (IMP-81)", () => {
       handlers({ [`${WS}/chat/sessions`]: () => apiError(500, "internal", "Server error.") }),
     );
     await renderSignedIn("/themes");
-    await userEvent.click(await screen.findByRole("button", { name: "Open the Assistant" }));
-    const failed = await screen.findByRole("dialog", { name: "Assistant" });
+    await userEvent.click(await screen.findByRole("button", { name: "Ask Elucis" }));
+    const failed = await screen.findByRole("dialog", { name: "Ask Elucis" });
     expect(await within(failed).findByText("The assistant could not load")).toBeInTheDocument();
   });
 });

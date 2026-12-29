@@ -11,15 +11,17 @@ import {
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { PainBadge } from "@/components/evidence/Chips";
+import { FactChip, PainBadge } from "@/components/evidence/Chips";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Panel, PanelHeader } from "@/components/layout/Panel";
+import { Stat, StatRow } from "@/components/layout/Stat";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { product } from "@/config/product";
 import { AnalysisPanel } from "@/features/analysis/AnalysisPanel";
 import { isActive, useAnalysisStatus } from "@/features/analysis/queries";
+import { PipelineStrip } from "@/features/dashboard/PipelineStrip";
 import { formatWhen, statusLabels } from "@/features/imports/labels";
 import { useImports } from "@/features/imports/queries";
 import { percent } from "@/features/insights/format";
@@ -49,12 +51,12 @@ interface Step {
 function StepRow({ step, index }: { step: Step; index: number }) {
   const Icon = step.state === "done" ? CheckCircle2 : Circle;
   return (
-    <li className={cn("flex gap-4 px-6 py-5", step.state === "current" && "bg-lagoon-tint/60")}>
+    <li className={cn("flex gap-4 px-6 py-5", step.state === "current" && "bg-surface-2")}>
       <Icon
         className={cn(
           "mt-0.5 size-5 shrink-0",
           step.state === "done" && "text-success",
-          step.state === "current" && "text-lagoon",
+          step.state === "current" && "text-accent-text",
           step.state === "later" && "text-ink-3/60",
         )}
         aria-label={
@@ -111,30 +113,27 @@ function PrivateByDesign({ ws }: { ws: string | undefined }) {
     },
   ];
   return (
-    <section
-      aria-labelledby="private-heading"
-      className="rounded-xl bg-rail p-6 text-rail-text dark:border dark:border-rail-border"
-    >
+    <section aria-labelledby="private-heading" className="rounded-xl border bg-card p-6">
       <div className="flex items-center gap-2">
-        <Lock className="size-4 text-signal" aria-hidden />
-        <h2 id="private-heading" className="text-heading font-semibold text-white">
+        <Lock className="size-4 text-success" aria-hidden />
+        <h2 id="private-heading" className="text-heading font-semibold">
           Private by design
         </h2>
       </div>
       <ul className="mt-5 space-y-4">
         {items.map(({ icon: Icon, title, text }) => (
           <li key={title} className="flex gap-3">
-            <Icon className="mt-0.5 size-4 shrink-0 text-rail-muted" aria-hidden />
+            <Icon className="mt-0.5 size-4 shrink-0 text-ink-2" aria-hidden />
             <div>
-              <p className="text-small font-medium text-white">{title}</p>
-              <p className="text-small text-rail-muted">{text}</p>
+              <p className="text-small font-medium">{title}</p>
+              <p className="text-small text-ink-2">{text}</p>
             </div>
           </li>
         ))}
       </ul>
       <Link
         to="/settings/general"
-        className="mt-5 inline-flex items-center gap-1 text-small font-medium text-signal underline-offset-4 hover:underline"
+        className="mt-5 inline-flex items-center gap-1 text-small font-medium text-accent-text underline-offset-4 hover:underline"
       >
         Privacy settings
         <ArrowRight className="size-3.5" aria-hidden />
@@ -143,83 +142,67 @@ function PrivateByDesign({ ws }: { ws: string | undefined }) {
   );
 }
 
-const sum = (values: Record<string, number> | undefined) =>
-  Object.values(values ?? {}).reduce((a, b) => a + b, 0);
-
-/**
- * Imported → cleaned and masked → analysed → decide. Each step shows its own figure: rows
- * received, records kept after cleaning (with what was set aside and masked), and what the
- * analysis found. No step repeats another's number.
- */
-function Pipeline({ imports, data }: { imports: ImportOut[]; data: InsightsOut | undefined }) {
-  // Feedback only: metric rows are usage data, never cleaned, masked or analysed here.
-  const done = imports.filter((i) => i.report && i.source_type !== "metrics");
-  const received = done.reduce((n, i) => n + (i.report?.received ?? 0), 0);
-  const kept = done.reduce((n, i) => n + (i.report?.imported ?? 0), 0);
-  const masked = done.reduce((n, i) => n + sum(i.report?.pii_masked), 0);
-  const count = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
-  const steps = [
-    {
-      title: "Imported",
-      value: received.toLocaleString(),
-      note: `rows received from ${count(done.length, "import")}`,
-    },
-    {
-      title: "Cleaned and masked",
-      value: kept.toLocaleString(),
-      note: `${(received - kept).toLocaleString()} set aside · ${masked.toLocaleString()} masked`,
-    },
-    {
-      title: "Analysed",
-      value: data ? count(data.themes.length, "theme") : "–",
-      note: data
-        ? `${count(data.pain_points, "pain point")} · ${count(data.requests.length, "request group")}`
-        : "no analysis yet",
-    },
-  ];
-  const ranked = data ? data.pain_points + data.requests.length : 0;
+/** The finding that matters most: the loudest pain point beside a customer's own words. */
+function Hero({ data }: { data: InsightsOut }) {
+  const { subject, detail } = buildHeadline(data, byReach(data.themes));
+  if (!subject) return null;
+  const quote = subject.evidence.find((e) => e.cited) ?? subject.evidence[0];
   return (
-    <section aria-labelledby="pipeline-heading" className="space-y-4">
-      <h2 id="pipeline-heading" className="text-section font-semibold">
-        From raw feedback to decisions
-      </h2>
-      <ol className="grid overflow-hidden rounded-xl border bg-card sm:grid-cols-2 lg:grid-cols-4">
-        {steps.map((s, i) => (
-          <li key={s.title} className="relative border-b p-5 sm:border-r lg:border-b-0">
-            <p className="flex items-center gap-2 text-small font-medium text-ink-2">
-              <span className="flex size-5 items-center justify-center rounded-full bg-lagoon-tint text-caption text-lagoon">
-                {i + 1}
-              </span>
-              {s.title}
-            </p>
-            <p className="mt-3 text-title font-semibold tracking-[-0.015em] text-ink">{s.value}</p>
-            <p className="mt-1 text-small text-ink-3">{s.note}</p>
-          </li>
-        ))}
-        <li className="p-5">
-          <p className="flex items-center gap-2 text-small font-medium text-ink-2">
-            <span className="flex size-5 items-center justify-center rounded-full bg-lagoon-tint text-caption text-lagoon">
-              4
-            </span>
-            Decide
-          </p>
-          <p className="mt-3 text-title font-semibold tracking-[-0.015em] text-ink">
-            {data ? `${ranked.toLocaleString()} ${ranked === 1 ? "priority" : "priorities"}` : "–"}
-          </p>
-          {data ? (
-            <Link
-              to="/priorities"
-              className="mt-1 inline-flex items-center gap-1 text-small font-medium text-lagoon underline-offset-4 hover:underline"
-            >
-              Ranked and scored, with PRDs and a roadmap
-              <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
-          ) : (
-            <p className="mt-1 text-small text-ink-3">after the first analysis</p>
-          )}
-        </li>
-      </ol>
+    <section
+      aria-label="Headline"
+      className={cn(
+        "grid animate-rise grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card",
+        quote && "lg:grid-cols-2",
+      )}
+    >
+      <div className="flex flex-col items-start gap-4 p-6 sm:p-9">
+        {subject.pain_point ? (
+          <PainBadge>Loudest pain point</PainBadge>
+        ) : (
+          <FactChip>Most raised theme</FactChip>
+        )}
+        <h2 className="text-title leading-[1.15] font-semibold tracking-[-0.025em] text-balance sm:text-[2.125rem]">
+          {subject.name}
+        </h2>
+        <p className="text-section font-normal text-ink-2">{detail}</p>
+        <Link
+          to="/insights"
+          className="inline-flex items-center gap-1.5 text-body font-medium text-accent-text underline-offset-4 hover:underline"
+        >
+          See the evidence
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </div>
+      {quote && (
+        <div className="flex flex-col justify-center border-t bg-surface-2 p-6 sm:p-9 lg:border-t-0 lg:border-l">
+          <EvidenceQuote item={quote} clamp bare />
+        </div>
+      )}
     </section>
+  );
+}
+
+function KeyFigures({ data, imports }: { data: InsightsOut; imports: ImportOut[] }) {
+  const asks = data.requests.reduce((n, r) => n + r.record_count, 0);
+  const masked = imports
+    .flatMap((i) => Object.values(i.report?.pii_masked ?? {}))
+    .reduce((a, b) => a + b, 0);
+  return (
+    <StatRow>
+      <Stat label="Feedback analysed" value={data.records_analysed.toLocaleString()} />
+      <Stat
+        label="Pain points"
+        value={data.pain_points.toLocaleString()}
+        tone={data.pain_points > 0 ? "attention" : "default"}
+      />
+      <Stat label="Themes" value={data.themes.length.toLocaleString()} />
+      <Stat
+        label="Request groups"
+        value={data.requests.length.toLocaleString()}
+        hint={`${asks.toLocaleString()} ${asks === 1 ? "ask" : "asks"}`}
+      />
+      <Stat label="Personal details masked" value={masked.toLocaleString()} />
+    </StatRow>
   );
 }
 
@@ -235,7 +218,7 @@ function TopPainPoints({ data }: { data: InsightsOut }) {
         actions={
           <Link
             to="/insights"
-            className="text-small font-medium text-lagoon underline-offset-4 hover:underline"
+            className="text-small font-medium text-accent-text underline-offset-4 hover:underline"
           >
             All themes
           </Link>
@@ -336,7 +319,7 @@ function RecentActivity({
             >
               <span className="min-w-0 flex-1">
                 {a.to ? (
-                  <Link to={a.to} className="font-medium text-ink hover:text-lagoon">
+                  <Link to={a.to} className="font-medium text-ink hover:text-accent-text">
                     {a.title}
                   </Link>
                 ) : (
@@ -353,7 +336,7 @@ function RecentActivity({
   );
 }
 
-/** The dashboard once an analysis exists: headline, pipeline, pain points, what changed since
+/** The dashboard once an analysis exists: headline, key figures, pipeline, pain points, what changed since
  * the last analysis, activity. */
 function Overview({ membership }: { membership: MembershipOut }) {
   const ws = membership.workspace_id;
@@ -362,10 +345,6 @@ function Overview({ membership }: { membership: MembershipOut }) {
   const insights = useInsights(ws, {});
   const imports = useImports(ws);
   const data = insights.data;
-  const headline = data ? buildHeadline(data, byReach(data.themes)) : null;
-  const quote = headline?.subject
-    ? (headline.subject.evidence.find((e) => e.cited) ?? headline.subject.evidence[0])
-    : undefined;
   const importItems = imports.data?.items ?? [];
 
   return (
@@ -377,48 +356,25 @@ function Overview({ membership }: { membership: MembershipOut }) {
           setOpenRecord(null);
         }}
       />
-      <PageHeader
-        title="Dashboard"
-        description={`What customers are telling ${membership.workspace_name}, from import to evidence.`}
-        actions={
-          <>
+      <div className="space-y-6">
+        <AnalysisPanel
+          membership={membership}
+          title="Dashboard"
+          actions={
             <Button asChild variant="outline">
               <Link to="/imports">Import feedback</Link>
             </Button>
-            <Button asChild>
-              <Link to="/insights">Open insights</Link>
-            </Button>
-          </>
-        }
-      />
-      <div className="space-y-8">
-        <AnalysisPanel membership={membership} />
-        {insights.isPending && <Skeleton className="h-48 w-full rounded-xl" />}
-        {headline?.subject && (
-          <section
-            aria-label="Headline"
-            className="grid grid-cols-[minmax(0,1fr)] gap-6 rounded-xl border bg-card p-6 md:p-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
-          >
-            <div className="space-y-3">
-              <h2 className="text-title font-semibold tracking-[-0.015em] text-balance text-ink">
-                <span className={headline.subject.pain_point ? "text-ember" : "text-lagoon"}>
-                  {headline.subject.name}
-                </span>
-                {headline.claim}
-              </h2>
-              <p className="text-body text-ink-2">{headline.detail}</p>
-              <Link
-                to="/insights"
-                className="inline-flex items-center gap-1 text-small font-medium text-lagoon underline-offset-4 hover:underline"
-              >
-                See the evidence
-                <ArrowRight className="size-3.5" aria-hidden />
-              </Link>
-            </div>
-            {quote && <EvidenceQuote item={quote} clamp />}
-          </section>
-        )}
-        <Pipeline imports={importItems} data={data} />
+          }
+        />
+        {insights.isPending && <Skeleton className="h-72 w-full rounded-2xl" />}
+        {data && <Hero data={data} />}
+        {data && <KeyFigures data={data} imports={importItems} />}
+        <PipelineStrip
+          imports={importItems}
+          data={data}
+          current={analysis.data?.current_run}
+          latest={analysis.data?.latest_run}
+        />
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             {data && <TopPainPoints data={data} />}
@@ -526,7 +482,7 @@ export function DashboardPage() {
                 <p>{problem.text}</p>
                 <Link
                   to="/settings/system"
-                  className="font-medium text-lagoon underline-offset-4 hover:underline"
+                  className="font-medium text-accent-text underline-offset-4 hover:underline"
                 >
                   View system status
                 </Link>
@@ -544,9 +500,9 @@ export function DashboardPage() {
                     <span className="text-small text-ink-3">
                       {done} of {steps.length} complete
                     </span>
-                    <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-track sm:block">
+                    <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-hover sm:block">
                       <span
-                        className="block h-full rounded-full bg-lagoon transition-[width] duration-500"
+                        className="block h-full rounded-full bg-accent transition-[width] duration-500"
                         style={{ width: `${String((done / steps.length) * 100)}%` }}
                       />
                     </span>

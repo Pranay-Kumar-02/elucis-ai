@@ -128,7 +128,7 @@ function Card({
         "relative rounded-xl border bg-card p-4",
         canEdit && "cursor-grab active:cursor-grabbing",
         dropBefore &&
-          "before:absolute before:inset-x-2 before:-top-2 before:h-0.5 before:rounded-full before:bg-lagoon",
+          "before:absolute before:inset-x-2 before:-top-2 before:h-0.5 before:rounded-full before:bg-accent",
       )}
       aria-label={item.title}
     >
@@ -139,18 +139,18 @@ function Card({
             {item.kind === "theme" ? (
               <PainBadge />
             ) : (
-              <span className="rounded-full bg-lagoon-tint px-2.5 py-0.5 font-medium text-lagoon">
+              <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-medium text-accent-text">
                 Feature request
               </span>
             )}
             {item.rank !== null && <span>Rank {item.rank}</span>}
             {item.manual_position && (
-              <span className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3">
+              <span className="rounded-full bg-background px-2 py-0.5 text-caption text-ink-3">
                 Placed by hand
               </span>
             )}
             {item.carried_over && (
-              <span className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3">
+              <span className="rounded-full bg-background px-2 py-0.5 text-caption text-ink-3">
                 Carried over from previous run
               </span>
             )}
@@ -178,7 +178,7 @@ function Card({
             {item.in_current_run && (
               <Link
                 to={`/priorities?item=${item.source_id}`}
-                className="font-medium text-lagoon underline-offset-4 hover:underline"
+                className="font-medium text-accent-text underline-offset-4 hover:underline"
               >
                 Score and evidence
               </Link>
@@ -186,7 +186,7 @@ function Card({
             {item.prd ? (
               <Link
                 to={`/prds/${item.prd.id}`}
-                className="inline-flex items-center gap-1 font-medium text-lagoon underline-offset-4 hover:underline"
+                className="inline-flex items-center gap-1 font-medium text-accent-text underline-offset-4 hover:underline"
               >
                 <FileText className="size-3.5" aria-hidden /> PRD (
                 {prdStatus[item.prd.status] ?? item.prd.status})
@@ -287,8 +287,8 @@ function Board({ ws, roadmap, canEdit }: { ws: string; roadmap: RoadmapOut; canE
               key={lane}
               aria-labelledby={`lane-${lane}`}
               className={cn(
-                "rounded-2xl border bg-mist/60 p-3",
-                target?.lane === lane && "border-lagoon",
+                "rounded-2xl border bg-background/60 p-3",
+                target?.lane === lane && "border-accent",
               )}
               onDragOver={(e) => {
                 if (!dragging) return;
@@ -304,7 +304,7 @@ function Board({ ws, roadmap, canEdit }: { ws: string; roadmap: RoadmapOut; canE
                 <h2 id={`lane-${lane}`} className="text-section font-semibold">
                   {laneName[lane]}
                 </h2>
-                <p className={cn("text-caption", over ? "font-medium text-ember" : "text-ink-3")}>
+                <p className={cn("text-caption", over ? "font-medium text-warning" : "text-ink-3")}>
                   {lane === "later" || lane === "unscheduled"
                     ? weeks(total)
                     : `${weeks(total)} of ${weeks(capacity)}`}
@@ -349,7 +349,7 @@ function Board({ ws, roadmap, canEdit }: { ws: string; roadmap: RoadmapOut; canE
                 {dragging &&
                   target?.lane === lane &&
                   target.position === items.length &&
-                  items.length > 0 && <li aria-hidden className="h-0.5 rounded-full bg-lagoon" />}
+                  items.length > 0 && <li aria-hidden className="h-0.5 rounded-full bg-accent" />}
               </ol>
             </section>
           );

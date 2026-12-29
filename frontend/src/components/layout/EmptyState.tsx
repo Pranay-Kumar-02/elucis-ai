@@ -31,7 +31,7 @@ export function EmptyState({
       )}
     >
       {Icon && (
-        <span className="flex size-11 items-center justify-center rounded-full bg-mist text-ink-3">
+        <span className="flex size-11 items-center justify-center rounded-full border bg-surface-2 text-ink-2">
           <Icon className="size-5" aria-hidden />
         </span>
       )}

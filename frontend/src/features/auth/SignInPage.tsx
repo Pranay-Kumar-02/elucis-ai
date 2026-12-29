@@ -102,14 +102,20 @@ export function SignInPage() {
             </p>
           )}
         </div>
-        <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
+        <Button
+          type="submit"
+          variant="accent"
+          size="lg"
+          className="w-full rounded-full"
+          disabled={signIn.isPending}
+        >
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>
         <p className="text-center text-small text-muted-foreground">
           New here?{" "}
           <Link
             to={`/register${next === "/" ? "" : `?next=${encodeURIComponent(next)}`}`}
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-accent-text hover:underline"
           >
             Create an account
           </Link>

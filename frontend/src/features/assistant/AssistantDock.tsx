@@ -1,7 +1,8 @@
-import { MessagesSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useLocation } from "react-router";
 
+import { product } from "@/config/product";
 import { useActiveWorkspace } from "@/features/workspaces/active";
 
 // Loaded on first open, so the button costs every page almost nothing.
@@ -10,7 +11,7 @@ const AssistantPanel = lazy(() =>
 );
 
 /**
- * The Assistant on every page (IMP-81): a button at the bottom right that opens the
+ * The Assistant on every page (IMP-81): the "Ask" button at the bottom right that opens the
  * Assistant in a side panel, with the same conversations, checks and citations as the
  * Assistant page. Hidden on the Assistant page itself and without a workspace.
  */
@@ -24,16 +25,16 @@ export function AssistantDock() {
     <>
       <button
         type="button"
-        aria-label="Open the Assistant"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="fixed right-5 bottom-5 z-30 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none md:right-8 md:bottom-8 print:hidden"
+        className="fixed right-5 bottom-5 z-30 flex h-13 items-center gap-2.5 rounded-full bg-accent pr-5 pl-4 text-body font-semibold text-on-accent shadow-[0_14px_40px_var(--accent-glow),0_4px_12px_var(--shadow)] transition-colors hover:bg-accent-hover md:right-8 md:bottom-8 print:hidden"
         onClick={() => {
           setLoaded(true);
           setOpen(true);
         }}
       >
-        <MessagesSquare className="size-6" aria-hidden />
+        <MessageSquare className="size-5" aria-hidden />
+        Ask {product.shortName}
       </button>
       {loaded && (
         <Suspense fallback={null}>

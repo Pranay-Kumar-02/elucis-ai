@@ -25,10 +25,10 @@ export function StatusChip({ status }: { status: DocStatus }) {
       className={cn(
         "inline-flex items-center rounded-full px-2.5 py-0.5 text-caption font-medium whitespace-nowrap",
         status === "generation_failed"
-          ? "bg-ember-soft text-ember"
+          ? "bg-warning/10 text-warning"
           : status === "generating"
-            ? "bg-mist text-ink-2"
-            : "bg-lagoon-tint text-lagoon",
+            ? "bg-background text-ink-2"
+            : "bg-accent-soft text-accent-text",
       )}
     >
       {docStatusLabel[status]}
@@ -41,7 +41,7 @@ function Row({ doc }: { doc: DocumentOut }) {
     <li>
       <Link
         to={`/prds/${doc.id}`}
-        className="grid gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-mist sm:grid-cols-[minmax(0,1fr)_auto]"
+        className="grid gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-background lg:grid-cols-[minmax(0,1fr)_auto]"
       >
         <span className="min-w-0">
           <span className="block text-body font-semibold text-ink">{doc.title}</span>
@@ -49,14 +49,14 @@ function Row({ doc }: { doc: DocumentOut }) {
             {doc.source_kind === "theme" ? (
               <PainBadge />
             ) : (
-              <span className="rounded-full bg-lagoon-tint px-2.5 py-0.5 text-caption font-medium text-lagoon">
+              <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-caption font-medium text-accent-text">
                 Feature request
               </span>
             )}
             From “{doc.source_title}”
             {!doc.source_in_current_run && (
               <span
-                className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3"
+                className="rounded-full bg-background px-2 py-0.5 text-caption text-ink-3"
                 title="The pain point or request group this PRD was written from is not in the latest analysis. The PRD and its evidence are unchanged."
               >
                 Not in the latest analysis
@@ -64,10 +64,10 @@ function Row({ doc }: { doc: DocumentOut }) {
             )}
           </span>
         </span>
-        <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 sm:justify-end">
+        <span className="flex flex-wrap items-center gap-3 text-small text-ink-3 lg:justify-end">
           <StatusChip status={doc.status} />
           {doc.status === "draft" && (
-            <span className={cn(doc.issues > 0 && "font-medium text-ember")}>
+            <span className={cn(doc.issues > 0 && "font-medium text-warning")}>
               {doc.issues === 0
                 ? "Citations checked"
                 : `${String(doc.issues)} citation flag${doc.issues === 1 ? "" : "s"}`}

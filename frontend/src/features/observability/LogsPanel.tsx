@@ -158,7 +158,7 @@ export function LogsPanel({ ws }: { ws: string }) {
                       {line.request_id ? (
                         <button
                           type="button"
-                          className="font-mono text-small text-lagoon underline-offset-2 hover:underline"
+                          className="font-mono text-small text-accent-text underline-offset-2 hover:underline"
                           // The name starts with the visible text (speech input says what it sees);
                           // the full ID is in the tooltip.
                           aria-label={`${line.request_id.slice(-8)}: show only this request`}

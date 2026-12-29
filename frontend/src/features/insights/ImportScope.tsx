@@ -79,7 +79,7 @@ export function ImportScopeNote({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-lagoon/30 bg-lagoon/5 px-4 py-2 text-small text-ink-2"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-accent/30 bg-accent/5 px-4 py-2 text-small text-ink-2"
     >
       <span>
         {what} records from{" "}
@@ -93,7 +93,7 @@ export function ImportScopeNote({
         only.
         {scope?.records === 0 && " This import is not in the latest analysis yet: run it again."}
       </span>
-      <Button variant="ghost" size="sm" className="font-medium text-lagoon" onClick={onClear}>
+      <Button variant="ghost" size="sm" className="font-medium text-accent-text" onClick={onClear}>
         Show all imports
       </Button>
     </div>

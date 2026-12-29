@@ -64,6 +64,7 @@ export function RegisterPage() {
       heading={`Create your ${product.shortName} account`}
       documentTitle="Create your account"
       description="Then create a workspace for your product and import its feedback."
+      stillImage
     >
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         {register.isError && !passwordIssue && (
@@ -137,12 +138,18 @@ export function RegisterPage() {
               : `At least ${MIN_PASSWORD} characters. A short phrase is easy to remember and hard to guess.`}
           </p>
         </div>
-        <Button type="submit" size="lg" className="w-full" disabled={register.isPending}>
+        <Button
+          type="submit"
+          variant="accent"
+          size="lg"
+          className="w-full rounded-full"
+          disabled={register.isPending}
+        >
           {register.isPending ? "Creating account…" : "Create account"}
         </Button>
         <p className="text-center text-small text-muted-foreground">
           Already have an account?{" "}
-          <Link to="/sign-in" className="font-medium text-primary hover:underline">
+          <Link to="/sign-in" className="font-medium text-accent-text hover:underline">
             Sign in
           </Link>
         </p>

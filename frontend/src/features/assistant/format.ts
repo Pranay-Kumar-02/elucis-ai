@@ -1,4 +1,4 @@
-import type { ChatEvidence, RequestOut, ThemeOut } from "@/lib/api/types";
+import type { ChatAnswer, ChatEvidence, RequestOut, ThemeOut } from "@/lib/api/types";
 
 /** The key a citation and its evidence share; a deleted record has only its code (IMP-89). */
 export function evidenceKey(e: { code: string; record_id: string | null }): string {
@@ -8,6 +8,15 @@ export function evidenceKey(e: { code: string; record_id: string | null }): stri
 /** Each cited record gets a number, in the order the answer first cites it. */
 export function quoteNumbers(evidence: ChatEvidence[]): Map<string, number> {
   return new Map(evidence.map((e, i) => [evidenceKey(e), i + 1]));
+}
+
+/** The question with its misspelt words as they were read, or null when none was corrected. */
+export function readQuestion(question: string, readAs: ChatAnswer["read_as"]): string | null {
+  const read = (readAs ?? []).reduce((text, { typed, read: word }) => {
+    const at = text.toLowerCase().indexOf(typed.toLowerCase());
+    return at < 0 ? text : text.slice(0, at) + word + text.slice(at + typed.length);
+  }, question);
+  return read === question ? null : read;
 }
 
 /** Starter questions from the workspace's real top themes and request groups. */

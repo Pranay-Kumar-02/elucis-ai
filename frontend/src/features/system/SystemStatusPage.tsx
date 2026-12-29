@@ -27,7 +27,7 @@ function ServiceRow({
   children?: ReactNode;
 }) {
   return (
-    <li className="grid gap-4 px-6 py-5 md:grid-cols-[17rem_minmax(0,1fr)]">
+    <li className="grid gap-4 px-6 py-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-semibold">{name}</h2>

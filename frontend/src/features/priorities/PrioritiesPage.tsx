@@ -30,7 +30,7 @@ function Moved({ delta }: { delta: number | undefined }) {
     <span
       className={cn(
         "inline-flex items-center gap-0.5 text-caption font-medium tabular-nums",
-        up ? "text-lagoon" : "text-ink-3",
+        up ? "text-accent-text" : "text-ink-3",
       )}
     >
       <Icon className="size-3" aria-hidden />
@@ -59,17 +59,24 @@ function Row({
         onClick={onSelect}
         className={cn(
           "grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-3 py-3 text-left transition-colors duration-150",
-          selected ? "bg-lagoon-tint" : "hover:bg-mist",
+          selected ? "bg-hover shadow-[inset_2px_0_0_var(--accent)]" : "hover:bg-background",
         )}
       >
-        <span className="text-heading font-semibold text-ink-3 tabular-nums">{item.rank}</span>
+        <span
+          className={cn(
+            "text-heading font-semibold tabular-nums",
+            selected ? "text-accent-text" : "text-ink-3",
+          )}
+        >
+          {item.rank}
+        </span>
         <span className="min-w-0">
           <span className="block text-body font-semibold text-ink">{item.title}</span>
-          <span className="mt-1 flex flex-wrap items-center gap-2 text-small text-ink-3">
+          <span className="mt-1 flex flex-wrap items-center gap-2 text-small text-ink-2">
             <KindBadge item={item} />
             {item.record_count.toLocaleString()} {item.record_count === 1 ? "record" : "records"}
             {item.carried_over && (
-              <span className="rounded-full bg-mist px-2 py-0.5 text-caption text-ink-3">
+              <span className="rounded-full bg-background px-2 py-0.5 text-caption text-ink-3">
                 Carried over from previous run
               </span>
             )}

@@ -60,10 +60,10 @@ export function StoriesSection({
       ) : (
         doc.stories_status === "failed" && (
           <p
-            className="flex items-start gap-2 rounded-xl border border-ember/30 bg-ember-soft/50 p-3 text-small text-ink-2"
+            className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/5 p-3 text-small text-ink-2"
             role="alert"
           >
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-ember" aria-hidden />
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
             The last attempt saved no user stories: none of the model's drafts passed the checks
             against your data. Try again.
           </p>

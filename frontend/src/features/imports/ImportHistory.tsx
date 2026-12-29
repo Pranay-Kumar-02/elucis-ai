@@ -61,7 +61,7 @@ export function ImportHistory({ workspaceId }: { workspaceId: string }) {
                   <TableCell className="max-w-56 truncate">
                     <Link
                       to={`/imports/${item.id}`}
-                      className="font-medium text-primary hover:underline"
+                      className="font-medium text-accent-text hover:underline"
                     >
                       {item.original_filename ?? "Import"}
                     </Link>

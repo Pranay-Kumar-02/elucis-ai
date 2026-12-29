@@ -1,8 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { formatSeconds } from "@/components/pipeline/format";
-import type { StageOut } from "@/lib/api/types";
+import { PipelineStrip } from "@/features/dashboard/PipelineStrip";
+import type { RunOut, StageOut } from "@/lib/api/types";
 import { healthyResponse, json, mockFetch, renderSignedIn, workspaceId } from "@/test/utils";
 
 beforeAll(async () => {
@@ -110,6 +111,43 @@ describe("pipeline stages of an analysis run (IMP-80)", () => {
     const bar = within(at(items, 2)).getByRole("progressbar");
     expect(bar).toHaveTextContent("640 of 1,585 records");
     expect(at(items, 3)).toHaveTextContent("Waiting");
+  });
+
+  it("follows a running analysis on the dashboard strip, and says when a step stopped", () => {
+    const run = (stages: StageOut[], extra: Partial<RunOut> = {}): RunOut => ({
+      ...base,
+      status: "running",
+      is_current: false,
+      finished_at: null,
+      step: "classify",
+      progress: { step: "classify", done: 640, total: 1585, base: 0 },
+      remaining_seconds: null,
+      report: null,
+      error: null,
+      stages,
+      ...extra,
+    });
+    const stages = [
+      done("screen", 0.4, { checked: 1585, excluded: 3 }),
+      done("embed", 95, { embedded: 1585 }),
+      stage("classify", { status: "running" }),
+      ...ORDER.slice(3).map((n) => stage(n)),
+    ];
+    const strip = (latest: RunOut) => (
+      <PipelineStrip imports={[]} data={undefined} current={null} latest={latest} />
+    );
+    const view = render(strip(run(stages)));
+    const steps = screen.getAllByRole("listitem");
+    expect(steps).toHaveLength(8);
+    expect(screen.getByText("An analysis is running")).toBeInTheDocument();
+    expect(at(steps, 4)).toHaveTextContent("Step 5: DoneEmbed");
+    expect(at(steps, 5)).toHaveTextContent("Step 6: RunningClassify640 of 1,585");
+    expect(at(steps, 6)).toHaveTextContent("Step 7: WaitingGroup");
+
+    view.rerender(
+      strip(run(stages.map((s) => (s.name === "classify" ? { ...s, status: "retrying" } : s)))),
+    );
+    expect(at(screen.getAllByRole("listitem"), 5)).toHaveTextContent("Stopped, will retry");
   });
 
   it("says a stopped attempt will be retried, with the reason on its stage", async () => {

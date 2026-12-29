@@ -26,7 +26,7 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
     <li className="relative border-l-2 border-hairline pb-5 pl-5 last:pb-0">
       <span
         aria-hidden
-        className="absolute top-1 -left-[7px] size-3 rounded-full border-2 border-lagoon bg-card"
+        className="absolute top-1 -left-[7px] size-3 rounded-full border-2 border-accent bg-card"
       />
       <h3 className="font-semibold">{title}</h3>
       <div className="mt-1 space-y-1 text-small text-ink-2">{children}</div>
@@ -53,7 +53,7 @@ function Lineage({ data }: { data: LineageOut }) {
             <>, {new Date(data.import_created_at).toLocaleString()}</>
           )}.{" "}
           <Link
-            className="text-lagoon underline-offset-2 hover:underline"
+            className="text-accent-text underline-offset-2 hover:underline"
             to={`/imports/${r.import_job_id}`}
           >
             Open the import report
@@ -111,7 +111,7 @@ function Lineage({ data }: { data: LineageOut }) {
               <p>
                 Theme{" "}
                 <Link
-                  className="text-lagoon underline-offset-2 hover:underline"
+                  className="text-accent-text underline-offset-2 hover:underline"
                   to={`/themes?theme=${r.theme_id}`}
                 >
                   {r.theme_name}
@@ -126,7 +126,7 @@ function Lineage({ data }: { data: LineageOut }) {
               <p>
                 Feature request{" "}
                 <Link
-                  className="text-lagoon underline-offset-2 hover:underline"
+                  className="text-accent-text underline-offset-2 hover:underline"
                   to={`/requests?group=${r.request_id}`}
                 >
                   {r.request_title}

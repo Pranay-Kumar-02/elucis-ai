@@ -6,14 +6,30 @@ import { cn } from "@/lib/utils";
 const pill =
   "inline-flex items-center gap-1 rounded-full px-3 py-1 text-small whitespace-nowrap tabular-nums";
 
-/** A cited number: a lagoon pill that opens the evidence behind it. */
+/** A citation inside a sentence: a small gold chip that opens the record it stands on. */
 export function CitationChip({ className, children, ...props }: ComponentProps<"button">) {
   return (
     <button
       type="button"
       className={cn(
+        "mx-0.5 inline-flex min-w-6 items-center justify-center rounded-md bg-accent px-1.5 align-baseline text-caption font-semibold whitespace-nowrap text-on-accent tabular-nums transition-colors hover:bg-accent-hover print:text-ink",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A counted figure: a gold pill that opens the evidence behind it. */
+export function EvidenceChip({ className, children, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
         pill,
-        "bg-lagoon-tint font-medium text-lagoon transition-colors hover:bg-lagoon hover:text-primary-foreground",
+        "bg-accent-soft font-medium text-accent-text transition-colors hover:bg-accent hover:text-on-accent",
         className,
       )}
       {...props}
@@ -52,42 +68,40 @@ export function MissingDataChip({ children }: { children: ReactNode }) {
   );
 }
 
-export function PainBadge({ className }: { className?: string }) {
+export function PainBadge({
+  className,
+  children = "Pain point",
+}: {
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full bg-ember-soft px-2.5 py-0.5 text-caption font-medium whitespace-nowrap text-ember",
+        "inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-caption font-semibold whitespace-nowrap text-accent-text",
         className,
       )}
     >
-      Pain point
+      {children}
     </span>
   );
 }
 
-/** A 6 px share bar: ember for pain points, lagoon otherwise. Grows in once on first render. */
+/** A thin share bar. Grows in once on first render. */
 export function ShareBar({
   share,
   max,
-  pain = false,
   className,
 }: {
   share: number;
   max: number;
-  pain?: boolean;
   className?: string;
 }) {
   const width = max > 0 ? Math.max(2, (share / max) * 100) : 0;
   return (
-    <span
-      aria-hidden
-      className={cn("block h-1.5 overflow-hidden rounded-full bg-track", className)}
-    >
+    <span aria-hidden className={cn("block h-1 overflow-hidden rounded-full bg-hover", className)}>
       <span
-        className={cn(
-          "block h-full animate-bar-grow rounded-full",
-          pain ? "bg-ember-bar" : "bg-lagoon",
-        )}
+        className="block h-full animate-bar-grow rounded-full bg-accent"
         style={{ width: `${String(width)}%` }}
       />
     </span>

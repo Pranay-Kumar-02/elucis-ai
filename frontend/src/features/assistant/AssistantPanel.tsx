@@ -6,6 +6,7 @@ import { ErrorAlert } from "@/components/layout/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { product } from "@/config/product";
 import { Composer, Conversation, LiveCard, Turn } from "@/features/assistant/Chat";
 import { starterQuestions } from "@/features/assistant/format";
 import {
@@ -189,7 +190,7 @@ function Body({ ws }: { ws: string }) {
                   <li key={q}>
                     <button
                       type="button"
-                      className="rounded-full border border-hairline bg-quote-paper px-3 py-1.5 text-left text-small text-ink hover:border-lagoon hover:text-lagoon"
+                      className="rounded-full border border-hairline bg-surface-2 px-3 py-1.5 text-left text-small text-ink hover:border-accent hover:text-accent-text"
                       onClick={() => void submit(q)}
                     >
                       {q}
@@ -246,14 +247,17 @@ export function AssistantPanel({
         onClick={(e) => {
           if (e.target === ref.current) onClose();
         }}
-        className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[34rem] max-w-full border-l bg-mist p-0 text-card-foreground backdrop:bg-ink/35 open:animate-in open:fade-in-0 open:slide-in-from-right-8 motion-reduce:open:animate-none dark:backdrop:bg-black/60"
+        className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[34rem] max-w-full border-l bg-panel p-0 text-card-foreground backdrop:bg-ink/35 open:animate-slide-panel dark:backdrop:bg-black/60"
       >
         <div className="flex h-full flex-col">
           <header className="flex items-center justify-between gap-3 border-b bg-card px-5 py-3">
-            <h2 id="assistant-panel-heading" className="text-heading font-semibold">
-              Assistant
-            </h2>
-            <div className="flex items-center gap-1">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+              <h2 id="assistant-panel-heading" className="text-heading font-semibold">
+                Ask {product.shortName}
+              </h2>
+              <p className="text-small text-ink-2">Answers only from this workspace</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
               <Button asChild variant="ghost" size="sm">
                 <Link to="/assistant" onClick={onClose}>
                   Full page <ExternalLink className="size-3.5" aria-hidden />
